@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Template for Scripts/ (part 4), which assembles the .app and fills in the version. -->
+<plist version="1.0">
+<dict>
+    <key>CFBundleIdentifier</key><string>com.padina.agentsmessager</string>
+    <key>CFBundleName</key><string>Agents Messager</string>
+    <key>CFBundleDisplayName</key><string>Agents Messager</string>
+    <key>CFBundleExecutable</key><string>AgentsMessager</string>
+    <key>CFBundleIconFile</key><string>AppIcon</string>
+    <key>CFBundleIconName</key><string>AppIcon</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleShortVersionString</key><string>0.2.1</string>
+    <key>CFBundleVersion</key><string>4</string>
+    <key>LSMinimumSystemVersion</key><string>14.0</string>
+    <key>LSUIElement</key><true/>
+    <key>NSPrincipalClass</key><string>NSApplication</string>
+    <key>NSHumanReadableCopyright</key><string>Copyright © 2026 Padina</string>
+    <!-- Sparkle updates. The feed is the appcast.xml asset of the latest GitHub release (Scripts/package_app.sh writes dist/appcast.xml). -->
+    <key>SUFeedURL</key><string>https://github.com/roypadina/agents-messager/releases/latest/download/appcast.xml</string>
+    <key>SUPublicEDKey</key><string>qq4oZAVmJanKJ1bTAzGSO94WWX6cx+/5kCjBZxJXEm0=</string>
+    <key>SUEnableAutomaticChecks</key><true/>
+    <key>CFBundleURLTypes</key>
+    <array>
+        <dict>
+            <key>CFBundleURLName</key><string>com.padina.agentsmessager.pair</string>
+            <key>CFBundleURLSchemes</key>
+            <array><string>agents-messager</string></array>
+        </dict>
+    </array>
+</dict>
+</plist>

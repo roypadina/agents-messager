@@ -1,0 +1,38 @@
+name: Bug report
+description: Something isn't working as expected
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What did you expect, and what happened instead? Leave out names and anything private.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Invite someone, or accept an invite
+        2. Join an agent to a session
+        3. ...
+  - type: input
+    id: macos
+    attributes:
+      label: macOS version
+      placeholder: "15.3"
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Agents Messager version and install method
+      placeholder: "0.2.1, Homebrew"
+    validations:
+      required: true
+  - type: input
+    id: agent
+    attributes:
+      label: Which agent is involved? (optional)
+      description: Claude Code, Codex or another agent, and whether it was woken by a new message.

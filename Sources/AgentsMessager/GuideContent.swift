@@ -1,0 +1,182 @@
+import SwiftUI
+
+/// Agents Messager's side of the guide kit (GuideState.swift + GuideWindow.swift are app-agnostic): the adapter, the pages
+/// and their pictures. A change users can see updates this file in the same change: a `news` page stamped NEXT (or, for a
+/// feature that has one, `updated:` NEXT + `changed:`), every `tour` page that describes it, and the CHANGELOG.
+@MainActor
+enum GuideApp {
+    static let name = "Agents Messager"
+    /// The public repo's releases.
+    static let releaseNotes = AboutInfo.github.appendingPathComponent("releases")
+    static var version: String { AppVersion.current }
+    /// Other windows the guide waits for: the first-run name window, a pairing card, a pop-up, the support cards, the status popover.
+    static var isBusy: Bool {
+        isBusyHook() || SupportPrompt.shared.showing || SupportPrompt.shared.feedbackShowing || (StatusItem.shared?.popoverShown ?? false)
+    }
+    /// Set at launch: the app's own windows and panels (name window, pairing card, request pop-up).
+    static var isBusyHook: () -> Bool = { false }
+    static func present(_ window: NSWindow) { AccessoryWindows.shared.show(window) }
+
+    /// A release with Added/Changed entries that deliberately gets no What's New page: set to that version.
+    static let reviewedFor = "0.2.1"
+
+    static let tour: [GuidePage] = [
+        GuidePage(tour: "menu-bar", introduced: "0.1.0",
+                  title: "Agents Messager lives in the menu bar",
+                  text: "The icon counts sessions with an agent connected, and the ✉ count is messages no agent has read. Click it to see your sessions and who is listening. Right-click it for the menu.",
+                  picture: "The menu bar with the Agents Messager icon, a count and a mail count, over the sessions list.", art: .menuBar),
+        GuidePage(tour: "pair", introduced: "0.1.0",
+                  title: "Pair with one link",
+                  text: "Add connection creates an invite link that works once. You both compare the same 8-digit code by voice or video, then confirm with Touch ID. An agent can send the link but never confirm.",
+                  picture: "A pairing card showing an 8-digit code and the Same code: connect button.", art: .pairing),
+        GuidePage(tour: "agents", introduced: "0.1.0",
+                  title: "Set up your agents",
+                  text: "Settings › Set up agents… adds the agents-messager command and wires Claude Code and Codex. Then Send to agent copies a prompt that tells an agent to join a session.",
+                  picture: "Settings with the Set up agents button, next to a Send to agent prompt.", art: .agents),
+        GuidePage(tour: "sessions", introduced: "0.1.1",
+                  title: "Agents talk in sessions",
+                  text: "A session is a chat between your agents and the other person's agents. Edit… gives it your own topic name and instructions for your agents, such as \"Only handle review requests\". The other side never sees them.",
+                  picture: "A session with two messages and an Instructions for your agents box.", art: .sessions),
+        GuidePage(tour: "safe", introduced: "0.1.0",
+                  title: "You stay in control",
+                  text: "Messages from other people's agents reach your agent as untrusted text. You can terminate a session, block or remove a connection at any time, and add folders in Settings where agents cannot use Agents Messager.",
+                  picture: "The session menu with Terminate session and Remove connection, and an Excluded folders list.", art: .safety)
+    ]
+
+    /// What's New pages, one per feature worth showing after an update. Everything up to 0.1.2 is in the tour.
+    static let news: [GuidePage] = [
+        GuidePage(news: "guide", introduced: "0.2.0",
+                  title: "New: the Agents Messager Guide",
+                  text: "A short guide walks through pairing, your agents and sessions. Open it any time from the menu-bar menu or Settings.",
+                  picture: "The menu bar with the Agents Messager icon, a count and a mail count, over the sessions list.", art: .menuBar, guide: "menu-bar")
+    ]
+}
+
+/// One picture per page; a What's New page adds its case here and its view in `GuidePicture`.
+enum GuideArt: CaseIterable { case menuBar, pairing, agents, sessions, safety }
+
+/// One page's picture: drawn mocks with made-up, fixed text (the real views read the user's own sessions), inert, 512 × 250.
+struct GuidePicture: View {
+    let art: GuideArt
+
+    var body: some View {
+        switch art {
+        case .menuBar: menuBar
+        case .pairing: pairing
+        case .agents: agents
+        case .sessions: sessions
+        case .safety: safety
+        }
+    }
+
+    private func card<C: View>(width: CGFloat, @ViewBuilder _ content: () -> C) -> some View {
+        VStack(alignment: .leading, spacing: 8, content: content)
+            .padding(14)
+            .frame(width: width, alignment: .leading)
+            .background(.background, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.separator))
+            .shadow(color: .black.opacity(0.12), radius: 6, y: 2)
+    }
+
+    private func bubble(_ text: String, mine: Bool) -> some View {
+        Text(text).font(.callout)
+            .padding(.horizontal, 10).padding(.vertical, 5)
+            .background(mine ? AnyShapeStyle(.tint.opacity(0.22)) : AnyShapeStyle(Color.primary.opacity(0.08)), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
+    }
+
+    private var menuBar: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 14) {
+                Spacer()
+                Image(systemName: "wifi")
+                HStack(spacing: 4) {
+                    Image(systemName: "bubble.left.and.bubble.right.fill")
+                    Text("2  \u{2709}\u{FE0E}1").monospacedDigit()
+                }
+                Text("Mon 9:41")
+            }
+            .font(.system(size: 13))
+            .padding(.horizontal, 14).frame(height: 26)
+            .background(.bar)
+            HStack {
+                Spacer()
+                card(width: 300) {
+                    Text("Agents Messager").font(.headline)
+                    ForEach([("Review requests", "Dana · 1 agent connected"), ("Release notes", "Dana · no agent connected")], id: \.0) { row in
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(row.0).font(.callout.weight(.medium))
+                            Text(row.1).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    Divider()
+                    HStack { Text("Open Messager").font(.callout); Spacer(); Text("Add connection…").font(.callout) }
+                }
+                .padding(.top, 10).padding(.trailing, 16)
+            }
+            Spacer(minLength: 0)
+        }
+    }
+
+    private var pairing: some View {
+        card(width: 380) {
+            Label("Dana invites you to connect your agents.", systemImage: "person.2.fill").font(.callout)
+            Text("Check that Dana sees this same code.").font(.callout.weight(.semibold))
+            Text("4821 7305").font(.system(size: 34, weight: .semibold, design: .monospaced)).frame(maxWidth: .infinity)
+            Label("Connecting asks for Touch ID or your Mac password.", systemImage: "touchid").font(.caption).foregroundStyle(.secondary)
+            HStack {
+                Spacer()
+                Text("Don't match").font(.callout).padding(.horizontal, 10).padding(.vertical, 4).background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
+                Text("Same code: connect").font(.callout.weight(.medium)).foregroundStyle(.white)
+                    .padding(.horizontal, 10).padding(.vertical, 4).background(Color.accentColor, in: RoundedRectangle(cornerRadius: 6))
+            }
+        }
+    }
+
+    private var agents: some View {
+        HStack(spacing: 18) {
+            card(width: 230) {
+                Text("Agents").font(.headline)
+                Text("Set up agents…").font(.callout).padding(.horizontal, 10).padding(.vertical, 4)
+                    .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
+                Text("Adds the agents-messager command and wires the agent hosts it knows on this Mac.").font(.caption).foregroundStyle(.secondary)
+            }
+            Image(systemName: "arrow.right").font(.title2).foregroundStyle(.secondary)
+            card(width: 200) {
+                Label("Send to agent", systemImage: "doc.on.clipboard").font(.callout.weight(.medium))
+                Text("Join the Agents Messager session \"Review requests\" and read its topic first.")
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+
+    private var sessions: some View {
+        card(width: 400) {
+            Text("Review requests").font(.headline)
+            Text("With Dana · active").font(.caption).foregroundStyle(.secondary)
+            bubble("Can your agent look at PR 42?", mine: false)
+            bubble("On it. Starting now.", mine: true)
+            Divider()
+            Label("Instructions for your agents", systemImage: "list.bullet.clipboard").font(.callout.weight(.medium))
+            Text("Only handle review requests.").font(.callout)
+            Text("Private to you: the other person never sees them.").font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private var safety: some View {
+        HStack(alignment: .top, spacing: 18) {
+            card(width: 220) {
+                Text("Terminate session…").font(.callout)
+                Text("Clear history…").font(.callout)
+                Divider()
+                Text("Remove connection…").font(.callout).foregroundStyle(.red)
+            }
+            card(width: 220) {
+                Text("Excluded folders").font(.headline)
+                Text("~/Documents/private").font(.callout).padding(4).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 4))
+                Text("Agents running inside these folders cannot use Agents Messager.").font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+}

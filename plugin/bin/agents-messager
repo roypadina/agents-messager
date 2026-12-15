@@ -1,0 +1,11 @@
+#!/bin/sh
+# Finds the Agents Messager binary: $AGENTS_MESSAGER_BIN, the app bundle, then PATH.
+app=/Applications/AgentsMessager.app/Contents/MacOS/AgentsMessager
+if [ -n "$AGENTS_MESSAGER_BIN" ] && [ -x "$AGENTS_MESSAGER_BIN" ]; then exec "$AGENTS_MESSAGER_BIN" "$@"; fi
+if [ -x "$app" ]; then exec "$app" "$@"; fi
+# Skip a PATH match that is this shim itself (plugin bin/ on PATH): exec would loop forever.
+found=$(command -v agents-messager 2>/dev/null)
+if [ -n "$found" ] && [ "$(cd "$(dirname "$found")" && pwd -P)/$(basename "$found")" != "$(cd "$(dirname "$0")" && pwd -P)/$(basename "$0")" ]; then exec "$found" "$@"; fi
+if [ "$1" = hook ]; then exit 0; fi
+echo "agents-messager: Agents Messager is not installed (looked for $app and agents-messager on PATH)" >&2
+exit 1

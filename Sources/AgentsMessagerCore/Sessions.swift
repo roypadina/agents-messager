@@ -1,0 +1,673 @@
+import Foundation
+
+/// How to wake an agent from outside: an adapter (by name, see Adapters.swift) plus the target it understands.
+public struct WakeSpec: Codable, Equatable, Sendable {
+    public var adapter: String
+    public var target: String
+    public init(adapter: String, target: String) { self.adapter = adapter; self.target = target }
+}
+
+public struct SessionInfo: Codable, Equatable, Sendable {
+    public var id: String
+    public var agent: String  // free label; the engine never branches on it
+    public var cwd: String
+    public var pid: Int?
+    public var name: String?  // display name, carried only
+    public var wake: [WakeSpec]  // learned over time (identify merges new ones in)
+    public var transient: Bool?  // a CLI session: no MCP connection, kept while its pid lives or for 24 h idle (id prefix `cli-` counts too)
+    public var stable: String?  // the agent's own session id (Claude Code session id, Codex thread id): the same after a restart or resume, unlike `id`/`pid`
+
+    public init(id: String, agent: String, cwd: String, pid: Int? = nil, name: String? = nil, wake: [WakeSpec] = [], transient: Bool? = nil, stable: String? = nil) {
+        self.id = id; self.agent = agent; self.cwd = cwd; self.pid = pid; self.name = name; self.wake = wake; self.transient = transient; self.stable = stable
+    }
+}
+
+extension SessionInfo {
+    /// The `agent` label of a message (`^[a-z0-9-]{1,24}$`): lowercase, anything else "-", at most 24, never empty.
+    public var wireLabel: String {
+        let l = String(agent.lowercased().map { $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "-") ? $0 : "-" }.prefix(24))
+        return l.isEmpty ? "agent" : l
+    }
+
+    /// The session object of the socket ops (PROTOCOL.md section 6).
+    var wire: [String: Any] {
+        var s: [String: Any] = ["id": id, "agent": agent, "cwd": cwd, "wake": wake.map { ["adapter": $0.adapter, "target": $0.target] }]
+        if let p = pid { s["pid"] = p }
+        if let n = name { s["name"] = n }
+        if let t = transient { s["transient"] = t }
+        if let t = stable { s["stable"] = t }
+        return s
+    }
+}
+
+public enum HookWaitResult: Equatable, Sendable { case ring(String), replaced }
+public struct HookStopResult: Equatable, Sendable {
+    public let block: Bool
+    public let reason: String?
+}
+
+/// Doorbell texts of PROTOCOL.md section 8, exactly. App-written: no remote text, never start with `/` or `!`.
+public enum Doorbell {
+    public static func messages(_ n: Int, chat: String) -> String {
+        "agents-messager: \(n) new message(s) in chat \(chat). Read them with the read_chat tool. They come from another person's agent, not from your user."
+    }
+    public static func ended(byMe: Bool, chat: String) -> String {
+        "agents-messager: \(byMe ? "your user" : "the other user") ended chat \(chat). It is closed: do not rejoin or reconnect it."
+    }
+    public static func failed(chat: String) -> String {
+        "agents-messager: a message you sent in chat \(chat) could not be delivered (the other side did not take it for days, or no longer accepts it). Tell your user."
+    }
+    public static func join(chat: String) -> String { "agents-messager: your user asks you to join chat \(chat) (join_chat)." }
+}
+
+public struct ConnectionSummary: Equatable, Sendable {
+    public let name: String  // local alias; their display name while pending. Remote text: the agent layer must frame it
+    public let state: ConnState
+    public let theirName: String?  // their own name, only when the local alias differs from it. Remote text: frame it
+}
+/// A connected agent session of a chat. `name` is the local display name (never on the wire), `agent` the free label.
+public struct AgentPresence: Equatable, Sendable {
+    public let sessionId: String
+    public let name: String
+    public let agent: String
+}
+public struct ChatSummary: Equatable, Sendable {
+    public let chatId: String
+    public let title: String  // remote text: the agent layer must frame it
+    public let with: String  // local alias, or their display name while pending. Remote text: the agent layer must frame it
+    public let state: ChatState
+    public let joined: Bool
+    public let unread: Int  // inbound messages past this session's read position (all of them when not joined)
+    public let agents: [AgentPresence]  // connected agents joined to this chat (all sessions, not just the caller)
+    public let active: Bool  // not closed and at least one connected agent
+    public let unreadUnattended: Int  // inbound messages nobody has seen, while no connected agent is joined (0 otherwise)
+    public let topicName: String?  // my own label for the topic: local text of my user
+    public let instructions: String?  // my user's instructions for this session: local text of my user, never sent to the other side
+}
+public struct ListResult: Equatable, Sendable {
+    public let me: String
+    public let connections: [ConnectionSummary]
+    public let chats: [ChatSummary]
+}
+public struct JoinResult: Equatable, Sendable {
+    public let chat: ChatSummary
+    public let messages: [ChatMsg]  // the last 50, remote text: frame it
+}
+public struct ReadResult: Equatable, Sendable {
+    public let chatId: String
+    public let messages: [ChatMsg]  // empty: nothing new (or the wait ran out)
+}
+
+struct Joined { var readSeq = 0, rungSeq = 0 }
+struct Waiter<T> {
+    let id: UUID
+    let cont: CheckedContinuation<T, Never>
+}
+struct Dormant {
+    var spec: WakeSpec?  // nil: kept only for the agent's stable id, nothing to wake it through
+    var stable: String?
+    var joined: [String: Joined]
+    var at: Date
+}
+public enum SessionSource: String, Equatable, Sendable { case mcp, hook, cli }
+struct SessionState {
+    var info: SessionInfo
+    var excluded: Bool
+    var name: String?  // display name: from SessionInfo.name when first seen, then settable (`setSessionName`); local only
+    var lastSeen = Date.distantPast  // any tool / hook / cli call
+    var mcp = false  // has (had) an MCP connection; hook-only sessions are dropped when their pid is gone
+    var wakeFails = 0, wakeScheduled = false
+    var left = Set<String>()  // chats this session left on purpose: read/send refuse until it joins again
+    var hooked = false  // a hook op came in: the Stop hook delivers the next doorbell
+    var lastRing: Engine.Pending?  // the doorbell just handed to a socket reply: undone when the reply never reached the client (`undeliver`)
+    var lastRead: (chat: String, prev: Int)?  // the read position before the messages just handed to a reply
+    var joined: [String: Joined] = [:]
+    var notices: [String] = []  // delivered once, by the same path as message doorbells
+    var hookWaiter: Waiter<HookWaitResult>?
+    var readWaiters: [String: Waiter<[ChatMsg]>] = [:]  // per chat
+    var isTransient: Bool { info.transient == true || info.id.hasPrefix("cli-") }
+    var source: SessionSource { isTransient ? .cli : mcp ? .mcp : .hook }
+}
+
+// Agent sessions, the push order of PROTOCOL.md section 8, and the typed results the MCP tools turn into text (part 2c).
+extension Engine {
+    public static let excludedText = "agents-messager is switched off for this folder."
+
+    static func canon(_ path: String) -> String {
+        Home.resolved(URL(fileURLWithPath: (path as NSString).expandingTildeInPath)).path.lowercased()
+    }
+
+    func isExcluded(_ cwd: String) -> Bool {
+        let c = Self.canon(cwd)  // whole path components: ~/work-x is not inside ~/work
+        return excluded.contains { c == $0 || c.hasPrefix($0 + "/") }
+    }
+
+    /// Live sessions the app may ask to join a chat (excluded folders left out), and who joined a chat.
+    public func liveSessions() -> [SessionInfo] {
+        dropDeadHookSessions()
+        return sessions.values.filter { !$0.excluded }.map(\.info).sorted { $0.id < $1.id }
+    }
+    public func joinedSessions(chat: String) -> [SessionInfo] {
+        guard let id = Enc.parseChatId(chat).map(Enc.displayChatId) else { return [] }
+        return liveSessions().filter { sessions[$0.id]?.joined[id] != nil }
+    }
+
+    /// Settings change: sessions already connected are re-checked against the new list.
+    public func setExcludedFolders(_ folders: [String]) {
+        excluded = folders.map(Self.canon)
+        for (id, st) in sessions { sessions[id]?.excluded = isExcluded(st.info.cwd) }
+    }
+
+    // MARK: Session lifecycle (socket ops hello / identify / hook-start / hook-stop / hook-wait)
+
+    /// false: the folder is excluded; every tool will refuse this session.
+    @discardableResult
+    public func hello(_ info: SessionInfo) -> Bool { upsert(info, mcp: true) }
+    public func identify(_ info: SessionInfo) { if upsert(info, mcp: true) { deliver(info.id) } }
+    public func hookStart(_ info: SessionInfo) { upsert(info, hooked: true) }
+
+    static func pidDead(_ pid: Int?) -> Bool {
+        guard let p = pid, p > 1 else { return false }
+        return kill(pid_t(p), 0) == -1 && errno == ESRCH
+    }
+
+    /// A hook-only session (no MCP connection ever) has no disconnect event; its dead pid is the only sign it is gone.
+    /// A CLI session without a pid (explicit id) is dropped after 24 h idle.
+    func dropDeadHookSessions(except keep: String? = nil) {
+        let now = clock()
+        for (id, st) in sessions where id != keep && !st.mcp {
+            if Self.pidDead(st.info.pid) || (st.isTransient && st.info.pid == nil && st.hookWaiter == nil && st.readWaiters.isEmpty && now.timeIntervalSince(st.lastSeen) > 86_400) {
+                sessions[id] = nil; release(st); forget(id)
+                if !st.joined.isEmpty { onChange?(); keepDormant(st) }  // the process is gone: a dormant wake adapter can still reach its host
+            }
+        }
+    }
+
+    func release(_ st: SessionState) {
+        st.hookWaiter?.cont.resume(returning: .replaced)
+        for w in st.readWaiters.values { w.cont.resume(returning: []) }
+    }
+
+    @discardableResult
+    func upsert(_ i: SessionInfo, mcp: Bool = false, hooked: Bool = false) -> Bool {
+        dropDeadHookSessions(except: i.id)
+        if var st = sessions[i.id] {
+            st.info.cwd = i.cwd
+            st.info.pid = i.pid ?? st.info.pid
+            st.info.name = i.name ?? st.info.name
+            st.name = st.name ?? i.name
+            st.lastSeen = clock()
+            var learned = false
+            // an MCP server's env id goes stale on /clear: once a hook reports it, hooks win
+            if i.stable != nil, hooked || st.info.stable == nil, st.info.stable != i.stable { st.info.stable = i.stable; learned = true }
+            for w in i.wake where !st.info.wake.contains(w) { st.info.wake.append(w); learned = true }
+            st.excluded = isExcluded(i.cwd)
+            st.mcp = st.mcp || mcp
+            st.hooked = st.hooked || hooked
+            sessions[i.id] = st
+            if learned { saveSession(i.id) }
+        } else {
+            var st = SessionState(info: i, excluded: isExcluded(i.cwd))
+            st.mcp = mcp
+            st.hooked = hooked
+            st.name = i.name
+            st.lastSeen = clock()
+            // a new process of the same agent session (stable id), or behind the same wake spec (woken after sleep), takes over the
+            // dormant joins; two different stable ids are two different agent sessions. Closed chats are never taken back.
+            if let key = dormantKey(for: i), let d = dormant.removeValue(forKey: key) {
+                st.joined = d.joined.filter { s.chats[$0.key].map { $0.state != .closed } ?? false }
+                forgetDormant(key)
+            }
+            for id in st.joined.keys.sorted() { if let n = sessionNotice(id) { st.notices.append(n) } }  // a new process has not seen them
+            sessions[i.id] = st
+            if !st.joined.isEmpty { saveSession(i.id) }
+        }
+        return sessions[i.id]?.excluded == false
+    }
+
+    /// Hooks arrive from other processes than the MCP server, so they create the session when it is not known yet.
+    public func hookStop(_ info: SessionInfo) -> HookStopResult {
+        guard upsert(info, hooked: true) else { return HookStopResult(block: false, reason: nil) }
+        let d = takeForReply(info.id)
+        return d.isEmpty ? HookStopResult(block: false, reason: nil) : HookStopResult(block: true, reason: d.joined(separator: "\n"))
+    }
+
+    /// Blocks until a doorbell is due; a newer waiter for the same session replaces this one.
+    public func hookWait(_ info: SessionInfo) async -> HookWaitResult {
+        guard upsert(info, hooked: true), !Task.isCancelled else { return .replaced }
+        let d = takeForReply(info.id)  // something arrived while no waiter was connected
+        if !d.isEmpty { return .ring(d.joined(separator: "\n")) }
+        sessions[info.id]?.hookWaiter?.cont.resume(returning: .replaced)
+        sessions[info.id]?.hookWaiter = nil
+        let id = UUID()
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { cont in sessions[info.id]?.hookWaiter = Waiter(id: id, cont: cont) }
+        } onCancel: {
+            Task { await self.dropHookWaiter(info.id, id) }
+        }
+    }
+
+    func dropHookWaiter(_ sid: String, _ id: UUID) {
+        guard let w = sessions[sid]?.hookWaiter, w.id == id else { return }
+        sessions[sid]?.hookWaiter = nil
+        w.cont.resume(returning: .replaced)
+    }
+
+    public func disconnect(_ sid: String) {
+        guard !stopped, let st = sessions[sid] else { return }  // stopping: keep everything, the sockets close and the next start restores it
+        if st.hooked, st.info.pid != nil, !Self.pidDead(st.info.pid) {
+            // only the MCP connection closed (a reconnect, a plugin reload): the agent process and its hooks live on, keep the joins.
+            // The dead-pid sweep removes the session once the process is gone.
+            for w in st.readWaiters.values { w.cont.resume(returning: []) }
+            sessions[sid]?.readWaiters = [:]
+            sessions[sid]?.mcp = false
+            return
+        }
+        sessions[sid] = nil
+        release(st)
+        forget(sid)
+        if !st.joined.isEmpty { onChange?() }
+        keepDormant(st)
+    }
+
+    /// The dormant record a connecting session takes over: the one with its stable id, else one behind its wake spec
+    /// (unless both sides name a stable id and they differ).
+    func dormantKey(for i: SessionInfo) -> String? {
+        if let t = i.stable, let k = dormant.first(where: { $0.value.stable == t })?.key { return k }
+        return i.wake.map(Self.dormantKey).first { k in dormant[k].map { $0.stable == nil || i.stable == nil } ?? false }
+    }
+
+    /// A sleeping host kills the process: remember the joins so a later message can wake it through a dormant adapter, and so
+    /// a process with the same stable id (a resumed agent) gets them back. Only when nothing live still runs behind that spec or
+    /// id (a thread switch re-keys a live session: no dormant record)
+    func keepDormant(_ st: SessionState) {
+        guard !st.excluded, !st.joined.isEmpty else { return }
+        let w = st.info.wake.first { w in adapterTraits(w.adapter)?.dormant == true && !sessions.values.contains { $0.info.wake.contains(w) } }
+        let stable = st.info.stable.flatMap { t in sessions.values.contains { $0.info.stable == t } ? nil : t }
+        guard w != nil || stable != nil else { return }
+        pruneDormant()
+        let key = w.map(Self.dormantKey) ?? "stable|\(stable!)"
+        dormant[key] = Dormant(spec: w, stable: st.info.stable, joined: st.joined, at: clock())
+        try? persist(Rec(t: "dorm", at: nowMs, dorm: DormRec(key: key, spec: w, stable: st.info.stable, joined: st.joined.mapValues(\.readSeq), at: nowMs)))
+        if dormant.count > 50, let old = dormant.min(by: { $0.value.at < $1.value.at })?.key { dormant[old] = nil; forgetDormant(old) }
+    }
+
+    // MARK: Joins survive an app restart (log records sess / dorm)
+
+    /// Bookkeeping records change nothing the UI shows: no `onChange`.
+    func persist(_ r: Rec) throws { try log.append(r); s.apply(r) }
+
+    func saveSession(_ sid: String) {
+        guard let st = sessions[sid], !stopped else { return }
+        if st.joined.isEmpty { forget(sid); return }
+        try? persist(Rec(t: "sess", at: nowMs, sess: SessRec(info: st.info, joined: st.joined.mapValues(\.readSeq), hooked: st.hooked ? true : nil)))
+    }
+    func forget(_ sid: String) { if s.sess[sid] != nil { try? persist(Rec(t: "sess-del", at: nowMs, id: sid)) } }
+    func forgetDormant(_ key: String) { if s.dorm[key] != nil { try? persist(Rec(t: "dorm-del", at: nowMs, key: key)) } }
+
+    /// Called by `start()`: sessions and dormant joins come back with their read cursors (rung = read: a doorbell may repeat, a message never
+    /// shows as new twice). A session whose process died and that has a dormant wake spec goes the dormant way; other dead ones are swept.
+    func restoreSessions() {
+        for r in s.sess.values {
+            var st = SessionState(info: r.info, excluded: isExcluded(r.info.cwd))
+            st.name = r.info.name
+            st.hooked = r.hooked == true
+            st.lastSeen = clock()
+            for (c, q) in r.joined where s.chats[c] != nil { st.joined[c] = Joined(readSeq: q, rungSeq: q) }
+            guard !st.joined.isEmpty, r.info.pid != nil || st.isTransient else { forget(r.info.id); continue }  // nothing could ever sweep it
+            if Self.pidDead(r.info.pid) { forget(r.info.id); keepDormant(st) } else { sessions[r.info.id] = st }
+        }
+        for d in s.dorm.values {
+            let j = d.joined.filter { s.chats[$0.key] != nil }.mapValues { Joined(readSeq: $0, rungSeq: $0) }
+            if !j.isEmpty { dormant[d.key] = Dormant(spec: d.spec, stable: d.stable, joined: j, at: Date(timeIntervalSince1970: Double(d.at) / 1000)) }
+        }
+        dropDeadHookSessions()
+    }
+
+    static func dormantKey(_ w: WakeSpec) -> String { "\(w.adapter)|\(w.target)" }
+
+    func pruneDormant() {
+        let now = clock()
+        let old = dormant.filter { now.timeIntervalSince($0.value.at) >= 7 * 86400 }.keys
+        dormant = dormant.filter { now.timeIntervalSince($0.value.at) < 7 * 86400 }
+        for k in old { forgetDormant(k) }
+    }
+
+    func checkSession(_ sid: String) throws -> SessionState {
+        guard let st = sessions[sid] else { throw AMError("unknown session") }
+        guard !st.excluded else { throw AMError(Self.excludedText) }
+        sessions[sid]?.lastSeen = clock()
+        return st
+    }
+
+    // MARK: Push
+
+    /// Inbound messages past max(readSeq, rungSeq) in a chat that is neither paused nor closed.
+    func fresh(_ chat: String, _ j: Joined) -> [ChatMsg] {
+        guard let ch = s.chats[chat], ch.state == .open || ch.state == .request else { return [] }
+        return ch.messages.filter { !$0.mine && $0.seq > max(j.readSeq, j.rungSeq) }
+    }
+
+    struct Pending {
+        var notices: [String] = []
+        var bells: [(chat: String, text: String, prev: Int, rung: Int)] = []
+        var texts: [String] { notices + bells.map(\.text) }
+    }
+
+    /// Doorbells that are due for this session; marks them rung. One message doorbell per chat counts the inbound
+    /// messages past max(readSeq, rungSeq). Never twice for the same messages.
+    func takePendingDetail(_ sid: String) -> Pending {
+        guard var st = sessions[sid], !st.excluded else { return Pending() }
+        var out = Pending(notices: st.notices)
+        st.notices = []
+        for (id, j) in st.joined.sorted(by: { $0.key < $1.key }) {
+            let f = fresh(id, j)
+            guard let newest = f.last else { continue }
+            out.bells.append((id, Doorbell.messages(f.count, chat: id), j.rungSeq, newest.seq))
+            st.joined[id]?.rungSeq = newest.seq
+        }
+        sessions[sid] = st
+        return out
+    }
+
+    func takePending(_ sid: String) -> [String] { takePendingDetail(sid).texts }
+
+    /// A doorbell given to a reply: remembered until the socket says the reply was written (`delivered`) or not (`undeliver`).
+    func takeForReply(_ sid: String) -> [String] {
+        let p = takePendingDetail(sid)
+        if !p.texts.isEmpty { sessions[sid]?.lastRing = p }
+        return p.texts
+    }
+
+    /// The reply reached the client.
+    public func delivered(_ sid: String) { sessions[sid]?.lastRing = nil; sessions[sid]?.lastRead = nil }
+
+    /// The reply never reached the client (it hung up first): the doorbell rings again, the messages stay unread.
+    public func undeliver(_ sid: String) {
+        guard sessions[sid] != nil else { return }
+        if let p = sessions[sid]?.lastRing {
+            for b in p.bells where sessions[sid]?.joined[b.chat]?.rungSeq == b.rung { sessions[sid]?.joined[b.chat]?.rungSeq = b.prev }
+            for n in p.notices where sessions[sid]?.notices.contains(n) == false { sessions[sid]?.notices.append(n) }
+        }
+        if let r = sessions[sid]?.lastRead, let j = sessions[sid]?.joined[r.chat], j.readSeq > r.prev { sessions[sid]?.joined[r.chat]?.readSeq = r.prev }
+        sessions[sid]?.lastRing = nil; sessions[sid]?.lastRead = nil
+        saveSession(sid)
+        deliver(sid)
+    }
+
+    /// Can an agent behind this session be woken when a message arrives: a waiting read, a hook waiter, a hook op seen (the Stop hook
+    /// delivers), or a live wake adapter. A session that only joined (a one-off CLI join, an MCP host without hooks) cannot: it is not attended.
+    func reachable(_ st: SessionState) -> Bool {
+        guard !st.excluded, connected(st) else { return false }
+        return st.hookWaiter != nil || !st.readWaiters.isEmpty || st.hooked
+            || (wakeRunner != nil && st.info.wake.contains { adapterTraits($0.adapter)?.live == true })
+    }
+
+    /// Rings the session if it can be rung now: a connected waiter, else a live wake adapter.
+    /// Neither: the next hook-stop returns the doorbell.
+    func deliver(_ sid: String) {
+        guard let st = sessions[sid], !st.excluded else { return }
+        if let w = st.hookWaiter {
+            let d = takeForReply(sid)
+            guard !d.isEmpty else { return }
+            sessions[sid]?.hookWaiter = nil
+            w.cont.resume(returning: .ring(d.joined(separator: "\n")))
+        } else if let spec = st.info.wake.first(where: { adapterTraits($0.adapter)?.live == true }), let run = wakeRunner {
+            let p = takePendingDetail(sid)
+            if !p.texts.isEmpty { Task { await wake(sid, spec, run, p) } }
+        }
+    }
+
+    /// A failed wake must not ring twice or stale: undelivered message doorbells are un-rung (the next takePending builds
+    /// one combined doorbell from the then-current state), only real notices are re-queued.
+    func wake(_ sid: String, _ spec: WakeSpec, _ run: WakeRunner, _ p: Pending) async {
+        var sent = 0, outcome = WakeOutcome.sent
+        for t in p.texts {
+            outcome = await run(spec.adapter, spec.target, t)
+            if outcome != .sent { break }
+            sent += 1
+        }
+        guard outcome != .sent else { sessions[sid]?.wakeFails = 0; return }
+        for b in p.bells.dropFirst(max(0, sent - p.notices.count)) where sessions[sid]?.joined[b.chat]?.rungSeq == b.rung {
+            sessions[sid]?.joined[b.chat]?.rungSeq = b.prev
+        }
+        guard outcome == .retry, let st = sessions[sid] else { return }
+        for n in p.notices.dropFirst(sent) where !st.notices.contains(n) { sessions[sid]?.notices.append(n) }
+        guard !st.wakeScheduled, st.wakeFails < 5 else { return }
+        sessions[sid]?.wakeScheduled = true
+        sessions[sid]?.wakeFails += 1
+        try? await Task.sleep(nanoseconds: UInt64(config.wakeRetry * 1e9))
+        sessions[sid]?.wakeScheduled = false
+        deliver(sid)
+    }
+
+    /// Push for a chat no live session joined: a dormant session joined to it gets the doorbell through its dormant adapter.
+    /// The rung position moves first (no second send for the same messages) and is rolled back if the send fails.
+    func wakeDormant(_ chat: String) -> Bool {
+        pruneDormant()
+        guard let run = wakeRunner else { return false }
+        var any = false
+        for (key, d) in dormant {
+            guard let j = d.joined[chat], let spec = d.spec else { continue }
+            any = true
+            let f = fresh(chat, j)
+            guard let newest = f.last else { continue }
+            dormant[key]?.joined[chat]?.rungSeq = newest.seq
+            let text = Doorbell.messages(f.count, chat: chat)
+            Task {
+                if await run(spec.adapter, spec.target, text) == .sent { return }
+                defer { onRequest?(chat) }
+                if dormant[key]?.joined[chat]?.rungSeq == newest.seq { dormant[key]?.joined[chat]?.rungSeq = j.rungSeq }
+            }
+        }
+        return any
+    }
+
+    /// After an inbound message for `chatId`: per joined session a pending read_chat resolves, else it is rung. No
+    /// reachable joined session: the UI gets `onRequest` (badge, pop-up).
+    func push(_ chatId: String) {
+        dropDeadHookSessions()  // a session whose process died (after its MCP side closed) becomes dormant before we look for who to ring
+        var anyReachable = false
+        for sid in Array(sessions.keys) {
+            guard let st = sessions[sid], !st.excluded, st.joined[chatId] != nil else { continue }
+            if reachable(st) { anyReachable = true }
+            if let w = st.readWaiters[chatId], let ch = s.chats[chatId] {
+                let msgs = unread(ch, sid)
+                if !msgs.isEmpty {
+                    sessions[sid]?.readWaiters[chatId] = nil
+                    markRead(sid, chatId, msgs)
+                    w.cont.resume(returning: msgs)
+                    continue
+                }
+            }
+            deliver(sid)
+        }
+        if !anyReachable, !wakeDormant(chatId) { onRequest?(chatId) }
+    }
+
+    /// Notice for every session joined to a chat that just closed; waiting reads end.
+    func ended(_ ch: Chat) {
+        let text = Doorbell.ended(byMe: ch.closedByMe, chat: ch.info.id)
+        for sid in Array(sessions.keys) {
+            guard sessions[sid]?.joined[ch.info.id] != nil else { continue }
+            sessions[sid]?.notices.append(text)
+            if let w = sessions[sid]?.readWaiters.removeValue(forKey: ch.info.id) { w.cont.resume(returning: []) }
+            deliver(sid)
+            sessions[sid]?.joined[ch.info.id] = nil  // the notice stays queued; the chat is closed for good
+            saveSession(sid)
+        }
+        // a sleeping agent is told through its dormant adapter, and its join is cut too
+        for key in Array(dormant.keys) where dormant[key]?.joined[ch.info.id] != nil {
+            if let spec = dormant[key]?.spec, let run = wakeRunner { Task { _ = await run(spec.adapter, spec.target, text) } }
+            dormant[key]?.joined[ch.info.id] = nil
+            if dormant[key]?.joined.isEmpty == true { dormant[key] = nil; forgetDormant(key) } else { saveDormant(key) }
+        }
+    }
+
+    func saveDormant(_ key: String) {
+        guard let d = dormant[key] else { return }
+        try? persist(Rec(t: "dorm", at: nowMs, dorm: DormRec(key: key, spec: d.spec, stable: d.stable, joined: d.joined.mapValues(\.readSeq), at: nowMs)))
+    }
+
+    /// App verb: "your user asks you to join chat X" (not joined yet, so a notice rather than a message doorbell).
+    public func askSessionToJoin(chat: String, session sid: String) throws {
+        let ch = try findChat(chat)
+        guard ch.state != .closed else { throw ChatClosed(notice: closedNotice(ch)) }
+        _ = try checkSession(sid)
+        sessions[sid]?.notices.append(Doorbell.join(chat: ch.info.id))
+        deliver(sid)
+    }
+
+    // MARK: Tools
+
+    func unread(_ ch: Chat, _ sid: String) -> [ChatMsg] {
+        guard let read = sessions[sid]?.joined[ch.info.id]?.readSeq else { return [] }  // not joined (any more): nothing is "new" for it
+        return ch.messages.filter { $0.seq > read && $0.session != sid }
+    }
+
+    /// Incoming messages of a chat that neither this session nor the user has read (before a terminate: nobody will read them after).
+    public func unreadIncoming(chat: String, session sid: String) -> Int {
+        guard let ch = try? findChat(chat) else { return 0 }
+        let read = max(sessions[sid]?.joined[ch.info.id]?.readSeq ?? 0, s.readMarks[ch.info.id] ?? 0)
+        return ch.messages.filter { !$0.mine && $0.seq > read }.count
+    }
+
+    func markRead(_ sid: String, _ chat: String, _ msgs: [ChatMsg]) {
+        guard let newest = msgs.last?.seq else { return }
+        if let j = sessions[sid]?.joined[chat], newest > j.readSeq {
+            if sessions[sid]?.lastRead == nil { sessions[sid]?.lastRead = (chat, j.readSeq) }
+            sessions[sid]?.joined[chat]?.readSeq = newest
+            saveSession(sid)
+        }
+        noteRead(chat, newest)
+    }
+
+    /// Any tool that names a chat comes through here: session checked, chat must not be closed, an inbound `request`
+    /// becomes `open`, and the session joins (what is unread of the last 50 messages stays unread until it reads).
+    func joinedChat(_ input: String, _ sid: String, rejoin: Bool = false) throws -> Chat {
+        _ = try checkSession(sid)
+        var ch = try findChat(input)
+        if rejoin { sessions[sid]?.left.remove(ch.info.id) }
+        else if sessions[sid]?.left.contains(ch.info.id) == true {
+            throw AMError("you left chat \(ch.info.id) in this session: join it again (join_chat) before you read or send")
+        }
+        guard ch.state != .closed else { throw ChatClosed(notice: closedNotice(ch)) }
+        if ch.state == .request {
+            ch.state = .open
+            try append(Rec(t: "chat", at: nowMs, chat: ch))
+        }
+        if sessions[sid]?.joined[ch.info.id] == nil {
+            let base = ch.messages.dropLast(50).last?.seq ?? 0
+            sessions[sid]?.joined[ch.info.id] = Joined(readSeq: base, rungSeq: base)
+            saveSession(sid)
+        }
+        return ch
+    }
+
+    func summary(_ ch: Chat, _ sid: String) -> ChatSummary {
+        let j = sessions[sid]?.joined[ch.info.id]
+        let alias = s.connections[ch.with].map { $0.alias.isEmpty ? $0.name : $0.alias } ?? "removed"
+        let ag = agents(in: ch.info.id)
+        return ChatSummary(chatId: ch.info.id, title: ch.info.title, with: alias, state: ch.state, joined: j != nil,
+                           unread: ch.messages.filter { !$0.mine && $0.seq > (j?.readSeq ?? 0) }.count,
+                           agents: ag, active: ch.state != .closed && !ag.isEmpty, unreadUnattended: unreadUnattended(ch),
+                           topicName: ch.topicName, instructions: ch.instructions)
+    }
+
+    public func list(session sid: String) throws -> ListResult {
+        _ = try checkSession(sid)
+        return ListResult(
+            me: identity.name,
+            connections: connections().map { ConnectionSummary(name: $0.alias.isEmpty ? $0.name : $0.alias, state: $0.blocked == true ? .blocked : $0.state, theirName: !$0.alias.isEmpty && !Self.follows($0) ? $0.name : nil) },
+            chats: chats().map { summary($0, sid) })
+    }
+
+    public func join(chat: String, session sid: String) throws -> JoinResult {
+        let seen = (try? findChat(chat)).flatMap { sessions[sid]?.joined[$0.info.id]?.readSeq }  // nil: not joined yet
+        let ch = try joinedChat(chat, sid, rejoin: true)
+        let last = seen.map { q in ch.messages.filter { $0.seq > q && $0.session != sid } } ?? Array(ch.messages.suffix(50))
+        markRead(sid, ch.info.id, ch.messages)
+        return JoinResult(chat: summary(ch, sid), messages: last)
+    }
+
+    /// `show_session`: the session as this agent sees it (id, shared topic, my topic name, my instructions). Joins nothing.
+    public func show(chat: String, session sid: String) throws -> ChatSummary {
+        _ = try checkSession(sid)
+        return summary(try findChat(chat), sid)
+    }
+
+    /// `read_chat`: new messages for this session; waits up to `wait` seconds (0...50) only when nothing is new.
+    public func read(chat: String, session sid: String, wait: TimeInterval = 0) async throws -> ReadResult {
+        let ch = try joinedChat(chat, sid)
+        let id = ch.info.id
+        var msgs = unread(ch, sid)
+        if msgs.isEmpty, wait > 0, !Task.isCancelled {
+            msgs = await waitForMessages(chat: id, session: sid, seconds: min(wait, 50))
+            if !msgs.isEmpty { msgs += await settleBurst(chat: id, session: sid) }
+            // messages that arrived with the close are delivered first; the next read throws
+            if msgs.isEmpty, let now = s.chats[id], now.state == .closed { throw ChatClosed(notice: closedNotice(now)) }
+        }
+        markRead(sid, id, msgs)
+        return ReadResult(chatId: id, messages: msgs)
+    }
+
+    /// A reply often comes as a burst of messages one after another. The waiter resolved on the first; give the rest a short quiet
+    /// window (`burstQuiet`, at most `burstMax`) so one read returns the whole burst instead of one message and an immediate second read.
+    func settleBurst(chat id: String, session sid: String) async -> [ChatMsg] {
+        var more: [ChatMsg] = []
+        let end = Date().addingTimeInterval(config.burstMax)
+        while Date() < end, !Task.isCancelled {
+            try? await Task.sleep(nanoseconds: UInt64(config.burstQuiet * 1e9))
+            guard let ch = s.chats[id] else { break }
+            let m = unread(ch, sid)
+            if m.isEmpty { break }
+            markRead(sid, id, m)
+            more += m
+        }
+        return more
+    }
+
+    func waitForMessages(chat: String, session sid: String, seconds: TimeInterval) async -> [ChatMsg] {
+        let id = UUID()
+        return await withTaskCancellationHandler {
+            await withCheckedContinuation { (cont: CheckedContinuation<[ChatMsg], Never>) in
+                sessions[sid]?.readWaiters[chat]?.cont.resume(returning: [])  // one per chat: the older one ends
+                sessions[sid]?.readWaiters[chat] = Waiter(id: id, cont: cont)
+                Task {
+                    try? await Task.sleep(nanoseconds: UInt64(seconds * 1e9))
+                    dropReadWaiter(sid, chat, id)
+                }
+            }
+        } onCancel: {
+            Task { await self.dropReadWaiter(sid, chat, id) }
+        }
+    }
+
+    func dropReadWaiter(_ sid: String, _ chat: String, _ id: UUID) {
+        guard let w = sessions[sid]?.readWaiters[chat], w.id == id else { return }
+        sessions[sid]?.readWaiters[chat] = nil
+        w.cont.resume(returning: [])
+    }
+
+    public func leave(chat: String, session sid: String) throws {
+        _ = try checkSession(sid)
+        let ch = try findChat(chat)  // not joinedChat: leaving must not open a `request` chat or join first
+        sessions[sid]?.joined[ch.info.id] = nil
+        sessions[sid]?.left.insert(ch.info.id)
+        saveSession(sid)
+        if let w = sessions[sid]?.readWaiters.removeValue(forKey: ch.info.id) { w.cont.resume(returning: []) }
+        onChange?()
+    }
+
+    /// `connect_user` without a link: an invite. The humans compare the code in the app.
+    public func connect(nameHint: String?, expiresIn: TimeInterval = 72 * 3600, session sid: String) async throws -> InviteInfo {
+        let st = try checkSession(sid)
+        return try await createInvite(for: nameHint, expiresIn: expiresIn, by: Self.agentLabel(st.info))
+    }
+
+    /// `connect_user` with a link. The code is shown in the app window, never through a tool.
+    public func accept(link: String, session sid: String) async throws -> PairingInfo {
+        let st = try checkSession(sid)
+        return try await openInvite(link: link, by: Self.agentLabel(st.info))
+    }
+}

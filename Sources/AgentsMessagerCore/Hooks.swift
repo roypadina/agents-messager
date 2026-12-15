@@ -1,0 +1,61 @@
+import Darwin
+import Foundation
+
+/// `agents-messager hook start|stop|wait`: the generic stop-gate + waiter contract (PROTOCOL.md sections 6 and 8); the plugin
+/// wires it to Claude Code's hooks. Whatever goes wrong, exit 0 and say nothing: a hook must never disturb the session, and
+/// "app not running" is normal.
+public enum Hooks {
+    public struct Result: Equatable { public var code: Int32 = 0, stdout = "", stderr = "" }
+
+    static func main(_ args: [String]) -> Int32 {
+        guard let kind = args.first, ["start", "stop", "wait"].contains(kind) else { return 0 }
+        let r = run(kind, stdin: FileHandle.standardInput.readDataToEndOfFile(), env: ProcessInfo.processInfo.environment,
+                    socketPath: Home.current.url.appendingPathComponent("agent.sock").path)
+        if !r.stdout.isEmpty { FileHandle.standardOutput.write(Data(r.stdout.utf8)) }
+        if !r.stderr.isEmpty { FileHandle.standardError.write(Data(r.stderr.utf8)) }
+        return r.code
+    }
+
+    /// `pid` is the agent process (our parent: the plugin shim and `sh -c` both exec). `parentGone` is polled every `pollMs`
+    /// while waiting, so a waiter does not outlive its agent.
+    public static func run(_ kind: String, stdin: Data, env: [String: String], socketPath: String, pid: Int = Int(getppid()),
+                           parentGone: (() -> Bool)? = nil, pollMs: Int32 = 5000, reconnectMs: UInt32 = 2000) -> Result {
+        let o = (try? JSONSerialization.jsonObject(with: stdin)) as? [String: Any] ?? [:]
+        guard pid > 1 else { return Result() }
+        let info = AgentEnv.session(env: env, cwd: o["cwd"] as? String ?? FileManager.default.currentDirectoryPath, pid: pid, hook: true,
+                                  stable: (o["session_id"] as? String).flatMap { $0.isEmpty ? nil : $0 })
+        let req: [String: Any] = ["op": "hook-\(kind)", "session": info.wire]
+        let gone: () -> Bool = parentGone ?? { getppid() == 1 || Int(getppid()) != pid }
+        var reply: [String: Any]?
+        var up = false  // a waiter whose app restarts connects again, so pushes resume by themselves (no message polling)
+        var delay = reconnectMs  // doubles up to 30 s while the app stays away, back to the start once connected
+        func later() { Thread.sleep(forTimeInterval: Double(delay) / 1000); delay = min(delay * 2, max(reconnectMs, 30_000)) }
+        while reply == nil {
+            guard let c = try? AgentSocketClient.connect(path: socketPath) else {
+                guard up, !gone() else { return Result() }
+                later()
+                continue
+            }
+            up = kind == "wait"
+            delay = reconnectMs
+            if kind != "wait" { c.setTimeouts(seconds: 3) }  // a hung app must not hang the session; timeout = exit 0 silently
+            do { reply = try c.request(req, giveUp: kind == "wait" ? gone : nil, pollMs: pollMs) }
+            catch {
+                guard up, !gone() else { return Result() }
+                later()
+            }
+        }
+        guard let r = reply, r["ok"] as? Bool == true else { return Result() }
+        switch kind {
+        case "stop":
+            guard r["block"] as? Bool == true, let reason = r["reason"] as? String else { return Result() }
+            let d = (try? JSONSerialization.data(withJSONObject: ["decision": "block", "reason": reason], options: [.sortedKeys])) ?? Data()
+            return Result(stdout: String(decoding: d, as: UTF8.self))
+        case "wait":
+            guard let ring = r["ring"] as? String else { return Result() }  // replaced: a newer waiter took over
+            return Result(code: 2, stderr: ring + "\n")
+        default:
+            return Result()
+        }
+    }
+}

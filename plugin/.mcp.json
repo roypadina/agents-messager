@@ -1,0 +1,1 @@
+{"mcpServers":{"agents-messager":{"command":"${CLAUDE_PLUGIN_ROOT}/bin/agents-messager","args":["mcp"]}}}

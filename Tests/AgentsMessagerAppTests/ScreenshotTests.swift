@@ -1,0 +1,233 @@
+import AgentsMessagerCore
+import AppKit
+import SwiftUI
+import XCTest
+@testable import AgentsMessager
+
+/// Renders every main view, sheet and pop-up offscreen (an unordered borderless window, nothing on screen) from fixture data,
+/// light and dark. Output: SCREENS_DIR, default <tmp>/agents-messager-screens.
+@MainActor
+final class ScreenshotTests: XCTestCase {
+    static let dir = URL(fileURLWithPath: ProcessInfo.processInfo.environment["SCREENS_DIR"]
+                         ?? NSTemporaryDirectory() + "agents-messager-screens")
+    let w = World()
+    override func tearDown() async throws { w.tearDown() }
+
+    /// Dana (the viewer) and Noam, paired, with one open chat, one request, one closed chat; two live agent sessions.
+    func fixture() async throws -> (viewer: World.Peer, noam: World.Peer, requestId: String) {
+        let dana = try await w.peer("Dana Levi"), noam = try await w.peer("Noam Katz")
+        try await w.pair(dana, noam, aliasOfB: "Noam", aliasOfA: "Dana")
+        await dana.engine.hello(SessionInfo(id: "d1", agent: "claude", cwd: NSHomeDirectory() + "/Projects/invoices"))
+        await dana.engine.hello(SessionInfo(id: "d2", agent: "codex", cwd: NSHomeDirectory() + "/Projects/notes"))
+
+        let open = try await w.openChat(from: noam, to: dana, alias: "Dana", title: "Review the invoice export", text: "Hi! Can your agent check export.csv for duplicate rows?", session: "n1")
+        _ = try await dana.engine.join(chat: open, session: "d1")
+        _ = try await dana.engine.join(chat: open, session: "d2")
+        _ = try await dana.engine.setSessionName(session: "d1", name: "invoices-agent")
+        _ = try await dana.engine.send(chat: open, text: "On it. I found 3 duplicate rows (lines 14, 15, 92). Want me to remove them?", agent: "claude", session: "d1")
+        await w.eventually("reply arrives") { await noam.engine.chats().first { $0.info.id == open }?.messages.count == 2 }
+        _ = try await noam.engine.send(chat: open, text: "Yes please, and keep a backup of the original.", agent: "claude", session: "n1")
+        await w.eventually("answer arrives") { await dana.engine.chats().first { $0.info.id == open }?.messages.count == 3 }
+
+        let request = try await w.openChat(from: noam, to: dana, alias: "Dana", title: "Deploy checklist for Friday", text: "Could your agent send me the list of open items before the deploy?", session: "n2")
+        let closed = try await w.openChat(from: noam, to: dana, alias: "Dana", title: "Old thread about the demo", text: "Never mind, solved.", session: "n3")
+        try await dana.engine.terminate(chat: closed)
+        await dana.model.refresh()
+        dana.model.selectedChat = open
+        return (dana, noam, request)
+    }
+
+    func test_renderMainWindow() async throws {
+        let (dana, _, _) = try await fixture()
+        let m = dana.model
+        // a pairing in progress, to show the pending rows
+        let third = try await w.peer("Maya Ben-David")
+        let link = try await third.engine.createInvite(for: "Dana").link
+        _ = try await dana.engine.openInvite(link: link)
+        await m.refresh()
+        for tab in AppModel.Tab.allCases {
+            m.tab = tab
+            await m.loadLog()
+            await m.refresh()
+            try render("main-\(tab.rawValue.lowercased())", MainView(model: m), NSSize(width: 860, height: 560))
+        }
+        m.tab = .chats
+        m.selectedChat = m.attention.first { $0.state == .request }?.info.id
+        await m.refresh()
+        try render("main-chats-request", MainView(model: m), NSSize(width: 860, height: 560))
+        m.logFilter = "invoice"
+        m.tab = .log
+        try render("main-log-filtered", MainView(model: m), NSSize(width: 860, height: 560))
+        let empty = try await w.peer("Empty")
+        try render("main-chats-empty", MainView(model: empty.model), NSSize(width: 860, height: 560))
+        empty.model.tab = .connections
+        try render("main-connections-empty", MainView(model: empty.model), NSSize(width: 860, height: 560))
+    }
+
+    func test_renderSessionSettings() async throws {
+        let (dana, _, _) = try await fixture()
+        let m = dana.model
+        let open = try XCTUnwrap(m.selectedChat)
+        try await dana.engine.setInstructions(chat: open, to: "Only handle pull request review requests for us. Decline everything else and tell me what was asked.", by: "app")
+        await m.refresh()
+        try render("session-card-instructions", MainView(model: m), NSSize(width: 860, height: 560))
+        try await dana.engine.setTopicName(chat: open, to: "Noam: PR reviews", by: "app")
+        await m.refresh()
+        try render("session-card-topic-name", MainView(model: m), NSSize(width: 860, height: 560))
+        let chat = try XCTUnwrap(m.chat(open))
+        try render("session-settings-sheet", SessionSettingsSheet(model: m, chat: chat, close: {}), NSSize(width: 500, height: 430))
+    }
+
+    func test_renderClearLog() async throws {
+        let (dana, _, _) = try await fixture()
+        let m = dana.model
+        await dana.engine.noteAct("block connection Noam", by: "mcp:claude")
+        m.tab = .log; await m.loadLog(); await m.refresh()
+        try render("log-before-clear", MainView(model: m), NSSize(width: 860, height: 560))
+        await m.clearAllHistory()
+        await m.loadLog(); await m.refresh()
+        try render("log-after-clear", MainView(model: m), NSSize(width: 860, height: 560))
+    }
+
+    func test_renderPairingSheets() async throws {
+        let a = try await w.peer("Dana Levi"), b = try await w.peer("Noam Katz")
+        func sheet(_ name: String, _ m: PairingModel, _ height: CGFloat = 330) throws {
+            try render(name, PairingSheet(model: m, close: {}), NSSize(width: 520, height: height))
+        }
+        let invite = PairingModel(engine: a.engine, copy: { _ in })
+        try sheet("pair-1-choose", invite, 330)
+        invite.name = "Noam"
+        await invite.createInvite()
+        try sheet("pair-2-invite-link", invite, 380)
+        let connect = PairingModel(engine: b.engine, copy: { _ in })
+        guard case .invite(let link, _, _) = invite.step else { return XCTFail() }
+        connect.inviteText = link
+        try sheet("pair-3-paste-invite", connect, 330)
+        await connect.connect()
+        try sheet("pair-4-waiting-for-inviter", connect, 240)
+        await w.eventually("code") { connect.sync(await b.engine.pairings(), connections: await b.engine.connections()); return connect.info?.needsYou == true }
+        try sheet("pair-5-compare-code", connect, 460)
+        connect.step = .done("Connected to Dana Levi.")
+        try sheet("pair-6-done", connect, 150)
+    }
+
+    func test_renderPopupsAndSettings() async throws {
+        let (dana, _, requestId) = try await fixture()
+        let popup = PopupModel(engine: dana.engine, copy: { _ in })
+        await popup.show(chat: requestId)
+        try render("popup-request", PopupView(model: popup, item: try XCTUnwrap(popup.current)), NSSize(width: 440, height: 170))
+        popup.dismiss()
+        // "no agent is listening": a chat that is open but whose agents left
+        let open = try XCTUnwrap(dana.model.chats.first { $0.state == .open })
+        await popup.show(chat: open.info.id)
+        try render("popup-no-agent-listening", PopupView(model: popup, item: try XCTUnwrap(popup.current)), NSSize(width: 440, height: 170))
+        let settings = SettingsModel(engine: dana.engine, home: dana.home)
+        settings.message = "Saved. Your connections see this name for you."
+        settings.setupOutput = "claude: plugin installed. Restart open Claude Code sessions (or /reload-plugins).\ncodex: managed block written to ~/.codex/config.toml. Restart open Codex sessions to load it.\ncli: linked ~/.local/bin/agents-messager"
+        try render("settings", SettingsView(model: settings), NSSize(width: 480, height: 740))
+    }
+
+    /// First run name prompt, a connection the user renamed (their own name shown next to it), the pairing sheet prefilled with their name.
+    func test_renderNames() async throws {
+        let home = Home(url: FileManager.default.temporaryDirectory.appendingPathComponent("am-shot-\(UUID().uuidString)"))
+        defer { try? FileManager.default.removeItem(at: home.url) }
+        let fresh = try Engine(home: home, transport: w.relay.transport())
+        await fresh.start()
+        let first = SettingsModel(engine: fresh, home: home)
+        try render("first-run-name", NamePromptView(model: first, done: {}), NSSize(width: 440, height: 220))
+        first.name = "Dana Levi"
+        try render("first-run-name-filled", NamePromptView(model: first, done: {}), NSSize(width: 440, height: 220))
+
+        let (dana, noam, _) = try await fixture()
+        try await noam.engine.setMyName("Noam Katz-Peretz")
+        await w.eventually("their new name arrives") { await dana.engine.connections().first?.name == "Noam Katz-Peretz" }
+        await dana.model.refresh()
+        dana.model.tab = .connections
+        try render("main-connections-follows-their-name", MainView(model: dana.model), NSSize(width: 860, height: 560))
+        await dana.model.rename(noam.engine.identity.publicKeyB64u, to: "Noam (design)")
+        dana.model.tab = .connections
+        try render("main-connections-renamed", MainView(model: dana.model), NSSize(width: 860, height: 560))
+
+        _ = try await dana.engine.createInvite(for: "Avi")
+        await dana.model.refresh()
+        try render("main-connections-open-invites", MainView(model: dana.model), NSSize(width: 860, height: 560))
+
+        let invitee = try await w.peer("Maya Ben-David")
+        let link = try await invitee.engine.createInvite(for: "a note for the inviter").link
+        _ = try await dana.engine.openInvite(link: link)
+        await w.eventually("code") { await dana.model.refresh(); return dana.model.pairings.contains { $0.needsYou } }
+        let sheet = PairingModel(engine: dana.engine, copy: { _ in })
+        sheet.show(try XCTUnwrap(dana.model.pairings.first { $0.needsYou }))
+        try render("pair-name-prefilled", PairingSheet(model: sheet, close: {}), NSSize(width: 520, height: 460))
+    }
+
+    func test_renderStatusPanelAndItem() async throws {
+        let (dana, _, _) = try await fixture()
+        await dana.model.refresh()
+        let third = try await w.peer("Maya Ben-David")
+        let link = try await third.engine.createInvite(for: "Dana").link
+        _ = try await dana.engine.openInvite(link: link)
+        await w.eventually("code") { await dana.model.refresh(); return dana.model.pairings.contains { $0.needsYou } }
+        dana.model.say("Copied. Paste it into the agent that should join this chat.")
+        try render("status-panel", StatusPanelView(model: dana.model), NSSize(width: 360, height: 470))
+        let empty = try await w.peer("Empty")
+        try render("status-panel-empty", StatusPanelView(model: empty.model), NSSize(width: 360, height: 230))
+        // the icon itself: four states, drawn like the bar draws them (symbol + title; the real item is never created in tests)
+        func counts(_ a: Int, _ u: Int) -> Counts { Counts(connections: 1, openChats: a, activeChats: a, unreadUnattended: u, pairingsNeedingYou: 0) }
+        let states: [(String, Counts?, Bool)] = [("Idle", counts(0, 0), false), ("3 active chats", counts(3, 0), false),
+                                                 ("3 active, 2 unread with no agent", counts(3, 2), false), ("Needs you", counts(1, 0), true)]
+        let bar = VStack(alignment: .leading, spacing: 10) {
+            ForEach(Array(states.enumerated()), id: \.offset) { _, st in
+                HStack(spacing: 14) {
+                    HStack(spacing: 3) {
+                        Image(systemName: StatusItem.symbol(st.1, needsYou: st.2))
+                        Text(StatusItem.title(st.1)).font(.system(size: 13).monospacedDigit())
+                    }.padding(.horizontal, 8).padding(.vertical, 3).background(Color.primary.opacity(0.1), in: RoundedRectangle(cornerRadius: 5))
+                    Text(st.0).font(.callout).foregroundStyle(.secondary)
+                }
+            }
+        }.padding(16)
+        try render("status-item-states", bar, NSSize(width: 320, height: 170))
+    }
+
+    /// The invite email as the app produces it: written next to the screenshots (the HTML is rendered by a headless browser afterwards).
+    func test_writeInviteEmail() throws {
+        try FileManager.default.createDirectory(at: Self.dir, withIntermediateDirectories: true)
+        let m = InviteMessage(sender: "Dana Levi", forName: "Noam", link: InviteV2.webBase + "#eyJ2IjoyLCJib3giOiJ4eHgifQ", appLink: InviteV2.linkPrefix + "eyJ2IjoyLCJib3giOiJ4eHgifQ",
+                              expires: Date().addingTimeInterval(72 * 3600))
+        try m.html.write(to: Self.dir.appendingPathComponent("invite-email.html"), atomically: true, encoding: .utf8)
+        try (m.subject + "\n\n" + m.text).write(to: Self.dir.appendingPathComponent("invite-email.txt"), atomically: true, encoding: .utf8)
+    }
+
+    func test_renderInviterCard() async throws {
+        let a = try await w.peer("Dana Levi"), b = try await w.peer("Noam Katz")
+        let inv = try await a.engine.createInvite(for: "Noam")
+        _ = try await b.engine.openInvite(link: inv.link)
+        await w.eventually("code on the inviter") { await a.model.refresh(); return a.model.card != nil }
+        let card = try XCTUnwrap(a.model.card)
+        try render("pair-card-inviter", PairingSheet(model: card, close: {}), NSSize(width: 520, height: 470))
+    }
+
+    // MARK: Rendering (like AgentReminders' ScreenshotRenderTests)
+
+    func render(_ name: String, _ view: some View, _ size: NSSize) throws {
+        try FileManager.default.createDirectory(at: Self.dir, withIntermediateDirectories: true)
+        for dark in [false, true] {
+            let host = NSHostingView(rootView: view.frame(width: size.width, height: size.height, alignment: .top)
+                .background(Color(nsColor: .windowBackgroundColor)).environment(\.controlActiveState, .key))
+            host.frame = NSRect(origin: .zero, size: size)
+            let win = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+            win.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+            win.contentView = host
+            host.layoutSubtreeIfNeeded()
+            RunLoop.main.run(until: Date().addingTimeInterval(0.6))
+            let rep = try XCTUnwrap(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(size.width) * 2, pixelsHigh: Int(size.height) * 2,
+                                                     bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
+                                                     colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+            rep.size = size
+            host.cacheDisplay(in: host.bounds, to: rep)
+            let png = try XCTUnwrap(rep.representation(using: .png, properties: [:]))
+            try png.write(to: Self.dir.appendingPathComponent("\(name)\(dark ? "-dark" : "").png"))
+        }
+    }
+}

@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and test
+    timeout-minutes: 30
+    # Pinned: Xcode 26.5 (Swift 6.3.2) on the macos-26 image, the oldest toolchain the code is checked with
+    # (CONTRIBUTING.md). macos-latest would move under us.
+    runs-on: macos-26
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.5.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show Swift version
+        run: swift --version
+
+      - name: Test
+        run: swift test
+
+      # RELEASE=1: ad-hoc signed app + zip, the same layout the Homebrew cask installs (no feedback endpoint, no feed).
+      - name: Package
+        run: RELEASE=1 Scripts/package_app.sh

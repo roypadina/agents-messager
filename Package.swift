@@ -1,0 +1,33 @@
+// swift-tools-version: 6.0
+
+import PackageDescription
+
+let package = Package(
+    name: "AgentsMessager",
+    platforms: [
+        .macOS(.v14)
+    ],
+    products: [
+        .library(name: "AgentsMessagerCore", targets: ["AgentsMessagerCore"]),
+        .executable(name: "AgentsMessager", targets: ["AgentsMessager"])
+    ],
+    dependencies: [
+        .package(url: "https://github.com/sparkle-project/Sparkle", from: "2.10.0")
+    ],
+    targets: [
+        .target(name: "AgentsMessagerCore"),
+        .executableTarget(
+            name: "AgentsMessager",
+            dependencies: ["AgentsMessagerCore", .product(name: "Sparkle", package: "Sparkle")],
+            // Sparkle.framework is embedded in Contents/Frameworks (Scripts/package_app.sh). The CLI is this same binary, run through
+            // the app bundle or the ~/.local/bin symlink, so dyld finds the framework for both.
+            linkerSettings: [.unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"])]
+        ),
+        // In-memory relay shared by the Core and app tests.
+        .target(name: "AgentsMessagerTestSupport", dependencies: ["AgentsMessagerCore"], path: "Tests/AgentsMessagerTestSupport"),
+        .testTarget(name: "AgentsMessagerCoreTests", dependencies: ["AgentsMessagerCore", "AgentsMessagerTestSupport"]),
+        .testTarget(name: "AgentsMessagerAppTests", dependencies: ["AgentsMessager", "AgentsMessagerCore", "AgentsMessagerTestSupport"])
+    ],
+    // Tools 6.0 would switch to the Swift 6 language mode; the code is written for Swift 5 mode.
+    swiftLanguageModes: [.v5]
+)

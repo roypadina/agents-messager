@@ -1,0 +1,546 @@
+import AgentsMessagerCore
+import AppKit
+import Combine
+import Foundation
+
+/// Remote text is shown as plain text: control and invisible characters gone (`TrustFrame.clean`), one line unless `multiline`.
+func plain(_ s: String, multiline: Bool = false) -> String {
+    let t = TrustFrame.clean(s)
+    return (multiline ? t : t.replacingOccurrences(of: "\n", with: " ").replacingOccurrences(of: "\t", with: " "))
+        .trimmingCharacters(in: .whitespacesAndNewlines)
+}
+
+/// AMError carries the user-facing text; anything else falls back to the system description (never Swift's "\(error)" dump).
+/// What the app shows for a session: my own topic name when I set one, else the shared topic.
+func topicTitle(_ name: String?, _ shared: String) -> String { plain(name ?? shared) }
+
+func errorText(_ error: Error) -> String { (error as? AMError)?.description ?? error.localizedDescription }
+
+func shortTime(_ ms: Int64) -> String { Date(timeIntervalSince1970: Double(ms) / 1000).formatted(date: .abbreviated, time: .shortened) }
+
+struct LogEntry: Identifiable, Equatable {
+    let id: Int
+    let ts: Int64
+    let kind: String
+    let text: String
+}
+
+/// Everything the main window and the status menu show. Reads the Engine; every action goes through it and then reloads.
+@MainActor
+final class AppModel: ObservableObject {
+    enum Tab: String, CaseIterable { case chats = "Sessions", connections = "Connections", log = "Log" }
+    enum Confirm: Equatable, Identifiable {
+        case terminate(chat: String), clear(chat: String), clearAll, remove(key: String)
+        var id: String {
+            switch self {
+            case .terminate(let c): return "terminate-" + c
+            case .clear(let c): return "clear-" + c
+            case .clearAll: return "clear-all"
+            case .remove(let k): return "remove-" + k
+            }
+        }
+    }
+
+    let engine: Engine
+    let home: Home
+    private let defaults: UserDefaults
+    let copy: (String) -> Void  // the pasteboard: tests inject a fake
+    private let presence: UserPresence
+
+    @Published var tab = Tab.chats
+    @Published private(set) var chats: [Chat] = []
+    @Published private(set) var connections: [Connection] = []
+    @Published private(set) var pairings: [PairingInfo] = []
+    @Published private(set) var openInvites: [InviteInfo] = []  // invites nobody has used yet: the link can be copied again or revoked
+    // For the UI pass:
+    @Published private(set) var counts: Counts?  // engine.counts(); nil before the first refresh
+    @Published private(set) var chatOverviews: [ChatOverview] = []  // per chat: connected agents (presence), active, unreadUnattended
+    @Published private(set) var sessionList: [SessionOverview] = []  // every session with its display name and connected flag
+    @Published private(set) var alerts: [AlertInfo] = []  // warnings (conflict, late use, ...) until dismissed
+    @Published private(set) var audit: [AuditEntry] = []  // text-free trail of history clears and agent actions, newest first
+    @Published var selectedPairing: String?  // set by `pair show` and showPairing(_:)
+    @Published private(set) var card: PairingModel?  // request card for an incoming pairing; stays until the user acts or closes it
+    @Published private(set) var joined: [SessionInfo] = []  // sessions that joined the selected chat
+    @Published private(set) var logEntries: [LogEntry] = []
+    @Published var selectedChat: String?
+    @Published var logFilter = ""
+    @Published var error: String?
+    @Published var pairing: PairingModel?
+    /// A destructive action waiting for the user's yes. Window buttons and the Chat menu both set it; one dialog answers it.
+    @Published var confirming: Confirm?
+    /// Short confirmation line ("Copied ..."), cleared by itself after `noticeSeconds`.
+    @Published private(set) var notice: String?
+    var noticeSeconds = 4.0
+    private var noticeTask: Task<Void, Never>?
+    /// The main window is on screen: what it shows counts as read.
+    var windowVisible = false { didSet { markViewed() } }
+    private var viewed: [String: Int]
+    private var baselined: Bool
+    private var counted: [String: Int]  // per chat: the last message number already counted as exchanged
+    private var carded = Set<String>()  // pairings already shown as a card: a closed card does not come back
+
+    init(engine: Engine, home: Home, defaults: UserDefaults = .standard, presence: UserPresence = SystemUserPresence(), copy: @escaping (String) -> Void = {
+        NSPasteboard.general.clearContents(); NSPasteboard.general.setString($0, forType: .string)
+    }) {
+        self.engine = engine; self.home = home; self.defaults = defaults; self.copy = copy; self.presence = presence
+        viewed = defaults.dictionary(forKey: "viewedSeq") as? [String: Int] ?? [:]
+        baselined = defaults.object(forKey: "viewedSeq") != nil
+        counted = defaults.dictionary(forKey: "countedSeq") as? [String: Int] ?? [:]
+    }
+
+    func refresh() async {
+        chats = await engine.chats()
+        countMessages()
+        connections = await engine.connections()
+        pairings = await engine.pairings()
+        openInvites = await engine.invites().filter { $0.state == "waiting" }
+        pairing?.sync(pairings, connections: connections)
+        card?.sync(pairings, connections: connections)
+        if case .done = card?.step { card = nil }
+        if card == nil, let p = pairings.first(where: { $0.role == "inviter" && $0.needsYou && !carded.contains($0.id) }) {
+            carded.insert(p.id)
+            let m = makePairingModel()
+            m.show(p)
+            card = m
+        }
+        counts = await engine.counts()
+        chatOverviews = await engine.chatList()
+        sessionList = await engine.sessionList()
+        alerts = await engine.alerts()
+        audit = await engine.auditTrail()
+        joined = selectedChat == nil ? [] : await engine.joinedSessions(chat: selectedChat!)
+        if !baselined {  // first run: what is already there is not "new"
+            viewed = chats.reduce(into: [:]) { $0[$1.info.id] = $1.messages.last?.seq ?? 0 }
+            baselined = true
+            saveViewed()
+        }
+        if tab == .log { await loadLog() }
+        markViewed()
+    }
+
+    func chat(_ id: String?) -> Chat? { id.flatMap { id in chats.first { $0.info.id == id } } }
+
+    func who(_ chat: Chat) -> String {
+        connections.first { $0.key == chat.with }.map { plain($0.alias.isEmpty ? $0.name : $0.alias) } ?? "removed connection"
+    }
+
+    func unread(_ chat: Chat) -> Int { chat.messages.filter { !$0.mine && $0.seq > (viewed[chat.info.id] ?? 0) }.count }
+
+    /// Chats waiting for the user: a request nobody answered, or messages not seen yet in a chat that is still going.
+    var attention: [Chat] { chats.filter { $0.state != .closed && ($0.state == .request || unread($0) > 0) } }
+    var attentionCount: Int { attention.count + pairings.filter(\.needsYou).count + alerts.count }
+    /// Something waits for the user: a code to compare or a warning to dismiss (the menu-bar "needs you" mark).
+    var needsYou: Bool { pairings.contains(where: \.needsYou) || !alerts.isEmpty }
+
+    func markViewed() {
+        guard windowVisible, tab == .chats, let c = chat(selectedChat), let last = c.messages.last?.seq, viewed[c.info.id] != last else { return }
+        viewed[c.info.id] = last
+        saveViewed()
+        Task { try? await engine.markChatSeen(chat: c.info.id) }  // the engine's read mark drives unreadUnattended
+        objectWillChange.send()
+    }
+
+    private func saveViewed() { defaults.set(viewed, forKey: "viewedSeq") }
+
+    /// Messages exchanged (sent and received) since this build first looked: the Ko-fi card's rules and the daily usage counter.
+    /// A message from the other side is the card's moment. shortcut: a chat whose numbering restarts after a clear undercounts, fine for a tip prompt.
+    private func countMessages() {
+        let first = defaults.object(forKey: "countedSeq") == nil  // what is already there on the first look is not counted
+        var added = 0, received = false
+        for chat in chats {
+            let last = chat.messages.last?.seq ?? 0
+            let seen = first ? last : counted[chat.info.id] ?? 0
+            let new = chat.messages.filter { $0.seq > seen }
+            added += new.count
+            received = received || new.contains { !$0.mine }
+            counted[chat.info.id] = max(seen, last)
+        }
+        defaults.set(counted, forKey: "countedSeq")
+        guard added > 0 else { return }
+        defaults.set(defaults.integer(forKey: SupportPrompt.messagesKey) + added, forKey: SupportPrompt.messagesKey)
+        UsageData.count("messages", by: added)
+        if received { SupportPrompt.shared.received() }
+    }
+
+    // MARK: Actions
+
+    private func run(_ body: () async throws -> Void) async {
+        do { try await body() } catch { self.error = errorText(error) }
+        await refresh()
+    }
+
+    func setSettings(chat id: String, topicName: String, instructions: String) async -> Bool {
+        do {
+            try await engine.setTopicName(chat: id, to: topicName, by: "app")
+            try await engine.setInstructions(chat: id, to: instructions, by: "app")
+            await refresh()
+            return true
+        } catch { self.error = errorText(error); return false }
+    }
+
+    func terminate(_ id: String) async { await run { try await engine.terminate(chat: id) } }
+    func decline(_ id: String) async { await run { try await engine.decline(chat: id) } }
+    func continueChat(_ id: String) async { await run { try await engine.continueChat(id) } }
+    func block(_ key: String, _ on: Bool) async { await run { try await engine.block(key: key, on: on) } }
+    func remove(_ key: String) async { await run { try await engine.remove(key: key) } }
+    func revokeInvite(_ id: String) async { await run { try await engine.revokeInvite(id: id) } }
+    /// The invite link goes to the pasteboard again (the user sends it to the person once more).
+    func copyInviteLink(_ i: InviteInfo) { copy(i.link); say("Invite link copied.") }
+    /// A local name for a connection: wins on this side only. Reset = their own name again.
+    func rename(_ key: String, to name: String) async { await run { try await engine.renameConnection(key: key, to: name) } }
+    func resetName(_ key: String) async { await run { try await engine.resetConnectionName(key: key) } }
+
+    func dismiss(_ alert: AlertInfo) async { await run { try await engine.dismissAlert(id: alert.id) } }
+    /// The user opened a transcript: everything in it counts as seen by the engine (unreadUnattended).
+    func markSeen(chat id: String) async { await run { try await engine.markChatSeen(chat: id) } }
+    /// By "app". The confirm step ("This removes the messages...") belongs to the UI.
+    func clearHistory(chat id: String) async { await run { try await engine.clearHistory(chat: id, by: "app") } }
+    func clearAllHistory() async { await run { try await engine.clearHistory(chat: nil, by: "app", wipeLog: true) } }
+    /// The ready-to-paste "join this chat" prompt; nil (and `error`) for a closed or unknown chat.
+    func joinPrompt(_ id: String) async -> String? {
+        do { return try await engine.joinPrompt(chat: id) } catch { self.error = errorText(error); return nil }
+    }
+    /// "Send to agent": puts the prompt on the pasteboard for the user to paste into whichever agent should take the chat.
+    @discardableResult
+    func copyJoinPrompt(_ id: String) async -> Bool {
+        guard let p = await joinPrompt(id) else { return false }
+        copy(p)
+        say("Copied. Paste it into the agent that should join this session.")
+        return true
+    }
+
+    func say(_ text: String) {
+        notice = text
+        noticeTask?.cancel()
+        let secs = noticeSeconds
+        noticeTask = Task { [weak self] in
+            try? await Task.sleep(nanoseconds: UInt64(secs * 1_000_000_000))
+            if !Task.isCancelled { self?.notice = nil }
+        }
+    }
+
+    /// The user said yes to `confirming`.
+    func performConfirmed() async {
+        guard let c = confirming else { return }
+        confirming = nil
+        switch c {
+        case .terminate(let id): await terminate(id)
+        case .clear(let id): await clearHistory(chat: id)
+        case .clearAll: await clearAllHistory()
+        case .remove(let key): await remove(key)
+        }
+    }
+
+    func overview(_ id: String) -> ChatOverview? { chatOverviews.first { $0.chatId == id } }
+    func connection(for chat: Chat) -> Connection? { connections.first { $0.key == chat.with } }
+
+    func select(chat id: String) { tab = .chats; selectedChat = id; Task { await refresh() } }
+
+    // MARK: Pairing sheets
+
+    private func makePairingModel() -> PairingModel {
+        PairingModel(engine: engine, copy: copy, presence: presence) { [weak self] in await self?.refresh() }
+    }
+
+    func addConnection(invite: String = "") {
+        guard pairing == nil else { return }  // never replace an open sheet
+        let m = makePairingModel()
+        m.inviteText = invite
+        pairing = m
+    }
+
+    /// Longest invite link accepted from outside (a URL any page can fire).
+    static let maxLinkBytes = 4096
+
+    /// `agents-messager://pair#...`: opens the invite (sends the request, shows an existing pairing, or waits for Continue on a
+    /// non-default relay). Never replaces an open sheet.
+    func openLink(_ link: String) async {
+        guard pairing == nil, link.utf8.count <= Self.maxLinkBytes else { return }
+        let m = makePairingModel()
+        m.inviteText = link
+        pairing = m
+        await m.connect()
+    }
+
+    /// Opens the code / progress sheet of a pairing already in progress.
+    func review(_ p: PairingInfo) {
+        guard pairing == nil else { return }
+        let m = makePairingModel()
+        m.show(p)
+        pairing = m
+    }
+
+    /// `pair show` from the CLI: Connections view with that pairing open. Approves nothing.
+    func showPairing(_ id: String) async {
+        await refresh()
+        tab = .connections
+        selectedPairing = id
+        if let p = pairings.first(where: { $0.id == id }) { review(p) }
+    }
+
+    func closeCard() { card = nil }
+
+    // MARK: Log
+
+    /// Newest 500 records, newest first. Message text is shown; remote text is cleaned like everywhere else.
+    func loadLog() async {
+        let url = home.url.appendingPathComponent("log.jsonl")
+        // Off the main actor: reading takes the engine's cross-process lock and the file can be MBs.
+        let entries = await Task.detached { () -> [LogEntry] in
+            var all = (try? LogFile(url: url).readLines()) ?? []
+            // "Clear all history and log" by the user leaves one marker: the list starts after it
+            let mark = Data("\"hist-clear\"".utf8), why = Data("\"why\":\"log\"".utf8)
+            if let m = all.lastIndex(where: { $0.range(of: mark) != nil && $0.range(of: why) != nil }) { all = Array(all[(m + 1)...]) }
+            let lines = all.suffix(500)
+            return lines.enumerated().reversed().compactMap { i, line in
+                guard let o = (try? JSONSerialization.jsonObject(with: line)) as? [String: Any], let t = o["t"] as? String else { return nil }
+                return LogEntry(id: i, ts: (o["at"] as? NSNumber)?.int64Value ?? 0, kind: t, text: Self.describe(o))
+            }
+        }.value
+        logEntries = entries
+    }
+
+    nonisolated static func describe(_ o: [String: Any]) -> String {
+        var parts: [String] = []
+        if let c = o["chatId"] as? String { parts.append("chat \(c)") }
+        if let c = (o["chat"] as? [String: Any])?["info"] as? [String: Any] {
+            parts.append("chat \(c["id"] as? String ?? "?") \(plain(c["title"] as? String ?? ""))")
+            if let st = (o["chat"] as? [String: Any])?["state"] as? String { parts.append(st) }
+        }
+        if let m = o["msg"] as? [String: Any] {
+            if let a = m["agent"] as? String, !a.isEmpty { parts.append(plain(a) + ":") }
+            parts.append(plain(m["text"] as? String ?? ""))
+        }
+        if let c = o["conn"] as? [String: Any] { parts.append("\(plain(c["alias"] as? String ?? "")) \(plain(c["name"] as? String ?? "")) \(c["state"] as? String ?? "")") }
+        if let w = o["why"] as? String { parts.append(plain(w)) }
+        return String(parts.joined(separator: " ").prefix(400))
+    }
+
+    var filteredLog: [LogEntry] {
+        let f = logFilter.trimmingCharacters(in: .whitespaces).lowercased()
+        return f.isEmpty ? logEntries : logEntries.filter { ($0.kind + " " + $0.text).lowercased().contains(f) }
+    }
+}
+
+extension PairingInfo {
+    /// The user has the a code to compare and has not confirmed yet.
+    var needsCode: Bool { state == "revealed" || state == "confirmedByPeer" }
+    /// Something only the user can do: compare the code, or agree to a request that came in through another relay server.
+    var needsYou: Bool { needsCode || (role == "inviter" && state == "needsContinue") }
+}
+
+/// The pairing sheets as one small state machine (PROTOCOL.md section 4). Once a pairing exists the sheet follows it through `sync`.
+@MainActor
+final class PairingModel: ObservableObject, Identifiable {
+    enum Step: Equatable {
+        case choose
+        case invite(link: String, appLink: String, message: InviteMessage)
+        case pairing(id: String)
+        case done(String)
+    }
+
+    let engine: Engine
+    let copy: (String) -> Void
+    var copyHTML: (String, String) -> Void = { html, plain in  // formatted text for a mail compose window, plain text as the fallback
+        NSPasteboard.general.clearContents(); NSPasteboard.general.setString(html, forType: .html); NSPasteboard.general.setString(plain, forType: .string)
+    }
+    private let presence: UserPresence
+    private let changed: () async -> Void
+    private let now: () -> Date
+    private var waitingSince: Date?  // first time this model saw the pairing in `requested`
+    @Published var step = Step.choose
+    @Published var info: PairingInfo?  // the pairing of `step`; nil once it became a connection
+    @Published var name = ""  // note for the invite
+    @Published var inviteText = ""
+    @Published var alias = ""
+    @Published var busy = false
+    @Published var error: String?
+    private var peerName = ""
+
+    init(engine: Engine, copy: @escaping (String) -> Void, presence: UserPresence = SystemUserPresence(), now: @escaping () -> Date = Date.init,
+         changed: @escaping () async -> Void = {}) {
+        self.engine = engine; self.copy = copy; self.presence = presence; self.now = now; self.changed = changed
+    }
+
+    /// shortcut: counted from when this model first saw the pairing, not from the engine's clock; a reopened sheet starts again.
+    var noAnswerYet: Bool { info?.state == "requested" && waitingSince.map { now().timeIntervalSince($0) >= 30 * 60 } == true }
+
+    private func run(_ body: () async throws -> Step) async {
+        busy = true; error = nil
+        do { step = try await body() } catch { self.error = errorText(error) }
+        busy = false
+        await changed()
+    }
+
+    func show(_ p: PairingInfo) {
+        info = p
+        if p.state == "requested" { waitingSince = waitingSince ?? now() } else { waitingSince = nil }
+        peerName = plain(p.peerName)
+        if alias.isEmpty { alias = String(peerName.prefix(40)) }  // their own name; the user may change it (the invite note is only for the inviter's list)
+        step = .pairing(id: p.id)
+    }
+
+    /// Follows the pairing: gone and the peer is an active connection = connected; gone otherwise (cancelled by an agent,
+    /// expired, peer removed: teardown without a reason) = it ended.
+    func sync(_ all: [PairingInfo], connections: [Connection]) {
+        guard case .pairing(let id) = step else { return }
+        if let p = all.first(where: { $0.id == id }) { show(p); return }
+        guard let gone = info else { return }
+        info = nil
+        step = .done(connections.contains { $0.key == gone.peerKey && $0.state == .active } ? "Connected to \(peerName)." : "The pairing ended.")
+    }
+
+    func createInvite() async {
+        let hint = name.trimmingCharacters(in: .whitespaces)
+        await run {
+            let i = try await engine.createInvite(for: hint.isEmpty ? nil : hint)
+            let m = InviteMessage(sender: engine.identity.name, forName: hint.isEmpty ? nil : hint, link: i.link, appLink: i.appLink, expires: i.expires)
+            return .invite(link: i.link, appLink: i.appLink, message: m)
+        }
+    }
+
+    func connect() async {
+        await run {
+            let p = try await engine.openInvite(link: inviteText)
+            show(p)
+            return step
+        }
+    }
+
+    func continuePairing() async {
+        guard let id = info?.id else { return }
+        await run { show(try await engine.continuePairing(id: id)); return step }
+    }
+
+    /// "Same code: connect". `pairingId` and `code` are what the view rendered; the user-presence gate shows the code (never the
+    /// alias: remote text), and only a pass reaches the engine, which re-checks both and refuses a pairing or code swapped meanwhile.
+    func confirm(pairingId: String, code: [Int], alias: String) async {
+        guard !busy else { return }
+        await run {
+            guard !code.isEmpty else { throw AMError("not yet: the code is not ready") }
+            guard await presence.verify(reason: "Connect: " + PairingCode.spoken(code)) else {
+                throw AMError("Could not verify it is you. Nothing was connected.")
+            }
+            try await engine.confirmPairing(id: pairingId, code: code, alias: alias)
+            return step
+        }
+    }
+
+    /// "Don't match" / Cancel.
+    func reject() async {
+        guard let i = info else { return }
+        await run {
+            try await engine.rejectPairing(id: i.id)
+            return .done("Pairing with \(peerName) cancelled.")
+        }
+    }
+}
+
+/// The "new chat request" / "no agent is listening" pop-up: one at a time.
+@MainActor
+final class PopupModel: ObservableObject {
+    struct Item: Equatable { let chatId: String, who: String, title: String, isRequest: Bool }
+
+    let engine: Engine
+    let copy: (String) -> Void
+    @Published private(set) var current: Item?
+    private var shown = Set<String>()
+    @Published var error: String?
+    @Published private(set) var copied = false  // "Send to agent" was pressed: the prompt is on the pasteboard
+    var onChange: () async -> Void = {}
+    var onOpen: (String) -> Void = { _ in }  // "Open chat": the app shows the chat in its window
+    /// Seconds before a pop-up closes itself (Settings), and the timer behind it: tests replace both, so nothing sleeps.
+    var seconds: () -> Int = { 15 }
+    var schedule: (Int, @escaping @MainActor () -> Void) -> Void = { s, f in
+        Task { try? await Task.sleep(nanoseconds: UInt64(s) * 1_000_000_000); await f() }
+    }
+
+    init(engine: Engine, copy: @escaping (String) -> Void) { self.engine = engine; self.copy = copy }
+
+    /// Ignored while another pop-up is open or for a chat already shown; the menu still lists the chat.
+    func show(chat id: String) async {
+        guard current == nil, !shown.contains(id), let c = await engine.chats().first(where: { $0.info.id == id }) else { return }
+        let who = await engine.connections().first { $0.key == c.with }.map { plain($0.alias.isEmpty ? $0.name : $0.alias) } ?? "removed connection"
+        error = nil
+        copied = false
+        shown.insert(id)
+        current = Item(chatId: id, who: who, title: topicTitle(c.topicName, c.info.title), isRequest: c.state == .request)
+        schedule(seconds()) { [weak self] in if self?.current?.chatId == id { self?.dismiss() } }  // a later pop-up is not cut short by this timer
+    }
+
+    func dismiss() { current = nil; error = nil }
+    func openChat() { if let c = current { onOpen(c.chatId); dismiss() } }
+    func copyID() { current.map { copy($0.chatId) } }
+
+    /// "Send to agent": the join prompt goes to the pasteboard; the pop-up stays so the user sees it worked.
+    func sendToAgent() async {
+        guard let c = current else { return }
+        do { copy(try await engine.joinPrompt(chat: c.chatId)); copied = true; error = nil } catch { self.error = errorText(error) }
+    }
+
+    func decline() async {
+        guard let c = current else { return }
+        do { try await engine.decline(chat: c.chatId); current = nil } catch { self.error = errorText(error) }
+        await onChange()
+    }
+}
+
+@MainActor
+final class SettingsModel: ObservableObject {
+    let engine: Engine
+    let home: Home
+    @Published var name: String
+    @Published var folders: [String]
+    @Published var message: String?
+    @Published var popupSeconds: Int
+    @Published var setupOutput: String?
+    @Published var settingUp = false
+    let relay: String
+
+    init(engine: Engine, home: Home) {
+        self.engine = engine; self.home = home
+        name = engine.identity.name
+        relay = engine.identity.relay
+        folders = AppSettings.load(home: home).folders
+        popupSeconds = AppSettings.load(home: home).popup
+    }
+
+    /// Chat pop-ups close after this many seconds (3 to 300).
+    func setPopupSeconds(_ n: Int) {
+        popupSeconds = min(AppSettings.popupRange.upperBound, max(AppSettings.popupRange.lowerBound, n))
+        save { $0.popupSeconds = popupSeconds }
+    }
+
+    /// Load, change, save: one setting never wipes another.
+    private func save(_ change: (inout AppSettings) -> Void) {
+        var s = AppSettings.load(home: home)
+        change(&s)
+        do { try s.save(home: home) } catch { message = errorText(error) }
+    }
+
+    /// First run and Settings: the user's own name, shown to every connection by default (updates reach them).
+    @discardableResult
+    func saveName() async -> Bool {
+        do { try await engine.setMyName(name); name = engine.identity.name; message = "Saved. Your connections see this name for you."; return true }
+        catch { message = errorText(error); return false }
+    }
+    var needsName: Bool { engine.identity.needsName }
+
+    func setFolders(_ f: [String]) async {
+        folders = f
+        save { $0.excludedFolders = f }
+        await engine.setExcludedFolders(f)
+    }
+
+    /// Same as `agents-messager setup`, off the main thread (it runs `claude plugin ...`).
+    func setUpAgents() async {
+        settingUp = true
+        let r = await Task.detached { Setup().install([]) }.value
+        setupOutput = r.text + (r.ok ? "" : "\nSome steps failed.")
+        settingUp = false
+    }
+
+    // start from the saved list, not the one on screen: `settings exclude` may have changed it meanwhile
+    func add(folder: String) async { let cur = await engine.settings().excludedFolders; if !cur.contains(folder) { await setFolders(cur + [folder]) } }
+    func remove(folder: String) async { await setFolders(await engine.settings().excludedFolders.filter { $0 != folder }) }
+}
