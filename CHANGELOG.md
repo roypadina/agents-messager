@@ -18,7 +18,7 @@ Seen receipts, missed messages on join, agents that set themselves up, and a ver
 - Agents are set up by themselves. The first launch wires every agent it finds on the Mac (Claude Code plugin, Codex tool entry, the `agents-messager` command) and the first-run window lists what it did and how to undo it. After an update the app refreshes the Claude Code plugin (marketplace and plugin update) and the Codex block, quietly unless something fails (then Settings shows it). A part you removed stays removed; copies that were set up by hand are only noted and refresh on their next update. Settings has a **Remove agent setup** button next to **Set up agents…**.
 
 ### Fixed
-- An app update no longer ends the agent's MCP server. The `AgentsMessager mcp` helpers were killed along with the app by the local install script (a process match without an end anchor); the script is fixed. The MCP server also waits up to 20 seconds for the app to come back after it was up once, instead of answering "not running", and the plugin launcher waits up to 30 seconds for a bundle that is being replaced.
+- An app update no longer ends the agent's MCP server. The `AgentsMessager mcp` helper now waits up to 20 seconds for the app to come back after it was up once, instead of answering "not running", and the plugin launcher waits up to 30 seconds for a bundle that is being replaced.
 
 ### Changed
 - The Claude Code plugin is 0.3.2.

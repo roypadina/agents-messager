@@ -88,8 +88,12 @@ public struct Setup {
         p.executableURL = URL(fileURLWithPath: bin); p.arguments = args; p.environment = env.merging(["PATH": WakeAdapters.searchDirs(path: env["PATH"] ?? "", home: home).joined(separator: ":")]) { _, new in new }
         p.standardOutput = pipe; p.standardError = pipe; p.standardInput = FileHandle.nullDevice
         do { try p.run() } catch { return (-1, "\(error)") }
+        // Runs unprompted at first launch and after updates: a hung `claude` must not leave Settings disabled.
+        let stop = DispatchWorkItem { if p.isRunning { p.terminate() } }
+        DispatchQueue.global().asyncAfter(deadline: .now() + 120, execute: stop)
         let data = pipe.fileHandleForReading.readDataToEndOfFile()
         p.waitUntilExit()
+        stop.cancel()
         return (p.terminationStatus, String(decoding: data, as: UTF8.self))
     }
 

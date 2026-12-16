@@ -28,6 +28,7 @@ second identity) both run it. Everything else (MCP server, hooks) talks to it ov
 - `alert` {alert} snapshot (kind, inviteId?, peerName?, nameHint?, at, dismissed); `cap` {why: invite|open} (one per createInvite / openInvite);
   `v1-revoked` marker. Compaction keeps: pairing and invite snapshots, every undismissed alert and the newest dismissed ones (~200 in all), `cap` younger
   than 24 h, and the v1 records (`invite`, `pairout`, `pairreq` and their `-del`) until the marker exists.
+- Not in the log: `<home>/setup-state.json` (AutoSetup: the app version it last set agents up for; an older app ignores it).
 - `chat` snapshot without messages (info, with, state, reason, firstFrom).
 - `in` {chat, from, id, ts, agent, text, seq}; `out` {chat, id, ts, agent, text, seq, session}.
 - `post` {pid, toKey?, box, relay, token, plaintext (JSON string)} = outbox intent; `posted` {pid}; `postfail` {pid, why}.

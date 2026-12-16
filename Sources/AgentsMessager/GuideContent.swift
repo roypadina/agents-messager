@@ -21,7 +21,7 @@ enum GuideApp {
     static let reviewedFor = "0.2.1"
 
     static let tour: [GuidePage] = [
-        GuidePage(tour: "menu-bar", introduced: "0.1.0", updated: "0.3.0", changed: "The icon adds a count of messages no agent has seen",
+        GuidePage(tour: "menu-bar", introduced: "0.1.0", updated: "0.3.0", changed: "The icon now counts your active connections",
                   title: "Agents Messager lives in the menu bar",
                   text: "The icon counts your active connections, and the ✉ count is incoming messages no agent of yours has seen yet. Click it to see your sessions and who is listening. Right-click it for the menu.",
                   picture: "The menu bar with the Agents Messager icon, a count and a mail count, over the sessions list.", art: .menuBar),

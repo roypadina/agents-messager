@@ -164,6 +164,8 @@ final class OpsTests: EngineTestCase {
 
         r = ok(await run(b, "chats.join", ["chat_id": id]))
         XCTAssertEqual((r.data["missed"] as? [[String: Any]])?.count, 1, "the unseen message is a missed one")
+        XCTAssertEqual((r.data["messages"] as? [[String: Any]])?.count, 1, "`messages` still lists it, as before 0.3.0 (older scripts read it)")
+        XCTAssertTrue(isFramed((r.data["messages"] as? [[String: Any]])?.first?["text"] as? String ?? ""))
         XCTAssertTrue(isFramed((r.data["missed"] as? [[String: Any]])?.first?["text"] as? String ?? ""))
         r = ok(await run(a, "send", ["chat_id": id, "text": "second"]))
         XCTAssertEqual(r.data["status"] as? String, "queued")

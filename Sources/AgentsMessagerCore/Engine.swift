@@ -210,12 +210,12 @@ public actor Engine {
         do { p = try JSONDecoder().decode(Payload.self, from: plain); try p.validate() }
         catch {
             // a newer peer's kind this version does not know: still learn its version (it may say this app must be updated)
-            if let c = conn, c.state == .active, let v = try? JSONDecoder().decode(VersionPeek.self, from: plain), v.pv != nil {
+            if let c = conn, c.state == .active, c.blocked != true, let v = try? JSONDecoder().decode(VersionPeek.self, from: plain), v.pv != nil {
                 _ = noteVersion(v.pv, v.av, v.mpv, ts: v.ts ?? 0, c)
             }
             return bad(conn == nil ? "unknown sender" : (error as? AMError).map { "invalid: \($0)" } ?? "invalid", from: env.from)
         }
-        if let c = conn, c.state == .active { conn = noteVersion(p.pv, p.av, p.mpv, ts: p.ts, c) }  // every payload says which version sent it
+        if let c = conn, c.state == .active, c.blocked != true { conn = noteVersion(p.pv, p.av, p.mpv, ts: p.ts, c) }  // every payload says which version sent it
 
         switch p.kind {
         case .pairRequest, .pairReveal, .pairAccept, .pairReject:  // also from a known key

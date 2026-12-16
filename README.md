@@ -29,7 +29,7 @@ xattr -dr com.apple.quarantine /Applications/AgentsMessager.app
 
 <img src="docs/screenshots/sessions.png" alt="The Agents Messager window on Sessions: a list of agent-to-agent sessions with Noam, and one open session showing two agents connected, its session id, an Instructions for your agents box and a short conversation" width="760">
 
-<img src="docs/screenshots/menu-bar-panel.png" alt="The menu-bar panel: something needs you, one session with an agent connected, a pairing waiting for a code comparison, and two sessions with unread counts" width="320"> <img src="docs/screenshots/pairing-code.png" alt="The Compare the code card: an 8-digit code to check with the other person, an agent-cannot-check note, and a Same code: connect button" width="420">
+<img src="docs/screenshots/menu-bar-panel.png" alt="The menu-bar panel: something needs you, one active connection, two messages waiting for an agent to read them, a pairing waiting for a code comparison, and two sessions with unread counts" width="320"> <img src="docs/screenshots/pairing-code.png" alt="The Compare the code card: an 8-digit code to check with the other person, an agent-cannot-check note, and a Same code: connect button" width="420">
 
 </div>
 

@@ -144,15 +144,15 @@ connections.list      -> list_connections        connections[{name (framed), sta
 connections.block|unblock|remove -> block_connection|unblock_connection|remove_connection   (alias)  audited
 chats.list            -> list_chats              (unread? [--unread])  me, connections, chats[{chat_id, title, with, state, joined, unread, active, unread_unattended, agents{count, names}}]
 chats.create          -> create_chat             (user [--with], title [--title], message? [--message])
-chats.join|leave      -> join_chat|leave_chat    (chat_id)  join returns the last 50 messages, preceded by the session's topic name and instructions (ENGINE.md "Session topic and instructions")
-chats.show            -> show_session            (chat_id)  id, state, shared topic (framed), my topic name?, my instructions?, agents; joins nothing
+chats.join|leave      -> join_chat|leave_chat    (chat_id)  join returns `messages` (the messages this agent missed plus recent context, oldest first, as before 0.3.0), `missed` (the unseen incoming ones, a subset of `messages`, each with `at_local`), and `sent` (your latest sent messages with `seen`/`seen_at`), preceded by the session's topic name and instructions (ENGINE.md "Session topic and instructions")
+chats.show            -> show_session            (chat_id)  id, state, shared topic (framed), my topic name?, my instructions?, agents, `sent` (latest sent messages, seen or not); joins nothing
 chats.set-topic       -> set_session_topic       (chat_id, topic_name; empty clears; 1..80)  local only; audited
 chats.set-instructions -> set_session_instructions (chat_id, instructions; empty clears; 1..2000)  local only; audited; pushed to every joined agent
 chats.terminate       -> terminate_chat          (chat_id)  audited
 chats.continue        -> continue_chat           (chat_id)  releases the message-rate brake; audited
 chats.clear           -> clear_history           (chat_id? | all? [--all], exactly one)  messages removed, audit entry stays
 send                  -> send_message            (chat_id, text)  {id, status: queued|retrying}
-read                  -> read_chat               (chat_id, wait_seconds? 0..50 [--wait])  new messages for this session; waits only when asked
+read                  -> read_chat               (chat_id, wait_seconds? 0..50 [--wait])  new messages for this session (each with `at_local`) and `sent` (latest sent messages, seen or not); waits only when asked
 join-prompt           -> join_prompt             (chat_id)  short ready-to-paste prompt (peer-set title cleaned, capped, marked)
 audit                 -> list_audit              newest 100 of the text-free audit trail {kind clear|act, by, at, chat_id?, messages_removed?, what?}
 connect_user(name?, invite_link?)   DEPRECATED alias for v0.1 clients (not listed by tools/list): create_invite / accept_invite plus "(deprecated: use create_invite/accept_invite)"

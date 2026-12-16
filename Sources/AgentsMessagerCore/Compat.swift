@@ -116,7 +116,8 @@ extension Engine {
 
     /// Stores the versions a payload from an active connection carries (none = protocol 1, app unknown), unless a newer payload
     /// already set them (`ts` order: a redelivered old frame must not undo an update). Returns the connection as stored.
-    func noteVersion(_ pv: Int?, _ av: String?, _ mpv: Int?, ts: Int64, _ c: Connection) -> Connection {
+    func noteVersion(_ pv: Int?, _ av: String?, _ mpv: Int?, ts rawTs: Int64, _ c: Connection) -> Connection {
+        let ts = min(rawTs, nowMs)  // a peer with a clock far ahead must not pin its versions
         if let t = c.vts, ts < t { return c }
         let n = Proto.clean(pv) ?? Proto.legacy, a = Proto.cleanApp(av), m = Proto.clean(mpv) ?? Proto.legacy
         guard c.pv != n || c.av != a || c.mpv != m else { return c }

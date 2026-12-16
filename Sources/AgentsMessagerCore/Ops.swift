@@ -484,7 +484,7 @@ public enum Ops {
         let ch = r.chat
         var data = sessionData(ch, c)
         data["missed"] = messageData(r.missed, c)
-        data["messages"] = messageData(r.messages, c)
+        data["messages"] = messageData((r.missed + r.messages).sorted { $0.seq < $1.seq }, c)  // as before 0.3.0: all of them; `missed` is the unseen subset
         var t = "Joined agent-to-agent session \(ch.chatId) [\(chatStatus(ch))] with \(c.fr(ch.with)).\n\(sessionText(ch, c))\n"
         if r.missed.isEmpty && r.messages.isEmpty { t += "No messages yet." }
         if !r.missed.isEmpty {

@@ -170,6 +170,31 @@ final class CompatTests: EngineTestCase {
         XCTAssertNil(posts(a).last { $0.kind == .name }?.ask)  // an answer never asks back: no loop
     }
 
+    func testABlockedPeerCannotChangeVersionsOrPushNotices() async throws {
+        let (a, b) = try await paired()
+        await hello(a)
+        try await a.e.block(key: b.pub, on: true)
+        await rawJSON(b, a, ["id": Enc.b64u(Enc.random(16)), "ts": clock.ms, "kind": "hologram", "pv": 3, "av": "1.0.0", "mpv": 3])
+        await eventually("acked") { self.relay.waiting(box: a.box).isEmpty }
+        let k = await a.e.compat()
+        XCTAssertFalse(k.updateRequired)
+        let pushed = await a.e.takePending("s1")
+        XCTAssertTrue(pushed.isEmpty)
+    }
+
+    func testAPeerWithAFutureClockDoesNotPinItsVersions() async throws {
+        let (a, b) = try await paired()
+        await hello(a)
+        var p = Payload(ts: clock.ms + 10 * 86_400_000, kind: .name)  // ten days ahead
+        p.name = "Bob"; p.pv = Proto.current; p.av = "1.1.1"; p.mpv = Proto.minPeer
+        await raw(b, a, p)
+        await eventually("noted") { await self.conn(a, b)?.av == "1.1.1" }
+        var q = Payload(ts: clock.ms, kind: .name)
+        q.name = "Bob"; q.pv = Proto.current; q.av = "1.2.0"; q.mpv = Proto.minPeer
+        await raw(b, a, q)
+        await eventually("a later real update still applies") { await self.conn(a, b)?.av == "1.2.0" }
+    }
+
     // MARK: Breaking change: the newer side and the older side
 
     func testNewerPeerThatNeedsANewerProtocolMakesThisAppMustUpdate() async throws {
