@@ -627,7 +627,7 @@ final class EnginePushTests: EngineTestCase {
         // failed wake, then the chat is read before the retry: no stale doorbell
         rec.failNext(1)
         try await send(a, chat, "m2")
-        await pause(0.02)
+        await eventually("m2 on b") { await b.e.chats()[0].messages.count == 3 }  // not a fixed pause: a slow runner delivered it after the read
         _ = try await b.e.read(chat: chat, session: "cx")
         await pause(0.4)
         XCTAssertEqual(rec.all.count, 1)
