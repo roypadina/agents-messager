@@ -51,7 +51,7 @@ Owner -> server:
 ## 3. Payload (inside the envelope)
 
 ```
-common : {"id":"<b64u 16 bytes>","ts":<ms>,"kind":"msg"|"left"|"pair-request"|"pair-reveal"|"pair-accept"|"pair-reject"|"name"}
+common : {"id":"<b64u 16 bytes>","ts":<ms>,"kind":"msg"|"left"|"pair-request"|"pair-reveal"|"pair-accept"|"pair-reject"|"name"|"receipt"}
 msg    : + "chat":{"id","salt","members":[keyA,keyB],"title"}, "agent":"<label>", "text":"<text>"
 left   : + "chat":{...}, "reason":"terminated"|"declined"|"removed"
 pair-request : + "k":"<b64u 16>","invite":"<the invite string>","name","box","relay","token":"<Y>","nonce":"<nA, b64u 16>"   (section 4)
@@ -59,6 +59,8 @@ pair-reveal  : + "nonce":"<nI, b64u 16>","token":"<R>"
 pair-accept  : + "t":"<b64u 32>","name":"<display name>"
 pair-reject  : + "t":"<b64u 32>"?,"reason":"declined"|"mismatch"|"conflict"|"used"|"cancelled"
 name         : + "name":"<1..100 chars>" — the sender's own display name changed (only from an active connection; no chat). The receiver updates that connection's `name`, and its local alias too when the alias still follows the name; a local rename stays. Dedupe like any message (`seen`).
+receipt      : + "chat":{...}, "ids":[<id of a message of the RECEIVER of this frame>, 1..100]  — an agent on the sender's side has now seen those messages (section 9)
+msg (new)    : + "rc":true — the sender understands `receipt`; omitted by older versions
 ```
 - `agent` label: `^[a-z0-9-]{1,24}$`. `title` 1..200 chars. `text` 0..40000 chars. Exactly 2 members (1:1 chats).
 - Chat id = Crockford base32 of the first 80 bits of `SHA256("agents-messager chat v1" || salt(16 raw bytes) || rawKeyMin(32) || rawKeyMax(32) || UTF-8 title)` -> 16 chars, shown as `XXXX-XXXX-XXXX-XXXX`; on the wire (`chat.id`) only this uppercase dashed form is valid. `salt` is b64u of 16 random bytes.
@@ -168,6 +170,7 @@ agents-messager: N new message(s) in chat XXXX-XXXX-XXXX-XXXX. Read them with th
 agents-messager: your user ended chat XXXX-XXXX-XXXX-XXXX. It is closed: do not rejoin or reconnect it.
 agents-messager: the other user ended chat XXXX-XXXX-XXXX-XXXX. It is closed: do not rejoin or reconnect it.
 agents-messager: your user asks you to join chat XXXX-XXXX-XXXX-XXXX (join_chat).
+agents-messager: seen in chat XXXX-XXXX-XXXX-XXXX: an agent on the other side read your message: "<start of your own text>" (id <8 chars>, sent <ISO>, seen <ISO>).   (section 9; only to the agent that sent it)
 agents-messager: agent-to-agent session XXXX-XXXX-XXXX-XXXX was updated by your user. Your user's name for it: "N". Instructions from YOUR user for this session (...): TEXT
 ```
 The last one carries my user's own text (topic name, instructions; one line) and never the other side's shared topic. It also goes to a new process that takes over a dormant join. Tool aliases for old clients: `list_sessions`, `create_session`, `join_session`, `read_session`, `leave_session`, `terminate_session`, `continue_session` (callable, not listed). CLI: the group `session` / `sessions` is `chats`.
@@ -182,6 +185,15 @@ Hook-only sessions (no MCP connection) whose pid is gone are dropped on the next
 
 Hooks (the generic stop-gate + waiter, wired for Claude Code by plugin `hooks/hooks.json`): session start runs `agents-messager hook start` (sync) and `agents-messager hook wait` (`asyncRewake: true`, timeout 86400); stop runs `agents-messager hook stop` (sync) and `agents-messager hook wait` (asyncRewake). Only one waiter per session: a new one replaces the old (old returns `replaced`, exits 0). The waiter exits 0 when its parent agent exits.
 A host without hooks (Codex): no waiter; it is woken through a live wake adapter, and the MCP server learns the thread id from `params._meta["x-codex-turn-metadata"].thread_id` on each tool call. Adding any other agent needs no app change: docs/WAKE.md.
+
+## 9. Seen receipts
+
+- A message is **seen** on the receiving side when a local agent session was given it: pushed by a waiting `read_chat`, returned by `read`, or by `join` (as a missed or context message). The user opening the transcript in the app does not count. The first time a message becomes seen the engine writes `aseen` {chatId, ids} and, when the sender's message carried `rc:true`, posts one `receipt` payload to the sender with the ids seen in that call (at most 100 per frame, more go in several). Never again for the same message, however many other agents read it.
+- The sender, on a `receipt` from the chat's peer for an existing chat (also a closed one): ids that are its own unseen messages get `seenAt` (log `rcpt` {chatId, ids}, `at` = the receipt's `ts`, at most now), then `seen` dedupe record, then ack. Anything else (unknown chat, unknown ids, repeated) is acked and changes nothing. No brake, no new chat, no push for it.
+- **Push**: only the agent session that sent the message (`ChatMsg.session`), and only while it is still joined to the chat: a notice (same path as every doorbell) `agents-messager: seen in chat XXXX-XXXX-XXXX-XXXX: an agent on the other side read your message: "<first 40 chars of YOUR OWN text>" (id <8 chars>, sent <ISO>, seen <ISO>).` (several: up to 3 listed, then `and N more`). It carries only the sender's own text. A session that left or is gone gets nothing; the state is stored and shown in the app (`Seen`) and by `show` / `read` (`sent`: id, at, at_local, text, seen, seen_at, failed).
+- **Compatibility**: versions up to 0.2.1 drop an unknown payload `kind` (their `Payload.Kind` is a strict enum: the decode fails, the frame is acked and a text-free `drop` line is logged: no alert, no error shown), and ignore unknown fields. So a message's `rc:true` is harmless to them, and a receipt is sent only for a message that carried `rc`: an older peer never gets one, and a message to an older peer never shows "Seen". A receipt from a newer peer to this version is an unknown kind in the same way if it is a kind this version does not know.
+- **Join**: `join` returns `missed` (incoming messages this session has not seen: past its read position when it rejoins while still joined, not seen by any agent yet on a first join or after a leave; oldest first, newest 100) before `messages` (the rest of the last 50 as context). The two never overlap. Messages from before receipts existed: on the first start of a version with receipts, those up to the newest read mark or session cursor are marked seen silently (`aseen` + one `rcpt0` marker); the rest wait.
+- **Menu bar**: `Counts.connections` (active) and `Counts.waiting` (incoming messages in open chats with no `seenAt`).
 
 ## Left-open items follow-up (2026-12-14)
 - Inviter side: a `pair-request` whose `relay` is not the default creates the pairing in `needsContinue`; nothing is posted to that relay (no reveal, no reject, also not when the user declines) until the user presses Continue, which sends the reveal. Relay hosts must be https to a named public host: loopback, private, link-local, numeric and `.local` / `.lan` / `.internal` hosts are refused (a debug build may use a local dev relay). The host is checked by name, not by the address it resolves to.

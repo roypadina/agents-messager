@@ -148,8 +148,8 @@ final class RightClickMenuTests: XCTestCase {
     }
 
     func testStatusLabelCarriesTheStateInsteadOfATooltip() {
-        let c = Counts(connections: 1, openChats: 2, activeChats: 2, unreadUnattended: 1, pairingsNeedingYou: 0)
-        XCTAssertEqual(StatusItem.label(c, needsYou: false), "Agents Messager, 2 active sessions, 1 unread with no agent connected")
+        let c = Counts(connections: 2, openChats: 2, activeChats: 2, unreadUnattended: 1, pairingsNeedingYou: 0, waiting: 1)
+        XCTAssertEqual(StatusItem.label(c, needsYou: false), "Agents Messager, 2 active connections, 1 message waiting, not seen by any agent")
     }
 }
 

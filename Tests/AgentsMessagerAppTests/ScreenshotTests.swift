@@ -64,6 +64,26 @@ final class ScreenshotTests: XCTestCase {
         try render("main-connections-empty", MainView(model: empty.model), NSSize(width: 860, height: 560))
     }
 
+    /// Seen receipts in the session view: Noam (sender side) sees Seen marks on his messages; Dana (receiver side) sees which of Noam's
+    /// messages an agent of hers has seen and which are still waiting.
+    func test_renderSeenAndWaiting() async throws {
+        let (dana, noam, _) = try await fixture()
+        let open = try XCTUnwrap(dana.model.selectedChat)
+        _ = try await dana.engine.read(chat: open, session: "d1")  // Dana's agent reads Noam's answer: his two messages are seen
+        await w.eventually("noam's messages seen") { await noam.engine.chats().first { $0.info.id == open }?.messages.filter(\.mine).allSatisfy { $0.seenAt != nil } == true }
+        _ = try await noam.engine.join(chat: open, session: "n1")  // Noam's agent reads Dana's reply
+        await w.eventually("dana's reply seen") { await dana.engine.chats().first { $0.info.id == open }?.messages.filter(\.mine).allSatisfy { $0.seenAt != nil } == true }
+        _ = try await noam.engine.send(chat: open, text: "One more thing: please also check the totals column.", agent: "claude", session: "n1")
+        await w.eventually("waiting message on dana") { await dana.engine.chats().first { $0.info.id == open }?.messages.count == 4 }
+        await dana.model.refresh()
+        try render("session-seen-receiver", MainView(model: dana.model), NSSize(width: 860, height: 560))
+        noam.model.selectedChat = open
+        await noam.model.refresh()
+        try render("session-seen-sender", MainView(model: noam.model), NSSize(width: 860, height: 560))
+        let counts = await dana.engine.counts()
+        XCTAssertEqual(counts.waiting, 2, "the new message and the request chat's first message")
+    }
+
     func test_renderSessionSettings() async throws {
         let (dana, _, _) = try await fixture()
         let m = dana.model
@@ -173,9 +193,9 @@ final class ScreenshotTests: XCTestCase {
         let empty = try await w.peer("Empty")
         try render("status-panel-empty", StatusPanelView(model: empty.model), NSSize(width: 360, height: 230))
         // the icon itself: four states, drawn like the bar draws them (symbol + title; the real item is never created in tests)
-        func counts(_ a: Int, _ u: Int) -> Counts { Counts(connections: 1, openChats: a, activeChats: a, unreadUnattended: u, pairingsNeedingYou: 0) }
-        let states: [(String, Counts?, Bool)] = [("Idle", counts(0, 0), false), ("3 active chats", counts(3, 0), false),
-                                                 ("3 active, 2 unread with no agent", counts(3, 2), false), ("Needs you", counts(1, 0), true)]
+        func counts(_ n: Int, _ w: Int) -> Counts { Counts(connections: n, openChats: n, activeChats: n, unreadUnattended: 0, pairingsNeedingYou: 0, waiting: w) }
+        let states: [(String, Counts?, Bool)] = [("No connections", counts(0, 0), false), ("2 active connections", counts(2, 0), false),
+                                                 ("2 active, 5 messages waiting", counts(2, 5), false), ("Needs you", counts(1, 0), true)]
         let bar = VStack(alignment: .leading, spacing: 10) {
             ForEach(Array(states.enumerated()), id: \.offset) { _, st in
                 HStack(spacing: 14) {

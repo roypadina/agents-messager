@@ -511,7 +511,7 @@ final class CLITests: CLITestCase {
         await eventually("chat on a") { await a.e.chats().first?.messages.count == 1 }
         let joined = await run(sa, ["chats", "join", chat, "--session", "a1", "--json"])
         XCTAssertEqual(joined.code, 0, joined.err)
-        let first = ((joined.json?["data"] as? [String: Any])?["messages"] as? [[String: Any]])?.first
+        let first = ((joined.json?["data"] as? [String: Any])?["missed"] as? [[String: Any]])?.first
         XCTAssertTrue((first?["text"] as? String ?? "").hasPrefix("<<<chat-message "), "remote text is framed in data")
         XCTAssertTrue((first?["text"] as? String ?? "").contains("hello from b"))
         let sent = await run(sa, ["send", chat, "-", "--session", "a1", "--json"], stdin: "reply from a")

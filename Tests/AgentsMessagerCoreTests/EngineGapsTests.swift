@@ -42,9 +42,9 @@ final class EngineGapsTests: EngineTestCase {
         let bell = await b2.e.hookWait(me)
         XCTAssertEqual(bell, .ring(Doorbell.messages(1, chat: id)))
         let rejoin = try await b2.e.join(chat: id, session: me.id)
-        XCTAssertEqual(rejoin.messages.map(\.text), ["m2"], "a rejoin delivers only what this agent has not seen")
+        XCTAssertEqual(rejoin.missed.map(\.text), ["m2"], "a rejoin delivers only what this agent has not seen, as missed"); XCTAssertTrue(rejoin.messages.isEmpty)
         let again = try await b2.e.join(chat: id, session: me.id)
-        XCTAssertTrue(again.messages.isEmpty, "and never twice")
+        XCTAssertTrue(again.messages.isEmpty && again.missed.isEmpty, "and never twice")
         let read = try await b2.e.read(chat: id, session: me.id)
         XCTAssertTrue(read.messages.isEmpty)
         // a message after the restart still rings the reconnected waiter

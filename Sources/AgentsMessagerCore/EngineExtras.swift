@@ -6,9 +6,10 @@ public struct Counts: Equatable, Sendable {
     public let activeChats: Int  // at least one connected agent
     public let unreadUnattended: Int
     public let pairingsNeedingYou: Int  // a code to compare or confirm, plus undismissed alerts
-    public init(connections: Int, openChats: Int, activeChats: Int, unreadUnattended: Int, pairingsNeedingYou: Int) {
+    public let waiting: Int  // incoming messages no local agent has seen yet, all open chats together
+    public init(connections: Int, openChats: Int, activeChats: Int, unreadUnattended: Int, pairingsNeedingYou: Int, waiting: Int = 0) {
         self.connections = connections; self.openChats = openChats; self.activeChats = activeChats
-        self.unreadUnattended = unreadUnattended; self.pairingsNeedingYou = pairingsNeedingYou
+        self.unreadUnattended = unreadUnattended; self.pairingsNeedingYou = pairingsNeedingYou; self.waiting = waiting
     }
 }
 public struct EngineStatus: Equatable, Sendable {
@@ -161,7 +162,8 @@ extension Engine {
                       openChats: cl.filter { $0.state != .closed }.count, activeChats: cl.filter(\.active).count,
                       unreadUnattended: cl.reduce(0) { $0 + $1.unreadUnattended },
                       pairingsNeedingYou: s.pairings.values.filter { $0.state == .revealed || $0.state == .confirmedByPeer }.count
-                          + s.alerts.values.filter { !$0.dismissed }.count)
+                          + s.alerts.values.filter { !$0.dismissed }.count,
+                      waiting: s.chats.values.filter { $0.state != .closed }.reduce(0) { $0 + $1.messages.filter { !$0.mine && $0.seenAt == nil }.count })
     }
 
     public func status() -> EngineStatus { EngineStatus(me: identity.name, version: agentsMessagerVersion, counts: counts()) }

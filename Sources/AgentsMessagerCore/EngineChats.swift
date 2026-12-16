@@ -128,7 +128,7 @@ extension Engine {
         }
         let now = nowMs
         var p = Payload(ts: now, kind: .msg)
-        p.chat = ch.info; p.agent = agent; p.text = text
+        p.chat = ch.info; p.agent = agent; p.text = text; p.rc = true
         let post = try prepare(p, to: c)
         try enqueue(post)
         _ = noteStamp(ch.info.id)

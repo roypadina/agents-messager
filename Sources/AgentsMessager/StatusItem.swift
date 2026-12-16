@@ -45,30 +45,30 @@ final class StatusItem: NSObject, NSPopoverDelegate {
 
     // MARK: State (pure, tested)
 
-    /// Active chats = chats with an agent connected; unread = messages nobody has seen in chats with no agent connected.
-    static func numbers(_ c: Counts?) -> (active: Int, unread: Int) { (c?.activeChats ?? 0, c?.unreadUnattended ?? 0) }
-    /// "3  ✉2": active chats, then unread messages no agent is connected to. Short on purpose (MBX-7); the popover spells it out.
+    /// Active connections, and incoming messages no local agent has seen yet (all open sessions together).
+    static func numbers(_ c: Counts?) -> (connections: Int, waiting: Int) { (c?.connections ?? 0, c?.waiting ?? 0) }
+    /// "3 ✉2": active connections, then messages waiting for an agent. Each number only when above 0. Short on purpose (MBX-7); the popover spells it out.
     static func title(_ c: Counts?) -> String {
-        let (a, u) = numbers(c)
-        return [a > 0 ? "\(a)" : nil, u > 0 ? "\u{2709}\u{FE0E}\(u)" : nil].compactMap { $0 }.joined(separator: " ")
+        let (n, w) = numbers(c)
+        return [n > 0 ? "\(n)" : nil, w > 0 ? "\u{2709}\u{FE0E}\(w)" : nil].compactMap { $0 }.joined(separator: " ")
     }
     static func symbol(_ c: Counts?, needsYou: Bool) -> String {
-        needsYou || numbers(c).unread > 0 ? "bubble.left.and.bubble.right.fill" : "bubble.left.and.bubble.right"
+        needsYou || numbers(c).waiting > 0 ? "bubble.left.and.bubble.right.fill" : "bubble.left.and.bubble.right"
     }
     /// What the numbers in the bar mean, one fact per line.
     static func summaryLines(_ c: Counts?, needsYou: Bool) -> [String] {
-        let (a, u) = numbers(c)
+        let (n, w) = numbers(c)
         var parts: [String] = []
         if needsYou { parts.append("Something needs you") }
-        parts.append(a == 0 ? "No session has an agent connected" : "\(a) session\(a == 1 ? "" : "s") with an agent connected")
-        if u > 0 { parts.append("\(u) unread with no agent to read \(u == 1 ? "it" : "them")") }
+        parts.append(n == 0 ? "No active connections" : "\(n) active connection\(n == 1 ? "" : "s")")
+        if w > 0 { parts.append("\(w) message\(w == 1 ? "" : "s") waiting for an agent to read \(w == 1 ? "it" : "them")") }
         return parts
     }
     static func summary(_ c: Counts?, needsYou: Bool) -> String { summaryLines(c, needsYou: needsYou).joined(separator: " · ") }
     static func label(_ c: Counts?, needsYou: Bool) -> String {
-        let (a, u) = numbers(c)
-        var s = "Agents Messager, \(a) active session\(a == 1 ? "" : "s")"
-        if u > 0 { s += ", \(u) unread with no agent connected" }
+        let (n, w) = numbers(c)
+        var s = "Agents Messager, \(n) active connection\(n == 1 ? "" : "s")"
+        if w > 0 { s += ", \(w) message\(w == 1 ? "" : "s") waiting, not seen by any agent" }
         if needsYou { s += ", needs your attention" }
         return s
     }

@@ -519,18 +519,21 @@ final class ModelTests: XCTestCase {
         XCTAssertEqual(m.step, .done("Connected to Alice."))
     }
 
-    func test_statusItemShowsActiveChatsAndUnreadWithNoAgent() {
-        let none = Counts(connections: 1, openChats: 0, activeChats: 0, unreadUnattended: 0, pairingsNeedingYou: 0)
-        let some = Counts(connections: 1, openChats: 4, activeChats: 3, unreadUnattended: 2, pairingsNeedingYou: 0)
+    func test_statusItemShowsActiveConnectionsAndWaitingMessages() {
+        func c(_ conns: Int, _ waiting: Int, unattended: Int = 0) -> Counts { Counts(connections: conns, openChats: 4, activeChats: 3, unreadUnattended: unattended, pairingsNeedingYou: 0, waiting: waiting) }
         XCTAssertEqual(StatusItem.title(nil), "")
-        XCTAssertEqual(StatusItem.title(none), "")
-        XCTAssertEqual(StatusItem.title(some), "3 \u{2709}\u{FE0E}2")
-        XCTAssertEqual(StatusItem.title(Counts(connections: 1, openChats: 1, activeChats: 0, unreadUnattended: 5, pairingsNeedingYou: 0)), "\u{2709}\u{FE0E}5")
-        XCTAssertEqual(StatusItem.label(none, needsYou: false), "Agents Messager, 0 active sessions")
-        XCTAssertEqual(StatusItem.label(some, needsYou: true), "Agents Messager, 3 active sessions, 2 unread with no agent connected, needs your attention")
-        XCTAssertNotEqual(StatusItem.symbol(none, needsYou: false), StatusItem.symbol(some, needsYou: false), "shape carries unread")
-        XCTAssertNotEqual(StatusItem.symbol(none, needsYou: false), StatusItem.symbol(none, needsYou: true), "shape carries needs-you")
-        XCTAssertEqual(StatusItem.summary(some, needsYou: false), "3 sessions with an agent connected · 2 unread with no agent to read them")
+        XCTAssertEqual(StatusItem.title(c(0, 0)), "", "nothing to count: the bare icon")
+        XCTAssertEqual(StatusItem.title(c(2, 0)), "2")
+        XCTAssertEqual(StatusItem.title(c(2, 5)), "2 \u{2709}\u{FE0E}5")
+        XCTAssertEqual(StatusItem.title(c(0, 3)), "\u{2709}\u{FE0E}3")
+        XCTAssertEqual(StatusItem.title(c(2, 5, unattended: 0)), StatusItem.title(c(2, 5, unattended: 9)), "an agent being connected does not change the count: waiting = not seen by any agent")
+        XCTAssertEqual(StatusItem.label(c(0, 0), needsYou: false), "Agents Messager, 0 active connections")
+        XCTAssertEqual(StatusItem.label(c(1, 0), needsYou: false), "Agents Messager, 1 active connection")
+        XCTAssertEqual(StatusItem.label(c(2, 5), needsYou: true), "Agents Messager, 2 active connections, 5 messages waiting, not seen by any agent, needs your attention")
+        XCTAssertNotEqual(StatusItem.symbol(c(2, 0), needsYou: false), StatusItem.symbol(c(2, 5), needsYou: false), "shape carries waiting")
+        XCTAssertNotEqual(StatusItem.symbol(c(2, 0), needsYou: false), StatusItem.symbol(c(2, 0), needsYou: true), "shape carries needs-you")
+        XCTAssertEqual(StatusItem.summary(c(2, 5), needsYou: false), "2 active connections · 5 messages waiting for an agent to read them")
+        XCTAssertEqual(StatusItem.summary(c(0, 1), needsYou: false), "No active connections · 1 message waiting for an agent to read it")
     }
 
     func test_countsInTheStatusItemFollowTheEngineNotTheLocalViewedMarks() async throws {

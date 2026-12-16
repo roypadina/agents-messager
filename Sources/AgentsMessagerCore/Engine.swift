@@ -137,6 +137,7 @@ public actor Engine {
             lines = (try? log.readLines()) ?? lines
         }
         s = State.replay(lines, now: nowMs)
+        backfillReceipts()
         let v1 = State.v1Scan(lines)
         lastPostAt = s.outbox.values.map(\.at).max() ?? 0
         for c in s.chats.values { stamps[c.info.id] = c.messages.map(\.ts) }
@@ -224,6 +225,8 @@ public actor Engine {
             return
         }
 
+        if p.kind == .receipt { return receipt(p, from: env.from, m) }
+
         // 2. ts window, duplicates
         guard fresh(p, env.from, m), let ci = p.chat else { return }
         // 3. members (chat id and limits were checked by validate)
@@ -254,7 +257,7 @@ public actor Engine {
         // 5. brake, 6. log (fsync) -> ack -> push
         let newChat = Chat(info: ci, with: env.from, state: .request, firstFrom: env.from, createdAt: nowMs)
         if existing == nil, (try? append(Rec(t: "chat", at: nowMs, chat: newChat))) == nil { return }
-        let msg = ChatMsg(seq: s.seq + 1, mine: false, agent: p.agent ?? "", text: p.text ?? "", ts: p.ts, id: p.id, session: nil)
+        let msg = ChatMsg(seq: s.seq + 1, mine: false, agent: p.agent ?? "", text: p.text ?? "", ts: p.ts, id: p.id, session: nil, rc: p.rc)
         guard (try? append(Rec(t: "in", at: nowMs, chatId: ci.id, msg: msg, from: env.from))) != nil else { return }
         if noteStamp(ci.id), var ch = s.chats[ci.id], ch.state != .paused {
             ch.state = .paused

@@ -133,6 +133,12 @@ struct ChatDetail: View {
     @State private var editing = false
     private var closed: Bool { chat.state == .closed }
     private func name(_ key: String) -> String { key == chat.with ? model.who(chat) : "You" }
+    /// Mine: seen once an agent on their side read it (a peer on an older version never says). Theirs: has an agent of mine read it yet.
+    private func seenLabel(_ m: ChatMsg) -> (text: String, seen: Bool)? {
+        if m.mine { return m.seenAt.map { ("Seen \(shortTime($0))", true) } }
+        if m.seenAt != nil { return ("Seen by an agent", true) }
+        return (closed ? "Never seen by an agent" : "Waiting for an agent", false)
+    }
 
     var body: some View {
         let o = model.overview(chat.info.id)
@@ -165,8 +171,11 @@ struct ChatDetail: View {
                 LazyVStack(alignment: .leading, spacing: 12) {
                     ForEach(chat.messages, id: \.seq) { m in
                         VStack(alignment: .leading, spacing: 2) {
-                            Text([m.mine ? "You" : model.who(chat), m.agent.isEmpty ? nil : plain(m.agent), shortTime(m.ts), m.failed == true ? "not delivered" : nil].compactMap { $0 }.joined(separator: " · "))
-                                .font(.caption).foregroundStyle(.secondary)
+                            HStack(spacing: 8) {
+                                Text([m.mine ? "You" : model.who(chat), m.agent.isEmpty ? nil : plain(m.agent), shortTime(m.ts), m.failed == true ? "not delivered" : nil].compactMap { $0 }.joined(separator: " · "))
+                                    .foregroundStyle(.secondary)
+                                if let s = seenLabel(m) { Label(s.text, systemImage: s.seen ? "checkmark.circle.fill" : "clock").foregroundStyle(s.seen ? Color.green : Color.orange) }
+                            }.font(.caption)
                             Text(plain(m.text, multiline: true)).textSelection(.enabled)
                         }
                     }

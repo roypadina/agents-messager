@@ -231,7 +231,7 @@ final class EngineChatTests: EngineTestCase {
         XCTAssertEqual(list.chats.first?.state, .request); XCTAssertEqual(list.chats.first?.unread, 1); XCTAssertEqual(list.chats.first?.with, "alice")
         XCTAssertEqual(list.connections, [ConnectionSummary(name: "alice", state: .active, theirName: nil)])
         let j = try await b.e.join(chat: made.chatId.replacingOccurrences(of: "-", with: "").lowercased(), session: "s1")
-        XCTAssertEqual(j.messages.map(\.text), ["hi bob"]); XCTAssertEqual(j.messages[0].agent, "claude-a")
+        XCTAssertEqual(j.missed.map(\.text), ["hi bob"]); XCTAssertEqual(j.missed[0].agent, "claude-a"); XCTAssertTrue(j.messages.isEmpty)
         XCTAssertEqual(j.chat.state, .open); XCTAssertTrue(j.chat.joined)
         let sent = try await b.e.send(chat: made.chatId, text: "hello alice", agent: "claude-b", session: "s1")
         XCTAssertEqual(sent.status, .queued)

@@ -29,6 +29,8 @@ public struct ChatMsg: Codable, Equatable, Sendable {
     public var id: String
     public var session: String?  // for `mine`: the local session that sent it
     public var failed: Bool?  // for `mine`: the post failed for good (log record `msgfail`)
+    public var rc: Bool?  // inbound: the sender understands seen receipts (payload `rc`)
+    public var seenAt: Int64?  // inbound: when the first local agent saw it (`aseen`); `mine`: when the peer told us an agent of theirs saw it (`rcpt`)
 }
 
 public struct Chat: Codable, Equatable, Sendable {
@@ -126,6 +128,7 @@ struct Rec: Codable {
     var post: PostRec?, pid: String?, why: String?
     var alert: AlertInfo?
     var sess: SessRec?, dorm: DormRec?
+    var ids: [String]?  // `aseen` / `rcpt`: message ids
     var seq: Int?, by: String?, n: Int?  // `read` (chatId, seq), `hist-clear` (chatId?, seq = high-water, by, n) and `act` (chatId?, by, why = what); no message text, ever
 }
 
@@ -152,6 +155,7 @@ struct State {
     var orphans: [String: [ChatMsg]] = [:]
     var readMarks: [String: Int] = [:]  // chat -> newest seq an agent or the user has seen (`read`)
     var audit: [AuditEntry] = []  // `hist-clear` and `act`, oldest first
+    var receiptsOn = false  // the `rcpt0` marker exists: messages from before seen receipts were backfilled
     var gone = Set<String>()  // ids of chats cleared away after they closed: a late message for one is dropped, never a new request
     var sess: [String: SessRec] = [:]  // agent sessions with joins, restored on start
     var dorm: [String: DormRec] = [:]
@@ -182,6 +186,9 @@ struct State {
             if r.t == "in", let f = r.from { seen["\(f)|\(m.id)"] = r.at }
         case "seen": if let f = r.from, let i = r.id { seen["\(f)|\(i)"] = r.at }
         case "gone": if let c = r.chatId { gone.insert(c) }
+        case "aseen": if let c = r.chatId { mark(c, r.ids ?? [], at: r.at, mine: false) }
+        case "rcpt": if let c = r.chatId { mark(c, r.ids ?? [], at: r.at, mine: true) }
+        case "rcpt0": receiptsOn = true
         case "msgfail":
             if let c = r.chatId, let i = r.id, let k = chats[c]?.messages.firstIndex(where: { $0.id == i && $0.mine }) { chats[c]?.messages[k].failed = true }
         case "sess": if let x = r.sess { sess[x.info.id] = x }
@@ -201,6 +208,14 @@ struct State {
             audit = Array((audit + [AuditEntry(kind: "act", chat: r.chatId, by: r.by ?? "", removed: 0, what: r.why, at: r.at)]).suffix(Self.maxAudit))
         default: break  // drop, v1 `invite` / `pairreq` / `pairout` (ignored; `Engine.migrateV1` revokes their tokens), and records from a newer version
         }
+    }
+
+    /// First time `ids` are seen: the inbound (`mine` false) or own messages of a chat. Also reaches messages parked until a compacted snapshot shows up.
+    mutating func mark(_ chat: String, _ ids: [String], at: Int64, mine: Bool) {
+        let set = Set(ids)
+        func stamp(_ ms: inout [ChatMsg]) { for i in ms.indices where ms[i].mine == mine && ms[i].seenAt == nil && set.contains(ms[i].id) { ms[i].seenAt = at } }
+        if chats[chat] != nil { stamp(&chats[chat]!.messages) }
+        if orphans[chat] != nil { stamp(&orphans[chat]!) }
     }
 
     /// Lines that do not decode are skipped, never fatal.
@@ -264,7 +279,7 @@ struct State {
             switch r.t {
             case "in" where chats.contains(cid):
                 if let f = r.from, let m = r.msg, let seen = try? enc.encode(Rec(t: "seen", at: r.at, id: m.id, from: f)) { out.append(seen) }
-            case "out" where chats.contains(cid): break
+            case "out" where chats.contains(cid), "aseen" where chats.contains(cid), "rcpt" where chats.contains(cid): break
             case "drop" where noise, "msgfail" where noise, "act" where audit, "hist-clear" where audit: break  // event noise; the audit only when the user wipes it
             case "chat" where delete.contains(r.chat?.info.id ?? ""), "read" where delete.contains(cid): break
             case "post" where r.post.map({ finished.contains($0.pid) && chats.contains(postChat[$0.pid] ?? "") }) == true: break
@@ -306,7 +321,8 @@ struct State {
             case "dorm", "dorm-del": last["dorm|\(r.dorm?.key ?? r.key ?? "")"] = i
             case "cap": if r.at > now - 86_400_000 { keep.insert(i) }
             case "chat": last["chat|\(r.chat?.info.id ?? "")"] = i
-            case "in", "out", "seen", "msgfail": if r.at > now - seenKeepMs { keep.insert(i) }
+            case "in", "out", "seen", "msgfail", "aseen", "rcpt": if r.at > now - seenKeepMs { keep.insert(i) }
+            case "rcpt0": keep.insert(i)
             case "gone": last["gone|\(r.chatId ?? "")"] = i
             case "post": if let p = r.post { open[p.pid] = i }
             case "posted", "postfail": open[r.pid ?? ""] = nil

@@ -49,7 +49,7 @@ public struct ChatInfo: Codable, Equatable, Sendable {
 
 /// One struct for all kinds; which fields are required depends on `kind` (see `validate`).
 public struct Payload: Codable, Equatable {
-    public enum Kind: String, Codable { case msg, left, pairRequest = "pair-request", pairAccept = "pair-accept", pairReveal = "pair-reveal", pairReject = "pair-reject", name }
+    public enum Kind: String, Codable { case msg, left, pairRequest = "pair-request", pairAccept = "pair-accept", pairReveal = "pair-reveal", pairReject = "pair-reject", name, receipt }
 
     public var id: String
     public var ts: Int64
@@ -66,11 +66,14 @@ public struct Payload: Codable, Equatable {
     public var nonce: String?
     public var k: String?  // pair-request v2: link secret, b64u 16 bytes
     public var t: String?  // pair-accept / pair-reject v2: transcript hash, b64u 32 bytes
+    public var rc: Bool?  // msg: the sender understands `receipt` frames (older versions drop an unknown kind, so none is sent to them)
+    public var ids: [String]?  // receipt: ids of the receiver's messages that an agent on the sender's side has now seen
 
     public init(id: String = Enc.b64u(Enc.random(16)), ts: Int64 = Int64(Date().timeIntervalSince1970 * 1000), kind: Kind) {
         self.id = id; self.ts = ts; self.kind = kind
     }
 
+    public static let maxReceiptIds = 100
     public static let agentRegex = #"^[a-z0-9-]{1,24}$"#
     public static let boxRegex = #"^[A-Za-z0-9_-]{16,64}$"#
     static let hexRegex = #"^[0-9a-f]{64}$"#
@@ -114,6 +117,9 @@ public struct Payload: Codable, Equatable {
                 guard matches(token, Self.tokenRegex) else { throw AMError("token") }
             }
             guard let name, (1...100).contains(name.count), name.utf8.count <= 400 else { throw AMError("name") }
+        case .receipt:
+            try chat.unwrapped("chat").validate()
+            guard let ids, (1...Self.maxReceiptIds).contains(ids.count), ids.allSatisfy({ Enc.fromB64u($0)?.count == 16 }) else { throw AMError("ids") }
         case .name:
             guard let name, (1...100).contains(name.count), name.utf8.count <= 400 else { throw AMError("name") }
         case .pairReject:

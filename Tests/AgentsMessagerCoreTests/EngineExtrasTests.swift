@@ -56,6 +56,7 @@ final class EngineExtrasTests: EngineTestCase {
         let ticks = Ticks()
         await b.e.setObservers(onChange: { ticks.tick() }, onRequest: nil)  // presence changes log nothing but must refresh the UI
         _ = try await b.e.join(chat: id, session: "s1"); _ = try await b.e.join(chat: id, session: "s2")
+        await pause(0.3)  // the seen receipt the joins queued is posted (a `posted` record also ticks)
         let afterJoins = ticks.value
         XCTAssertGreaterThanOrEqual(afterJoins, 2, "each join tells the UI")
         var l = await b.e.chatList()
@@ -117,14 +118,14 @@ final class EngineExtrasTests: EngineTestCase {
         _ = try await a.e.send(chat: id, text: "two", agent: "claude", session: "s1")
         await eventually("two on b") { await b.e.chats()[0].messages.count == 2 }
         var c = await b.e.counts()
-        XCTAssertEqual(c, Counts(connections: 1, openChats: 1, activeChats: 0, unreadUnattended: 2, pairingsNeedingYou: 0))
+        XCTAssertEqual(c, Counts(connections: 1, openChats: 1, activeChats: 0, unreadUnattended: 2, pairingsNeedingYou: 0, waiting: 2))
         var l = await b.e.chatList()
         XCTAssertEqual(l[0].unreadUnattended, 2); XCTAssertNotNil(l[0].lastMessageAt)
         await hello(b)
         let j = try await b.e.join(chat: id, session: "s1")  // an agent joins: 0, and the mark moves
         XCTAssertEqual(j.chat.unreadUnattended, 0)
         c = await b.e.counts()
-        XCTAssertEqual(c.unreadUnattended, 0); XCTAssertEqual(c.activeChats, 1)
+        XCTAssertEqual(c.unreadUnattended, 0); XCTAssertEqual(c.activeChats, 1); XCTAssertEqual(c.waiting, 0, "the agent that joined got both")
         await b.e.disconnect("s1")
         _ = try await a.e.send(chat: id, text: "three", agent: "claude", session: "s1")
         await eventually("three on b") { await b.e.chats()[0].messages.count == 3 }

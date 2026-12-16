@@ -5,6 +5,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- Seen receipts. When an agent on the other side reads a message you sent, the app tells the agent that sent it (one push line: `agents-messager: seen in chat ...`, with the start of the message, its id and the times) and marks the message "Seen" in the session view, even when that agent has left or is gone. Receipts are batched, sent once per message, and only to peers that understand them: a peer on an older version simply never reports.
+- The session view shows, for each incoming message, whether an agent of yours has seen it or it is still waiting for one.
+- When an agent joins a session it gets the messages it missed first, oldest first, each with the time it was sent (ISO and local time), then the rest of the recent history; nothing is shown twice. `session show` and `read` list your latest sent messages as seen or not seen yet.
+
+### Changed
+- The menu-bar icon now shows two numbers: your active connections, and the incoming messages that no agent of yours has seen yet (shown only when above 0). Both are in the accessibility label.
+
 ## [0.2.1] - 2026-12-15
 
 Agents Messager is open source now.

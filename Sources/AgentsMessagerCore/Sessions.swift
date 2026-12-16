@@ -91,7 +91,8 @@ public struct ListResult: Equatable, Sendable {
 }
 public struct JoinResult: Equatable, Sendable {
     public let chat: ChatSummary
-    public let messages: [ChatMsg]  // the last 50, remote text: frame it
+    public let missed: [ChatMsg]  // incoming messages this agent has not seen, oldest first, shown before everything else (newest 100)
+    public let messages: [ChatMsg]  // the rest of the recent history (the last 50 in all), remote text: frame it
 }
 public struct ReadResult: Equatable, Sendable {
     public let chatId: String
@@ -532,7 +533,9 @@ extension Engine {
         return ch.messages.filter { !$0.mine && $0.seq > read }.count
     }
 
-    func markRead(_ sid: String, _ chat: String, _ msgs: [ChatMsg]) {
+    /// `msgs` moves the session's read position to the newest of them; `shown` (default: the same) is what the agent actually got, and counts as seen.
+    func markRead(_ sid: String, _ chat: String, _ msgs: [ChatMsg], shown: [ChatMsg]? = nil) {
+        noteSeen(chat, shown ?? msgs)
         guard let newest = msgs.last?.seq else { return }
         if let j = sessions[sid]?.joined[chat], newest > j.readSeq {
             if sessions[sid]?.lastRead == nil { sessions[sid]?.lastRead = (chat, j.readSeq) }
@@ -585,9 +588,12 @@ extension Engine {
     public func join(chat: String, session sid: String) throws -> JoinResult {
         let seen = (try? findChat(chat)).flatMap { sessions[sid]?.joined[$0.info.id]?.readSeq }  // nil: not joined yet
         let ch = try joinedChat(chat, sid, rejoin: true)
-        let last = seen.map { q in ch.messages.filter { $0.seq > q && $0.session != sid } } ?? Array(ch.messages.suffix(50))
-        markRead(sid, ch.info.id, ch.messages)
-        return JoinResult(chat: summary(ch, sid), messages: last)
+        // Missed = incoming messages this agent has not seen: past its read position when it rejoins, nobody's-seen-yet on a first join.
+        let missed = Array(ch.messages.filter { m in !m.mine && (seen.map { m.seq > $0 } ?? (m.seenAt == nil)) }.suffix(100))
+        let rest = (seen.map { q in ch.messages.filter { $0.seq > q && $0.session != sid } } ?? Array(ch.messages.suffix(50)))
+            .filter { m in !missed.contains { $0.seq == m.seq } }
+        markRead(sid, ch.info.id, ch.messages, shown: missed + rest)
+        return JoinResult(chat: summary(ch, sid), missed: missed, messages: rest)
     }
 
     /// `show_session`: the session as this agent sees it (id, shared topic, my topic name, my instructions). Joins nothing.
