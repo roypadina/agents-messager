@@ -12,7 +12,7 @@ struct StatusPanelView: View {
     var quit: () -> Void = {}
 
     private var rows: [ChatOverview] {
-        func rank(_ c: ChatOverview) -> Int { c.state == .request ? 0 : c.unreadUnattended > 0 ? 1 : c.active ? 2 : 3 }
+        func rank(_ c: ChatOverview) -> Int { c.state == .request ? 0 : c.waiting > 0 ? 1 : c.active ? 2 : 3 }
         return model.chatOverviews.filter { $0.state != .closed }.sorted { (rank($0), -($0.lastMessageAt ?? 0)) < (rank($1), -($1.lastMessageAt ?? 0)) }
     }
 
@@ -83,8 +83,8 @@ struct StatusPanelView: View {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
                         Image(systemName: c.active ? "circle.fill" : "circle").font(.system(size: 7)).foregroundStyle(c.active ? Color.green : Color.secondary).accessibilityHidden(true)
-                        Text(topicTitle(c.topicName, c.title)).fontWeight(c.unreadUnattended > 0 || c.state == .request ? .semibold : .regular).lineLimit(1)
-                        if c.unreadUnattended > 0 { CountBadge(n: c.unreadUnattended) }
+                        Text(topicTitle(c.topicName, c.title)).fontWeight(c.waiting > 0 || c.state == .request ? .semibold : .regular).lineLimit(1)
+                        if c.waiting > 0 { CountBadge(n: c.waiting) }
                     }
                     Text("\(plain(c.with)) · " + (c.state == .request ? "wants to start a session" : c.agents.isEmpty ? "no agent connected" : c.agents.map { plain($0.name) }.joined(separator: ", ")))
                         .font(.caption).foregroundStyle(.secondary).lineLimit(1).padding(.leading, 13)

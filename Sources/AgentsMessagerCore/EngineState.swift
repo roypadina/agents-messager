@@ -28,6 +28,7 @@ public struct ChatMsg: Codable, Equatable, Sendable {
     public var ts: Int64
     public var id: String
     public var session: String?  // for `mine`: the local session that sent it
+    public var stable: String?  // for `mine`: that session's stable agent id, to find it again after a resume
     public var failed: Bool?  // for `mine`: the post failed for good (log record `msgfail`)
     public var rc: Bool?  // inbound: the sender understands seen receipts (payload `rc`)
     public var seenAt: Int64?  // inbound: when the first local agent saw it (`aseen`); `mine`: when the peer told us an agent of theirs saw it (`rcpt`)

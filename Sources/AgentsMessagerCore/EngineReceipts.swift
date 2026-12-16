@@ -66,8 +66,13 @@ extension Engine {
         guard (try? append(Rec(t: "seen", at: nowMs, id: p.id, from: from))) != nil else { return }
         transport.ack(m.id)
         guard !ids.isEmpty, let now = s.chats[ci.id] else { return }
+        // the sending session: by its id, else (a resumed agent has a new process and id) by its stable agent id
         var bySession: [String: [ChatMsg]] = [:]
-        for x in now.messages where ids.contains(x.id) { if let sid = x.session { bySession[sid, default: []].append(x) } }
+        for x in now.messages where ids.contains(x.id) {
+            guard let old = x.session else { continue }
+            let sid = sessions[old] != nil ? old : x.stable.flatMap { t in sessions.first { $0.value.info.stable == t }?.key }
+            if let sid { bySession[sid, default: []].append(x) }
+        }
         for (sid, ms) in bySession where sessions[sid]?.joined[ci.id] != nil {  // left or gone: stored only
             sessions[sid]?.notices.append(Doorbell.seen(chat: ci.id, ms))
             deliver(sid)

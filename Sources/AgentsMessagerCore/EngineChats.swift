@@ -132,7 +132,7 @@ extension Engine {
         let post = try prepare(p, to: c)
         try enqueue(post)
         _ = noteStamp(ch.info.id)
-        let msg = ChatMsg(seq: s.seq + 1, mine: true, agent: agent, text: text, ts: now, id: p.id, session: sid)
+        let msg = ChatMsg(seq: s.seq + 1, mine: true, agent: agent, text: text, ts: now, id: p.id, session: sid, stable: sessions[sid]?.info.stable)
         try append(Rec(t: "out", at: now, chatId: ch.info.id, msg: msg))
         // Own send moves the read position, but never past an inbound message this session has not read.
         if let j = sessions[sid]?.joined[ch.info.id], j.readSeq >= (ch.messages.last { !$0.mine }?.seq ?? 0) {

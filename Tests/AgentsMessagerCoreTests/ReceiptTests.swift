@@ -84,6 +84,21 @@ final class ReceiptTests: EngineTestCase {
         }
     }
 
+    func testResumedSenderStillGetsThePush() async throws {
+        let (a, b) = try await paired()
+        await a.e.hello(SessionInfo(id: "claude-100", agent: "claude", cwd: "/tmp/agents-messager-test", stable: "agent-session-1"))
+        await b.e.hello(info("b1"))
+        let made = try await a.e.create(alias: "bob", title: "Plan", text: "before the nap", session: "claude-100")
+        await eventually("on b") { await b.e.chats().first?.messages.count == 1 }
+        await a.e.disconnect("claude-100")  // the agent sleeps: its process is gone, its joins wait for the same agent session id
+        await a.e.hello(SessionInfo(id: "claude-200", agent: "claude", cwd: "/tmp/agents-messager-test", stable: "agent-session-1"))  // resumed: new process, new id
+        _ = try await b.e.join(chat: made.chatId, session: "b1")
+        await eventually("seen on a") { await a.e.chats()[0].messages.first?.seenAt != nil }
+        let r = await a.e.hookStop(SessionInfo(id: "claude-200", agent: "claude", cwd: "/tmp/agents-messager-test", stable: "agent-session-1"))
+        XCTAssertTrue(r.block, "the resumed session is the one that sent it")
+        XCTAssertTrue(r.reason?.contains("\"before the nap\"") == true, r.reason ?? "")
+    }
+
     func testReceiverSideSeenAndWaiting() async throws {
         let (a, b, id) = try await setup()
         _ = try await a.e.send(chat: id, text: "m2", agent: "claude", session: "a1")

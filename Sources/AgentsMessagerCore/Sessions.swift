@@ -91,7 +91,7 @@ public struct ListResult: Equatable, Sendable {
 }
 public struct JoinResult: Equatable, Sendable {
     public let chat: ChatSummary
-    public let missed: [ChatMsg]  // incoming messages this agent has not seen, oldest first, shown before everything else (newest 100)
+    public let missed: [ChatMsg]  // incoming messages this agent has not seen, oldest first, shown before everything else
     public let messages: [ChatMsg]  // the rest of the recent history (the last 50 in all), remote text: frame it
 }
 public struct ReadResult: Equatable, Sendable {
@@ -589,7 +589,7 @@ extension Engine {
         let seen = (try? findChat(chat)).flatMap { sessions[sid]?.joined[$0.info.id]?.readSeq }  // nil: not joined yet
         let ch = try joinedChat(chat, sid, rejoin: true)
         // Missed = incoming messages this agent has not seen: past its read position when it rejoins, nobody's-seen-yet on a first join.
-        let missed = Array(ch.messages.filter { m in !m.mine && (seen.map { m.seq > $0 } ?? (m.seenAt == nil)) }.suffix(100))
+        let missed = ch.messages.filter { m in !m.mine && (seen.map { m.seq > $0 } ?? (m.seenAt == nil)) }
         let rest = (seen.map { q in ch.messages.filter { $0.seq > q && $0.session != sid } } ?? Array(ch.messages.suffix(50)))
             .filter { m in !missed.contains { $0.seq == m.seq } }
         markRead(sid, ch.info.id, ch.messages, shown: missed + rest)

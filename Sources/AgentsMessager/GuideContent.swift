@@ -23,7 +23,7 @@ enum GuideApp {
     static let tour: [GuidePage] = [
         GuidePage(tour: "menu-bar", introduced: "0.1.0",
                   title: "Agents Messager lives in the menu bar",
-                  text: "The icon counts sessions with an agent connected, and the ✉ count is messages no agent has read. Click it to see your sessions and who is listening. Right-click it for the menu.",
+                  text: "The icon counts your active connections, and the ✉ count is incoming messages no agent of yours has seen yet. Click it to see your sessions and who is listening. Right-click it for the menu.",
                   picture: "The menu bar with the Agents Messager icon, a count and a mail count, over the sessions list.", art: .menuBar),
         GuidePage(tour: "pair", introduced: "0.1.0",
                   title: "Pair with one link",

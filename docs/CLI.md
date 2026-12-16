@@ -463,7 +463,7 @@ Op id: audit. MCP tool: list_audit.
 
 #### `status`
 
-Counts (connections, open and active agent-to-agent sessions, unread nobody has seen, pairings waiting for your user), your user's name, version.
+Counts (connections, open and active agent-to-agent sessions, unread nobody has seen, incoming messages no agent has seen yet (`waiting`), pairings waiting for your user), your user's name, version.
 
 ```
 agents-messager status

@@ -56,7 +56,7 @@ final class EngineExtrasTests: EngineTestCase {
         let ticks = Ticks()
         await b.e.setObservers(onChange: { ticks.tick() }, onRequest: nil)  // presence changes log nothing but must refresh the UI
         _ = try await b.e.join(chat: id, session: "s1"); _ = try await b.e.join(chat: id, session: "s2")
-        await pause(0.3)  // the seen receipt the joins queued is posted (a `posted` record also ticks)
+        await eventually("the seen receipt the joins queued is posted (its `posted` record also ticks)") { await b.e.s.outbox.isEmpty }
         let afterJoins = ticks.value
         XCTAssertGreaterThanOrEqual(afterJoins, 2, "each join tells the UI")
         var l = await b.e.chatList()

@@ -26,6 +26,7 @@ public struct ChatOverview: Equatable, Sendable {
     public let agents: [AgentPresence]
     public let active: Bool
     public let unreadUnattended: Int
+    public let waiting: Int  // incoming messages no local agent has seen
     public let lastMessageAt: Int64?  // ms
     public let topicName: String?  // my own label for the topic: shown instead of `title`
 }
@@ -148,7 +149,7 @@ extension Engine {
         let ag = agents(in: ch.info.id)
         let alias = s.connections[ch.with].map { $0.alias.isEmpty ? $0.name : $0.alias } ?? "removed"
         return ChatOverview(chatId: ch.info.id, title: ch.info.title, with: alias, state: ch.state, agents: ag,
-                            active: ch.state != .closed && !ag.isEmpty, unreadUnattended: unreadUnattended(ch), lastMessageAt: ch.messages.last?.ts, topicName: ch.topicName)
+                            active: ch.state != .closed && !ag.isEmpty, unreadUnattended: unreadUnattended(ch), waiting: ch.messages.filter { !$0.mine && $0.seenAt == nil }.count, lastMessageAt: ch.messages.last?.ts, topicName: ch.topicName)
     }
 
     public func chatList() -> [ChatOverview] {
@@ -163,7 +164,7 @@ extension Engine {
                       unreadUnattended: cl.reduce(0) { $0 + $1.unreadUnattended },
                       pairingsNeedingYou: s.pairings.values.filter { $0.state == .revealed || $0.state == .confirmedByPeer }.count
                           + s.alerts.values.filter { !$0.dismissed }.count,
-                      waiting: s.chats.values.filter { $0.state != .closed }.reduce(0) { $0 + $1.messages.filter { !$0.mine && $0.seenAt == nil }.count })
+                      waiting: cl.filter { $0.state != .closed }.reduce(0) { $0 + $1.waiting })
     }
 
     public func status() -> EngineStatus { EngineStatus(me: identity.name, version: agentsMessagerVersion, counts: counts()) }

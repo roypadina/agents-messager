@@ -75,7 +75,7 @@ public enum Ops {
     }
 
     public static let table: [OpDef] = [
-        op("status", "status", "Counts (connections, open and active agent-to-agent sessions, unread nobody has seen, pairings waiting for your user), your user's name, version.", [], statusOp),
+        op("status", "status", "Counts (connections, open and active agent-to-agent sessions, unread nobody has seen, incoming messages no agent has seen yet (`waiting`), pairings waiting for your user), your user's name, version.", [], statusOp),
         op("whoami", "whoami", "This session: id, agent label, display name, wake specs, joined sessions (chats).", [], whoami),
         op("name.set", "set_agent_name", "Set this session's display name (1 to 40 characters, local only, never sent to anyone).",
            [OpArg("name", .string, "Display name", required: true, positional: true)], nameSet),
@@ -256,9 +256,9 @@ public enum Ops {
     static func statusOp(_ c: Ctx) async throws -> Out {
         let s = await c.engine.status(), n = s.counts
         return (["me": TrustFrame.clean(s.me), "version": s.version, "connections": n.connections, "open_chats": n.openChats,
-                 "active_chats": n.activeChats, "unread_unattended": n.unreadUnattended, "pairings_needing_you": n.pairingsNeedingYou],
+                 "active_chats": n.activeChats, "unread_unattended": n.unreadUnattended, "waiting": n.waiting, "pairings_needing_you": n.pairingsNeedingYou],
                 "You are \(TrustFrame.clean(s.me)) (agents-messager \(s.version)). \(n.connections) active connection(s); \(n.openChats) open chat(s), \(n.activeChats) with a connected agent; "
-                + "\(n.unreadUnattended) unread message(s) nobody has seen; \(n.pairingsNeedingYou) pairing(s) waiting for your user.")
+                + "\(n.waiting) incoming message(s) no agent has seen yet (\(n.unreadUnattended) of them in chats with no agent that can be woken); \(n.pairingsNeedingYou) pairing(s) waiting for your user.")
     }
 
     static func whoami(_ c: Ctx) async throws -> Out {
