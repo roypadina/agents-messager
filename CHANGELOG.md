@@ -5,6 +5,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Cmd+Down in a text field or editor (the session's Instructions, a name, the feedback form) moves the caret to the end of the text again. The Jump to Latest menu item held that shortcut even while disabled; it now keeps Cmd+Down only when no text is being edited, and the menu item no longer shows the shortcut.
+
 ## [0.3.1] - 2026-12-16
 
 The session view reads as turns, and plain `claude -p` runs no longer hang. Works with every earlier version, on both sides: nothing needs updating.

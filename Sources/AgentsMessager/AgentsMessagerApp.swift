@@ -26,12 +26,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var popupPanel: PopupPanel?
     private var cardPanel: CardPanel?
     private var pendingInvite: String?
+    private var jumpKeyMonitor: Any?
 
     func applicationWillFinishLaunching(_ notification: Notification) {
         // Before launch ends, so the URL that started the app is not lost.
         NSAppleEventManager.shared().setEventHandler(self, andSelector: #selector(handleURL(_:reply:)),
                                                      forEventClass: AEEventClass(kInternetEventClass), andEventID: AEEventID(kAEGetURL))
         NSApp.mainMenu = mainMenu()
+        // Not a menu key equivalent: AppKit hands a menu shortcut to the menu even when its item is disabled, so Cmd+Down never reached a text field.
+        jumpKeyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] e in
+            guard Self.isJumpToLatestKey(e, firstResponder: e.window?.firstResponder), self?.model?.chat(self?.model?.selectedChat) != nil else { return e }
+            self?.jumpToLatest()
+            return nil
+        }
+    }
+
+    /// Cmd+Down alone, and only when no text is being edited or selected: there it is the standard "caret to end".
+    static func isJumpToLatestKey(_ e: NSEvent, firstResponder: NSResponder?) -> Bool {
+        e.keyCode == 125 && e.modifierFlags.intersection([.command, .shift, .option, .control]) == .command && !(firstResponder is NSText)
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -189,8 +201,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         switch item.action {
         case #selector(sendToAgent), #selector(terminateChat), #selector(clearChat): return selectedOpenChat != nil
         case #selector(expandAllMessages), #selector(collapseAllMessages): return model?.chat(model?.selectedChat) != nil
-        // Cmd+Down is also "caret to end" in a text field: keep it for the field while one is being edited.
-        case #selector(jumpToLatest): return model?.chat(model?.selectedChat) != nil && !(NSApp.keyWindow?.firstResponder is NSText)
+        case #selector(jumpToLatest): return model?.chat(model?.selectedChat) != nil
         default: return true
         }
     }
@@ -219,7 +230,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                      own("Terminate Session…", #selector(terminateChat)), own("Clear History…", #selector(clearChat)),
                      own("Clear All History and Log…", #selector(clearAll)), .separator(),
                      own("Expand All", #selector(expandAllMessages)), own("Collapse All", #selector(collapseAllMessages)),
-                     own("Jump to Latest", #selector(jumpToLatest), String(UnicodeScalar(NSDownArrowFunctionKey)!))])
+                     own("Jump to Latest", #selector(jumpToLatest))])  // Cmd+Down: see jumpKeyMonitor
         sub("Edit", [item("Undo", Selector(("undo:")), "z"), item("Redo", Selector(("redo:")), "z", [.command, .shift]), .separator(),
                      item("Cut", #selector(NSText.cut(_:)), "x"), item("Copy", #selector(NSText.copy(_:)), "c"),
                      item("Paste", #selector(NSText.paste(_:)), "v"), item("Select All", #selector(NSText.selectAll(_:)), "a")])
