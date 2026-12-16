@@ -38,6 +38,11 @@ public struct ChatMsg: Codable, Equatable, Sendable {
     public var failed: Bool?  // for `mine`: the post failed for good (log record `msgfail`)
     public var rc: Bool?  // inbound: the sender understands seen receipts (payload `rc`)
     public var seenAt: Int64?  // inbound: when the first local agent saw it (`aseen`); `mine`: when the peer told us an agent of theirs saw it (`rcpt`)
+    /// Inbound: when this app received it (the `in` record's `at`, so it exists for every old message too). Derived on load, never
+    /// stored or sent: it is not a coding key, so the log, the wire and the CLI/MCP output stay exactly as before.
+    public var rts: Int64?
+
+    enum CodingKeys: String, CodingKey { case seq, mine, agent, text, ts, id, session, stable, failed, rc, seenAt }
 }
 
 public struct Chat: Codable, Equatable, Sendable {
@@ -186,7 +191,8 @@ struct State {
                 chats[c.info.id] = c
             }
         case "in", "out":
-            guard let id = r.chatId, let m = r.msg else { break }
+            guard let id = r.chatId, var m = r.msg else { break }
+            if r.t == "in" { m.rts = r.at }
             // After compaction a snapshot can sit later in the file than its messages: park them until it shows up.
             if chats[id] != nil { chats[id]?.messages.append(m) } else { orphans[id, default: []].append(m) }
             seq = max(seq, m.seq)

@@ -94,7 +94,7 @@ struct ChatsView: View {
                 .frame(width: 270)
                 Divider()
                 if let c = model.chat(model.selectedChat) {
-                    ChatDetail(model: model, chat: c)
+                    ChatDetail(model: model, chat: c).id(c.info.id)
                 } else {
                     Text("Select a session").foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
@@ -131,15 +131,15 @@ struct ChatDetail: View {
     let chat: Chat
 
     @State private var editing = false
+    /// The newest message already seen when this chat was opened: later incoming ones sit under the "new messages" divider.
+    @State private var dividerSeq: Int
     private var closed: Bool { chat.state == .closed }
-    private func name(_ key: String) -> String { key == chat.with ? model.who(chat) : "You" }
-    /// Mine: seen once an agent on their side read it (a peer on an older version never says). Theirs: has an agent of mine read it yet.
-    private func seenLabel(_ m: ChatMsg) -> (text: String, seen: Bool)? {
-        if m.mine { return m.seenAt.map { ("Seen \(shortTime($0))", true) } }
-        if m.seenAt != nil { return ("Seen by an agent", true) }
-        return (closed ? "Never seen by an agent" : "Waiting for an agent", false)
-    }
 
+    init(model: AppModel, chat: Chat) {
+        self.model = model; self.chat = chat
+        _dividerSeq = State(initialValue: model.viewedSeq(chat.info.id))
+    }
+    private func name(_ key: String) -> String { key == chat.with ? model.who(chat) : "You" }
     var body: some View {
         let o = model.overview(chat.info.id)
         VStack(alignment: .leading, spacing: 12) {
@@ -167,21 +167,7 @@ struct ChatDetail: View {
             }.font(.callout)
             InstructionsCard(chat: chat, edit: { editing = true })
             Divider()
-            ScrollView {
-                LazyVStack(alignment: .leading, spacing: 12) {
-                    ForEach(chat.messages, id: \.seq) { m in
-                        VStack(alignment: .leading, spacing: 2) {
-                            HStack(spacing: 8) {
-                                Text([m.mine ? "You" : model.who(chat), m.agent.isEmpty ? nil : plain(m.agent), shortTime(m.ts), m.failed == true ? "not delivered" : nil].compactMap { $0 }.joined(separator: " · "))
-                                    .foregroundStyle(.secondary)
-                                if let s = seenLabel(m) { Label(s.text, systemImage: s.seen ? "checkmark.circle.fill" : "clock").foregroundStyle(s.seen ? Color.green : Color.orange) }
-                            }.font(.caption)
-                            Text(plain(m.text, multiline: true)).textSelection(.enabled)
-                        }
-                    }
-                    if chat.messages.isEmpty { Text("No messages yet.").foregroundStyle(.secondary) }
-                }.frame(maxWidth: .infinity, alignment: .leading)
-            }
+            TranscriptView(chat: chat, who: model.who(chat), dividerSeq: dividerSeq, copy: { model.copy($0) })
         }
         .padding(16)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

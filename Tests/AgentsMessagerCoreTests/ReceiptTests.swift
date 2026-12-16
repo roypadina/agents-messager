@@ -281,3 +281,36 @@ final class ReceiptTests: EngineTestCase {
         XCTAssertEqual(((read.data["sent"] as? [[String: Any]])?.first)?["seen"] as? Bool, true)
     }
 }
+
+/// Received time: derived from the `in` record, never written or sent (compatibility rule: no format change).
+final class ReceivedTimeTests: EngineTestCase {
+    func testIncomingMessageHasReceivedTimeOutgoingHasNone() async throws {
+        let (a, b) = try await paired()
+        await a.e.hello(SessionInfo(id: "a1", agent: "claude", cwd: "/tmp/agents-messager-test"))
+        let made = try await a.e.create(alias: "bob", title: "Plan", text: "start", session: "a1")
+        await eventually("on b") { await b.e.chats().first?.messages.count == 1 }
+        let got = await b.e.chats().first?.messages.first
+        let inbound = try XCTUnwrap(got)
+        let r = try XCTUnwrap(inbound.rts)
+        XCTAssertGreaterThan(r, 0, "the engine's clock at receipt")
+        let mineChats = await a.e.chats()
+        let sent = try XCTUnwrap(mineChats.first { $0.info.id == made.chatId }?.messages.first)
+        XCTAssertNil(sent.rts, "my own message has no received time")
+
+        await b.e.stop()  // restart: rebuilt from the log, same value
+        let b2 = try await peer("Bob", home: b.home)
+        let reloaded = await b2.e.chats().first?.messages.first
+        let again = try XCTUnwrap(reloaded)
+        XCTAssertEqual(again.rts, r)
+        await b2.e.stop()
+    }
+
+    func testReceivedTimeIsNotInTheLogRecordOrTheCodedMessage() throws {
+        var m = ChatMsg(seq: 1, mine: false, agent: "a", text: "x", ts: 5, id: "i", session: nil)
+        m.rts = 99
+        let json = String(decoding: try JSONEncoder().encode(m), as: UTF8.self)
+        XCTAssertFalse(json.contains("rts"), json)
+        let old = Data(#"{"seq":1,"mine":false,"agent":"a","text":"x","ts":5,"id":"i"}"#.utf8)  // a log line written by any older version
+        XCTAssertNil(try JSONDecoder().decode(ChatMsg.self, from: old).rts)
+    }
+}

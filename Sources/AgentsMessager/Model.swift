@@ -126,6 +126,9 @@ final class AppModel: ObservableObject {
         connections.first { $0.key == chat.with }.map { plain($0.alias.isEmpty ? $0.name : $0.alias) } ?? "removed connection"
     }
 
+    /// The newest message number the user has seen in this chat (0 = none).
+    func viewedSeq(_ id: String) -> Int { viewed[id] ?? 0 }
+
     func unread(_ chat: Chat) -> Int { chat.messages.filter { !$0.mine && $0.seq > (viewed[chat.info.id] ?? 0) }.count }
 
     /// Chats waiting for the user: a request nobody answered, or messages not seen yet in a chat that is still going.
