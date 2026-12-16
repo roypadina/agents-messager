@@ -38,7 +38,8 @@ final class TranscriptTests: XCTestCase {
             msg(3, mine: false, agent: "cb", at: ms(13, 9, 0)),  // sender's clock jumped back a day: never an earlier day row
         ]))
         XCTAssertEqual(r.compactMap { if case .day(let t, _) = $0 { return t } else { return nil } }, ["Yesterday"])
-        XCTAssertEqual(Transcript.dayTitle(ms(10, 9, 0), calendar: cal, now: Date(timeIntervalSince1970: Double(ms(15, 12, 0)) / 1000)), "Thursday, 10 December")
+        let older = Transcript.dayTitle(ms(10, 9, 0), calendar: cal, now: Date(timeIntervalSince1970: Double(ms(15, 12, 0)) / 1000))
+        for part in ["Thursday", "10", "December"] { XCTAssertTrue(older.contains(part), older) }  // word order follows the Mac's locale
         XCTAssertEqual(r.filter { if case .firstFrom = $0 { return true } else { return false } }.count, 1, "once per agent and side")
         XCTAssertEqual(cards(r).flatMap { $0.msgs.map(\.seq) }, [1, 2, 3])
     }
