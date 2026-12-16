@@ -151,8 +151,8 @@ enum Transcript {
         var out = AttributedString()
         for (i, line) in block.components(separatedBy: "\n").enumerated() {
             if i > 0 { out.append(AttributedString("\n")) }
-            let heading = line.hasPrefix("#")
-            let src = heading ? String(line.drop { $0 == "#" || $0 == " " }) : line
+            let title = headingText(line), heading = title != nil
+            let src = title ?? line
             var a = (try? AttributedString(markdown: src, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(src)
             for r in a.runs where r.link != nil { a[r.range].link = nil; a[r.range].underlineStyle = .single }
             if heading { a.inlinePresentationIntent = .stronglyEmphasized }
@@ -161,10 +161,17 @@ enum Transcript {
         return out
     }
 
+    /// The text of a Markdown heading line (`#` to `######`, then a space); nil for "#42 merged" or "#!/bin/sh".
+    static func headingText(_ line: String) -> String? {
+        let hashes = line.prefix { $0 == "#" }
+        guard (1...6).contains(hashes.count), line.dropFirst(hashes.count).first == " " else { return nil }
+        return String(line.dropFirst(hashes.count).drop { $0 == " " })
+    }
+
     /// One line for a closed card: the first real line, Markdown marks gone.
     static func preview(_ text: String) -> String {
         let line = plain(text, multiline: true).components(separatedBy: "\n").first { !$0.trimmingCharacters(in: .whitespaces).isEmpty && !$0.hasPrefix("```") } ?? ""
-        return String(line.drop { $0 == "#" || $0 == " " }).replacingOccurrences(of: "`", with: "").replacingOccurrences(of: "**", with: "")
+        return (headingText(line) ?? line).replacingOccurrences(of: "`", with: "").replacingOccurrences(of: "**", with: "")
     }
 
     enum Block: Equatable { case prose(String), code(String, lang: String) }

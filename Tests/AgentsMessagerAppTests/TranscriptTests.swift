@@ -76,6 +76,13 @@ final class TranscriptTests: XCTestCase {
         XCTAssertEqual(rows(c), [.ended("Dana declined the session")])
     }
 
+    func testOnlyARealHeadingLosesItsHashes() {
+        XCTAssertEqual(Transcript.headingText("## 1. Access"), "1. Access")
+        XCTAssertNil(Transcript.headingText("#42 merged")); XCTAssertNil(Transcript.headingText("#!/bin/sh")); XCTAssertNil(Transcript.headingText("####### seven"))
+        XCTAssertEqual(Transcript.preview("#42 merged"), "#42 merged")
+        XCTAssertEqual(Transcript.preview("# Staging API setup"), "Staging API setup")
+    }
+
     func testReceipts() {
         func r(_ m: ChatMsg, closed: Bool = false) -> Receipt { Transcript.receipt(m, closed: closed) }
         XCTAssertEqual(r(msg(1, mine: true, at: 0)), .sent)

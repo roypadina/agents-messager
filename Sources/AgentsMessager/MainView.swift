@@ -131,13 +131,10 @@ struct ChatDetail: View {
     let chat: Chat
 
     @State private var editing = false
-    /// The newest message already seen when this chat was opened: later incoming ones sit under the "new messages" divider.
-    @State private var dividerSeq: Int
     private var closed: Bool { chat.state == .closed }
 
     init(model: AppModel, chat: Chat) {
         self.model = model; self.chat = chat
-        _dividerSeq = State(initialValue: model.viewedSeq(chat.info.id))
     }
     private func name(_ key: String) -> String { key == chat.with ? model.who(chat) : "You" }
     var body: some View {
@@ -167,7 +164,7 @@ struct ChatDetail: View {
             }.font(.callout)
             InstructionsCard(chat: chat, edit: { editing = true })
             Divider()
-            TranscriptView(chat: chat, who: model.who(chat), dividerSeq: dividerSeq, copy: { model.copy($0) })
+            TranscriptView(chat: chat, who: model.who(chat), dividerSeq: model.dividerSeq(chat.info.id), copy: { model.copy($0) })
         }
         .padding(16)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)

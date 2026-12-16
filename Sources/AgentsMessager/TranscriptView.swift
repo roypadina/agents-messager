@@ -261,7 +261,7 @@ struct MessageView: View {
                 Button {
                     if expanded { longOpen.remove(msg.id) } else { longOpen.insert(msg.id) }
                 } label: {
-                    Label(expanded ? "Show less" : "Show all \(Transcript.lineCount(text)) lines", systemImage: expanded ? "chevron.up" : "chevron.down")
+                    Label(expanded ? "Show less" : (Transcript.lineCount(text) > 1 ? "Show all \(Transcript.lineCount(text)) lines" : "Show all"), systemImage: expanded ? "chevron.up" : "chevron.down")
                         .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
                 }.buttonStyle(.borderless)
             }
@@ -294,7 +294,7 @@ struct CodeBlock: View {
             HStack {
                 Text(lang.isEmpty ? "code" : lang).font(.subheadline).foregroundStyle(.secondary)
                 Spacer()
-                Button { copy(code) } label: { Label("Copy code", systemImage: "doc.on.doc").font(.subheadline) }.buttonStyle(.borderless).foregroundStyle(.secondary)
+                Button { copy(code) } label: { Label("Copy Code", systemImage: "doc.on.doc").font(.subheadline) }.buttonStyle(.borderless).foregroundStyle(.secondary)
             }
             ScrollView(.horizontal, showsIndicators: false) {
                 Text(code).font(.system(.callout, design: .monospaced)).fixedSize()

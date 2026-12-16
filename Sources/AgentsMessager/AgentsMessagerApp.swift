@@ -175,15 +175,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func sendToAgent() { mainWindow?.show(tab: .chats); if let id = selectedOpenChat, let model { Task { await model.copyJoinPrompt(id) } } }
     @objc private func terminateChat() { mainWindow?.show(tab: .chats); if let id = selectedOpenChat { model?.confirming = .terminate(chat: id) } }
     @objc private func clearChat() { mainWindow?.show(tab: .chats); if let id = selectedOpenChat { model?.confirming = .clear(chat: id) } }
-    @objc private func expandAllMessages() { NotificationCenter.default.post(name: .transcriptExpandAll, object: nil) }
-    @objc private func collapseAllMessages() { NotificationCenter.default.post(name: .transcriptCollapseAll, object: nil) }
-    @objc private func jumpToLatest() { NotificationCenter.default.post(name: .transcriptJumpToLatest, object: nil) }
+    /// Brings the session view up first (the window may be closed or on another tab); the post waits a turn so a new view is listening.
+    private func transcript(_ name: Notification.Name) {
+        mainWindow?.show(tab: .chats)
+        DispatchQueue.main.async { NotificationCenter.default.post(name: name, object: nil) }
+    }
+    @objc private func expandAllMessages() { transcript(.transcriptExpandAll) }
+    @objc private func collapseAllMessages() { transcript(.transcriptCollapseAll) }
+    @objc private func jumpToLatest() { transcript(.transcriptJumpToLatest) }
     @objc private func clearAll() { mainWindow?.show(tab: .log); model?.confirming = .clearAll }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         switch item.action {
         case #selector(sendToAgent), #selector(terminateChat), #selector(clearChat): return selectedOpenChat != nil
-        case #selector(expandAllMessages), #selector(collapseAllMessages), #selector(jumpToLatest): return model?.chat(model?.selectedChat) != nil
+        case #selector(expandAllMessages), #selector(collapseAllMessages): return model?.chat(model?.selectedChat) != nil
+        // Cmd+Down is also "caret to end" in a text field: keep it for the field while one is being edited.
+        case #selector(jumpToLatest): return model?.chat(model?.selectedChat) != nil && !(NSApp.keyWindow?.firstResponder is NSText)
         default: return true
         }
     }
@@ -211,7 +218,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         sub("Session", [own("Send to Agent", #selector(sendToAgent), "j", [.command, .shift]), .separator(),
                      own("Terminate Session…", #selector(terminateChat)), own("Clear History…", #selector(clearChat)),
                      own("Clear All History and Log…", #selector(clearAll)), .separator(),
-                     own("Expand All Messages", #selector(expandAllMessages)), own("Collapse All Messages", #selector(collapseAllMessages)),
+                     own("Expand All", #selector(expandAllMessages)), own("Collapse All", #selector(collapseAllMessages)),
                      own("Jump to Latest", #selector(jumpToLatest), String(UnicodeScalar(NSDownArrowFunctionKey)!))])
         sub("Edit", [item("Undo", Selector(("undo:")), "z"), item("Redo", Selector(("redo:")), "z", [.command, .shift]), .separator(),
                      item("Cut", #selector(NSText.cut(_:)), "x"), item("Copy", #selector(NSText.copy(_:)), "c"),

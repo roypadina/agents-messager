@@ -94,6 +94,26 @@ final class ModelTests: XCTestCase {
         XCTAssertNotNil(a.model.error, "terminating twice reports it")
     }
 
+    /// The "new messages" divider is taken each time the window becomes key (and on a selection change), before markViewed moves the read mark on:
+    /// a kept window reopened later, or a pop-up that selects then shows, must not keep an old divider or lose it.
+    func test_dividerIsFreshEachTimeTheWindowOpens() async throws {
+        let a = try await w.peer("Alice"), b = try await w.peer("Bob")
+        try await w.pair(a, b, aliasOfB: "bob", aliasOfA: "alice")
+        let id = try await w.openChat(from: b, to: a, alias: "alice", title: "Hi", text: "hello")
+        await a.model.refresh()  // the first refresh baselines what is already there
+        _ = try await b.engine.send(chat: id, text: "second", agent: "claude", session: "b1")
+        await w.eventually("second arrives") { await a.engine.chats().first { $0.info.id == id }?.messages.count == 2 }
+        a.model.select(chat: id)  // the pop-up path: select first, show after
+        await a.model.refresh()
+        a.model.windowVisible = true
+        await a.model.refresh()
+        let last = try XCTUnwrap(a.model.chat(id)?.messages.last?.seq)
+        XCTAssertLessThan(a.model.dividerSeq(id), last, "the message that was waiting sits under the divider although markViewed has run")
+        a.model.windowVisible = false
+        a.model.windowVisible = true
+        XCTAssertEqual(a.model.dividerSeq(id), last, "reopened later: nothing is new any more")
+    }
+
     func test_declineAndBlock() async throws {
         let a = try await w.peer("Alice"), b = try await w.peer("Bob")
         try await w.pair(a, b, aliasOfB: "bob", aliasOfA: "alice")

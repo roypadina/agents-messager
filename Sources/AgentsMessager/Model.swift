@@ -63,7 +63,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var card: PairingModel?  // request card for an incoming pairing; stays until the user acts or closes it
     @Published private(set) var joined: [SessionInfo] = []  // sessions that joined the selected chat
     @Published private(set) var logEntries: [LogEntry] = []
-    @Published var selectedChat: String?
+    @Published var selectedChat: String? { didSet { if windowVisible { captureDivider() } } }
     @Published var logFilter = ""
     @Published var error: String?
     @Published var pairing: PairingModel?
@@ -74,8 +74,9 @@ final class AppModel: ObservableObject {
     var noticeSeconds = 4.0
     private var noticeTask: Task<Void, Never>?
     /// The main window is on screen: what it shows counts as read.
-    var windowVisible = false { didSet { markViewed() } }
+    var windowVisible = false { didSet { if windowVisible && !oldValue { captureDivider() }; markViewed() } }
     private var viewed: [String: Int]
+    private var divider: [String: Int] = [:]  // per chat: what was already seen when it was opened, before markViewed moves it on
     private var baselined: Bool
     private var counted: [String: Int]  // per chat: the last message number already counted as exchanged
     private var carded = Set<String>()  // pairings already shown as a card: a closed card does not come back
@@ -126,8 +127,10 @@ final class AppModel: ObservableObject {
         connections.first { $0.key == chat.with }.map { plain($0.alias.isEmpty ? $0.name : $0.alias) } ?? "removed connection"
     }
 
-    /// The newest message number the user has seen in this chat (0 = none).
-    func viewedSeq(_ id: String) -> Int { viewed[id] ?? 0 }
+    /// The newest message number the user had seen when this chat was last opened (0 = none): later incoming ones sit under the "new messages" divider.
+    /// Taken each time the window becomes key or the selection changes, so a kept window, a pop-up and a panel all get a fresh one.
+    func dividerSeq(_ id: String) -> Int { divider[id] ?? viewed[id] ?? 0 }
+    private func captureDivider() { if let id = selectedChat { divider[id] = viewed[id] ?? 0 } }
 
     func unread(_ chat: Chat) -> Int { chat.messages.filter { !$0.mine && $0.seq > (viewed[chat.info.id] ?? 0) }.count }
 

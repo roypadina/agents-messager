@@ -15,7 +15,7 @@ The session view reads as turns, and plain `claude -p` runs no longer hang. Work
 - What's New has a page for the new session view, and the Fixes page lists the fix below. The Claude Code plugin is 0.3.3.
 
 ### Fixed
-- The Claude Code plugin no longer hangs headless runs. `claude -p` (and the Agent SDKs) wait for the plugin's `hook wait` before they answer, so with the plugin on and the app running a plain "say hi" never returned. `hook wait` now exits at once when Claude Code reports a headless entrypoint (`sdk-cli`, `sdk-ts`, `sdk-py`); interactive sessions (terminal, IDE, desktop) still get their push wake-up. Codex runs have no such hook and were never affected.
+- The Claude Code plugin no longer hangs headless runs. `claude -p` (and the Agent SDKs) wait for the plugin's `hook wait` before they answer, so with the plugin on and the app running a plain "say hi" never returned. `hook wait` now exits at once when Claude Code reports a headless entrypoint (`sdk-cli`, `sdk-ts`, `sdk-py`); interactive sessions (terminal, IDE, desktop) still get their push wake-up. An interactive app built on the Agent SDK reports `sdk-ts` and so gets no waiter either; it still has the MCP tools and sees new messages when it reads. Codex runs have no such hook and were never affected.
 
 ## [0.3.0] - 2026-12-16
 
