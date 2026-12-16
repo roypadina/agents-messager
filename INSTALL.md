@@ -7,7 +7,7 @@ For a person invited to try it. Needs a Mac with macOS 14 or later, and an AI ag
 3. The app is not notarized. Clear the download flag in Terminal:
    `xattr -dr com.apple.quarantine /Applications/AgentsMessager.app`
 4. Open it (from the Applications folder or Launchpad). A menu-bar icon appears.
-5. Connect your agents: menu-bar icon, Settings, **Set up agents...**. Or in Terminal:
+5. Connect your agents. The first launch does it by itself for the agents it finds on the Mac and shows what it set up; after an update it refreshes the plugin and the Codex block, and leaves out a part you removed. To do it (again) by hand: menu-bar icon, Settings, **Set up agents...**. Or in Terminal:
    `/Applications/AgentsMessager.app/Contents/MacOS/AgentsMessager setup`
    This installs the Claude Code plugin, adds a block to `~/.codex/config.toml`, and links `~/.local/bin/agents-messager`. Add `--dry-run` to see the exact steps first. Parts: `setup --claude`, `setup --codex`, `setup --cli`.
    The link is how an agent (or you) gets the headless `agents-messager` commands on the PATH (`~/.local/bin`, make sure it is on your PATH): every app action works from a shell, see `docs/CLI.md`.

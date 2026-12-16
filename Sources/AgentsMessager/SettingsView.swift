@@ -47,6 +47,7 @@ struct SettingsView: View {
             Section("Agents") {
                 HStack {
                     Button("Set up agents…") { Task { await model.setUpAgents() } }.disabled(model.settingUp)
+                    Button("Remove agent setup") { Task { await model.removeAgents() } }.disabled(model.settingUp)
                     if model.settingUp { ProgressView().controlSize(.small) }
                 }
                 Text("Adds the agents-messager command (any agent can use it, or its MCP server) and wires the agent hosts it knows on this Mac (Claude Code plugin, Codex tool entry). Restart open agent sessions afterwards.")
@@ -110,6 +111,12 @@ struct NamePromptView: View {
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             TextField("Your name", text: $model.name).textFieldStyle(.roundedBorder).onSubmit(save)
             if let m = model.message { Text(m).font(.caption).foregroundStyle(.red) }
+            if model.settingUp { HStack { ProgressView().controlSize(.small); Text("Setting up your agents…").font(.caption) } }
+            if let s = model.firstRunSetup {
+                Text(s).font(.caption).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                    .padding(10).frame(maxWidth: .infinity, alignment: .leading)
+                    .background(RoundedRectangle(cornerRadius: 6).fill(.quaternary))
+            }
             HStack {
                 Spacer()
                 Button("Continue", action: save).buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)

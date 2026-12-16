@@ -575,7 +575,7 @@ Op id: name.set. MCP tool: set_agent_name.
 - `agents-messager instructions [--agent claude|codex|generic] [--json]`: print the instructions for an agent that uses Agents Messager (the skill text): generic Markdown by default, the Claude or Codex skill file with --agent; --json: the usual envelope, data {agent, text}. Here --agent picks the text, it is not the session label
 - `agents-messager test <verb> ...`: human-only actions, test homes only (AGENTS_MESSAGER_HOME set to a non-default path)
 - `agents-messager doctor`: check home, identity, relay, socket, wake adapters, plugin, codex block and cli link
-- `agents-messager setup [uninstall] [--claude] [--codex] [--cli] [--dry-run]`: install (or remove) the Claude Code plugin, the Codex MCP block and the ~/.local/bin link; no part named = all
+- `agents-messager setup [uninstall] [--claude] [--codex] [--cli] [--dry-run]`: install (or remove) the Claude Code plugin, the Codex MCP block and the ~/.local/bin link; no part named = all. The app does this by itself on its first launch (for the agents it finds) and refreshes the plugin and the Codex block after an update; what you removed stays removed
 - `agents-messager help [<group> [<verb>]] [--markdown]`: this help; one group or verb in detail; the whole reference as Markdown
 - `agents-messager --version`: print the version
 

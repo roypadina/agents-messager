@@ -10,6 +10,11 @@ All notable changes to this project are documented here. The format follows
 - The session view shows, for each incoming message, whether an agent of yours has seen it or it is still waiting for one.
 - When an agent joins a session it gets the messages it missed first, oldest first, each with the time it was sent (ISO and local time), then the rest of the recent history; nothing is shown twice. `session show` and `read` list your latest sent messages as seen or not seen yet.
 
+- Agents are set up by themselves. The first launch wires every agent it finds on the Mac (Claude Code plugin, Codex tool entry, the `agents-messager` command) and the first-run window lists what it did and how to undo it. After an update the app refreshes the Claude Code plugin (marketplace and plugin update) and the Codex block, quietly unless something fails (then Settings shows it). A part you removed stays removed; copies that were set up by hand are only noted and refresh on their next update. Settings has a **Remove agent setup** button next to **Set up agents…**.
+
+### Fixed
+- An app update no longer ends the agent's MCP server. The `AgentsMessager mcp` helpers were killed along with the app by the local install script (a process match without an end anchor); the script is fixed. The MCP server also waits up to 20 seconds for the app to come back after it was up once, instead of answering "not running", and the plugin launcher waits up to 30 seconds for a bundle that is being replaced.
+
 ### Changed
 - The menu-bar icon now shows two numbers: your active connections, and the incoming messages that no agent of yours has seen yet (shown only when above 0). Both are in the accessibility label.
 

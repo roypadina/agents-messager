@@ -7,5 +7,7 @@ if [ -x "$app" ]; then exec "$app" "$@"; fi
 found=$(command -v agents-messager 2>/dev/null)
 if [ -n "$found" ] && [ "$(cd "$(dirname "$found")" && pwd -P)/$(basename "$found")" != "$(cd "$(dirname "$0")" && pwd -P)/$(basename "$0")" ]; then exec "$found" "$@"; fi
 if [ "$1" = hook ]; then exit 0; fi
+# `mcp` started while the app is being replaced (an update): the bundle is back in a few seconds, so wait instead of failing the server.
+if [ "$1" = mcp ]; then i=0; while [ $i -lt 30 ]; do [ -x "$app" ] && exec "$app" "$@"; sleep 1; i=$((i+1)); done; fi
 echo "agents-messager: Agents Messager is not installed (looked for $app and agents-messager on PATH)" >&2
 exit 1

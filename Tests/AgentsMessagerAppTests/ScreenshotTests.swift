@@ -157,6 +157,12 @@ final class ScreenshotTests: XCTestCase {
         try render("first-run-name", NamePromptView(model: first, done: {}), NSSize(width: 440, height: 220))
         first.name = "Dana Levi"
         try render("first-run-name-filled", NamePromptView(model: first, done: {}), NSSize(width: 440, height: 220))
+        // first launch: what setup did by itself (the text AutoSetup builds), then a failed part
+        first.firstRunSetup = "Set up for you:\n  Shell: the agents-messager command (linked in ~/.local/bin)\n  Claude Code: the Agents Messager plugin (restart open Claude Code sessions)\n  Codex: not found on this Mac, skipped\nTo undo: Settings > Remove agent setup, or run `agents-messager setup uninstall`."
+        try render("first-run-setup-summary", NamePromptView(model: first, done: {}), NSSize(width: 440, height: 360))
+        first.settingUp = true; first.firstRunSetup = nil
+        try render("first-run-setup-running", NamePromptView(model: first, done: {}), NSSize(width: 440, height: 250))
+        first.settingUp = false
 
         let (dana, noam, _) = try await fixture()
         try await noam.engine.setMyName("Noam Katz-Peretz")

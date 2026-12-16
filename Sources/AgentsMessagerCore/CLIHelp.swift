@@ -51,7 +51,7 @@ enum CLIHelp {
         ("test", "test <verb> ...", "human-only actions, test homes only (AGENTS_MESSAGER_HOME set to a non-default path)"),
         ("doctor", "doctor", "check home, identity, relay, socket, wake adapters, plugin, codex block and cli link"),
         ("setup", "setup [uninstall] [--claude] [--codex] [--cli] [--dry-run]",
-         "install (or remove) the Claude Code plugin, the Codex MCP block and the ~/.local/bin link; no part named = all"),
+         "install (or remove) the Claude Code plugin, the Codex MCP block and the ~/.local/bin link; no part named = all. The app does this by itself on its first launch (for the agents it finds) and refreshes the plugin and the Codex block after an update; what you removed stays removed"),
         ("help", "help [<group> [<verb>]] [--markdown]", "this help; one group or verb in detail; the whole reference as Markdown"),
         ("--version", "--version", "print the version"),
     ]

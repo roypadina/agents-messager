@@ -113,6 +113,19 @@ public struct Setup {
         return (true, lines + ["claude: plugin installed. Restart open Claude Code sessions (or /reload-plugins)."])
     }
 
+    /// After an app update: point the marketplace at this bundle (an app that moved), refresh it and update the plugin, so Claude
+    /// Code records and loads the new version. Claude Code reads a plugin from a directory marketplace in place, but an older client
+    /// may keep a cached copy. All three commands exit 0 when there is nothing to do. Never installs: the caller checked it is there.
+    func refreshClaude() -> (Bool, [String]) {
+        guard let bin = claudeBinary(), let m = marketplace else { return (true, []) }
+        var lines: [String] = [], ok = true
+        for c in [["plugin", "marketplace", "add", m], ["plugin", "marketplace", "update", "agents-messager"], ["plugin", "update", Self.pluginId, "--scope", "user"]] {
+            let r = claude(bin, c)
+            if r.code != 0 { ok = false; lines.append("claude \(c.map(q).joined(separator: " ")): FAILED (exit \(r.code)) " + r.out.trimmingCharacters(in: .whitespacesAndNewlines)) }
+        }
+        return (ok, lines)
+    }
+
     func uninstallClaude() -> (Bool, [String]) {
         let cmds = [["plugin", "uninstall", Self.pluginId], ["plugin", "marketplace", "remove", "agents-messager"]]
         if dryRun { return (true, ["claude: (skipped when not installed)"] + cmds.map { "  claude " + $0.map(q).joined(separator: " ") }) }

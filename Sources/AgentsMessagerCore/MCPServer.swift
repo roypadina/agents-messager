@@ -15,10 +15,12 @@ public final class MCPServer {
     private var client: AgentSocketClient?
     private var helloed: SessionInfo?
     private var thread: String?  // learned from _meta, kept for later calls without it
+    private var wasUp = false  // the app answered before: a missing socket now is a restart or an update, not "never opened"
+    private let appWait: TimeInterval  // how long a call waits for the app to come back; under Codex's 60 s tool timeout
 
     public init(socketPath: String, env: [String: String] = ProcessInfo.processInfo.environment,
-                cwd: String = FileManager.default.currentDirectoryPath, pid: Int = Int(getppid())) {
-        self.socketPath = socketPath; self.env = env; self.cwd = cwd; self.pid = pid
+                cwd: String = FileManager.default.currentDirectoryPath, pid: Int = Int(getppid()), appWait: TimeInterval = 20) {
+        self.socketPath = socketPath; self.env = env; self.cwd = cwd; self.pid = pid; self.appWait = appWait
     }
 
     public static func stdio() -> MCPServer {
@@ -92,11 +94,21 @@ public final class MCPServer {
 
     private func ensure(_ info: SessionInfo) throws -> AgentSocketClient {
         if let c = client, helloed == info { return c }
-        let c = try client ?? AgentSocketClient.connect(path: socketPath)
+        let c = try client ?? connect()
         let r = try c.request(["op": helloed == nil ? "hello" : "identify", "session": info.wire])
         guard r["ok"] as? Bool == true else { throw AgentSocketError.io(r["message"] as? String ?? "hello refused") }
-        client = c; helloed = info
+        client = c; helloed = info; wasUp = true
         return c
+    }
+
+    /// After the app was up once, a missing socket means it is restarting (quit, update, relaunch): wait for it instead of failing the
+    /// call, so the agent keeps its MCP server and (hello by stable id) its joins. A first connect never waits.
+    private func connect() throws -> AgentSocketClient {
+        let deadline = Date().addingTimeInterval(appWait)
+        while true {
+            do { return try AgentSocketClient.connect(path: socketPath) }
+            catch AgentSocketError.notRunning where wasUp && Date() < deadline { usleep(250_000) }
+        }
     }
 
     private func drop() { client = nil; helloed = nil }

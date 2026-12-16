@@ -280,6 +280,37 @@ extension HostTests {
         XCTAssertEqual(text, "The Agents Messager app is not running. Ask your user to open it.")
     }
 
+    /// The app quits and comes back (an update): the MCP server process stays, the call that meets the gap waits for the app and
+    /// succeeds, and the same session is hello-ed again. A server that never saw the app does not wait.
+    func testMCPServerWaitsForTheAppToComeBack() async throws {
+        let a = try await peer("Alice")
+        let dir = try shortDir()
+        defer { try? FileManager.default.removeItem(atPath: dir) }
+        var h = AgentHost(engine: a.e)
+        do { try h.start(path: dir + "/agent.sock") } catch { throw XCTSkip("cannot bind a unix socket here: \(error)") }
+        let io = Pipes(MCPServer(socketPath: dir + "/agent.sock", env: ["CLAUDE_CODE_SESSION_ID": "s1"], cwd: "/tmp/agents-messager-test", pid: 4300, appWait: 10))
+        defer { io.close() }
+        XCTAssertNotNil(io.rpc(1, "initialize")["result"])
+        XCTAssertFalse(toolText(io.rpc(2, "tools/call", ["name": "list_chats"])).1)
+        await eventually("mcp session") { await a.e.sessions["claude-4300"]?.mcp == true }
+        h.stop()  // the app is gone: sockets closed, nobody listens
+        await eventually("mcp session dropped") { await a.e.sessions["claude-4300"]?.mcp != true }
+        let back = Task.detached { await self.restart(a.e, dir) }
+        let (text, isErr) = toolText(io.rpc(3, "tools/call", ["name": "list_chats"]))  // blocks until the app is back
+        h = await back.value
+        defer { h.stop() }
+        XCTAssertFalse(isErr, text)
+        await eventually("mcp session back") { await a.e.sessions["claude-4300"]?.mcp == true }
+        XCTAssertNotNil(io.rpc(4, "ping")["result"], "the server process never exited")
+    }
+
+    private func restart(_ e: Engine, _ dir: String) async -> AgentHost {
+        try? await Task.sleep(nanoseconds: 1_200_000_000)  // the call is already waiting
+        let h = AgentHost(engine: e)
+        try? h.start(path: dir + "/agent.sock")
+        return h
+    }
+
     // MARK: hook commands, run as the built binary
 
     private var binary: String { URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()

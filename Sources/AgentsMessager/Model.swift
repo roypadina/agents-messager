@@ -495,6 +495,8 @@ final class SettingsModel: ObservableObject {
     @Published var popupSeconds: Int
     @Published var setupOutput: String?
     @Published var settingUp = false
+    /// First launch: what was set up by itself, shown in the first-run window.
+    @Published var firstRunSetup: String?
     let relay: String
 
     init(engine: Engine, home: Home) {
@@ -538,6 +540,29 @@ final class SettingsModel: ObservableObject {
         let r = await Task.detached { Setup().install([]) }.value
         setupOutput = r.text + (r.ok ? "" : "\nSome steps failed.")
         settingUp = false
+    }
+
+    /// Same as `agents-messager setup uninstall`.
+    func removeAgents() async {
+        settingUp = true
+        let r = await Task.detached { Setup().uninstall([]) }.value
+        setupOutput = r.text + (r.ok ? "" : "\nSome steps failed.")
+        settingUp = false
+    }
+
+    /// Launch: set the agents up on the first run, refresh them after an update. Never throws and never blocks the launch;
+    /// a failure shows in Settings. An install that ran before this existed is only noted (its setup was done by hand).
+    func runAutoSetup(existingInstall: Bool) async {
+        let auto = AutoSetup(home: home, version: AppVersion.current, existingInstall: existingInstall)
+        settingUp = true
+        let outcome = await Task.detached { auto.run() }.value
+        settingUp = false
+        switch outcome {
+        case .firstRun(let text, let ok): firstRunSetup = text; setupOutput = ok ? text : text + "\nSome steps failed."
+        case .refreshed(let ok, let text): if !ok { setupOutput = text }
+        case .refused(let text): firstRunSetup = text; setupOutput = text
+        case .nothing, .recorded: if let f = auto.lastFailure() { setupOutput = f }
+        }
     }
 
     // start from the saved list, not the one on screen: `settings exclude` may have changed it meanwhile

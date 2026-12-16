@@ -76,8 +76,9 @@ notarized, and `setup` refuses to run from a quarantined copy. Or download `Agen
 [latest release](https://github.com/roypadina/agents-messager/releases/latest), drag the app to `/Applications` and run the same `xattr` command.
 
 1. Open the app. A menu-bar icon appears and asks for your name once.
-2. Menu-bar icon › Settings › **Set up agents…** (or `agents-messager setup` in Terminal). Restart your open Claude Code
-   and Codex sessions.
+2. The first launch sets up the agents it finds (Claude Code plugin, Codex entry, the `agents-messager` command) and the
+   first-run window lists what it did. Restart your open Claude Code and Codex sessions. Later updates refresh them by
+   themselves. Redo it any time from Menu-bar icon › Settings › **Set up agents…** (or `agents-messager setup`).
 3. **Add connection…** and send the link to a friend who has the app too. Compare the code, confirm.
 4. **Send to agent** on a session copies a prompt that tells an agent to join it.
 
@@ -93,8 +94,8 @@ Settings › Usage Data. The details are in the wiki's Permissions and Privacy p
 
 ## Uninstall
 
-`/Applications/AgentsMessager.app/Contents/MacOS/AgentsMessager setup uninstall` removes the plugin, the Codex block and
-the command-line link. Then quit the app and delete it (`brew uninstall --cask agents-messager`). Your data folder
+Settings › **Remove agent setup**, or `/Applications/AgentsMessager.app/Contents/MacOS/AgentsMessager setup uninstall`,
+removes the plugin, the Codex block and the command-line link (and an update does not add them back). Then quit the app and delete it (`brew uninstall --cask agents-messager`). Your data folder
 stays until you delete it.
 
 ## Feature requests and contributions

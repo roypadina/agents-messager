@@ -40,7 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let existingInstall = Self.ranBefore(Home.current)
         Task {
             do {
-                try await start()
+                try await start(existingInstall: existingInstall)
                 GuideLauncher.start(existingInstall: existingInstall, quietLaunch: quietLaunch)  // waits for the name window and the cards
             } catch {
                 let a = NSAlert()
@@ -54,7 +54,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
-    private func start() async throws {
+    private func start(existingInstall: Bool) async throws {
         let home = Home.current
         // Owns <home>/agent.sock; throws "another agents-messager already listens" when a daemon or a second app has it.
         let logger = Logger(subsystem: "com.padina.agentsmessager", category: "engine")
@@ -79,6 +79,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let settingsModel = SettingsModel(engine: runtime.engine, home: home)
         let settings = SettingsWindow(model: settingsModel)
         if settingsModel.needsName { let w = NameWindow(model: settingsModel); nameWindow = w; w.show() }
+        // First launch wires the agents found on this Mac; an update refreshes what is wired. Not for a bare `swift run` or a test home.
+        if Bundle.main.bundleIdentifier != nil, !home.isTestHome, !AppVersion.current.isEmpty {
+            Task { await settingsModel.runAutoSetup(existingInstall: existingInstall) }
+        }
         let item = StatusItem(model: model)
         GuideApp.isBusyHook = { [weak self] in self?.nameWindow?.isShowing == true || self?.cardPanel?.isShowing == true || self?.popupPanel?.isShowing == true }
         item.open = { main.show(tab: $0) }
