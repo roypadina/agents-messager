@@ -5,6 +5,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+- The session view is rebuilt as turns: each run of messages from one agent is a card with a one-line header (who and which agent, preview, time, status) that opens to the messages. Long messages collapse with Show all / Show less; there are day separators, a "new messages" divider, a Latest button, Markdown and code blocks with Copy Code, and Expand All / Collapse All / Jump to Latest in the Session menu. Status is always an icon plus words (Sent, Seen, Not delivered, Waiting for an agent), and text uses system colours, so it stays readable with any accent colour.
+- Each incoming message now shows when it was received next to when it was sent and seen (worked out from your own log, so it also works for older messages; nothing new is stored or sent).
+
 ## [0.3.0] - 2026-12-16
 
 Seen receipts, missed messages on join, agents that set themselves up, and a version handshake. Works with every earlier version, on both sides: nothing needs updating.
