@@ -316,12 +316,12 @@ extension HostTests {
     private var binary: String { URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
         .appendingPathComponent(".build/debug/AgentsMessager").path }
 
-    private func runHook(_ kind: String, home: String, sid: String = "s1") async -> (code: Int32, out: String, err: String) {
+    private func runHook(_ kind: String, home: String, sid: String = "s1", env extra: [String: String] = [:]) async -> (code: Int32, out: String, err: String) {
         await withCheckedContinuation { cont in
             let p = Process(), i = Pipe(), o = Pipe(), e = Pipe()
             p.executableURL = URL(fileURLWithPath: binary)
             p.arguments = ["hook", kind]
-            p.environment = ["AGENTS_MESSAGER_HOME": home, "PATH": "/usr/bin:/bin"]
+            p.environment = ["AGENTS_MESSAGER_HOME": home, "PATH": "/usr/bin:/bin"].merging(extra) { a, _ in a }
             p.standardInput = i; p.standardOutput = o; p.standardError = e
             p.terminationHandler = { p in
                 cont.resume(returning: (p.terminationStatus, String(decoding: o.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self),
@@ -384,6 +384,47 @@ extension HostTests {
         let back = await w2.value
         XCTAssertEqual(back.code, 2)
         XCTAssertTrue(back.err.hasPrefix("agents-messager: 1 new message(s) in chat"), back.err)
+    }
+
+    /// `claude -p` (CLAUDE_CODE_ENTRYPOINT sdk-cli) and the Agent SDKs wait for a hook before they answer: the waiter must exit 0 at once,
+    /// with the app running, for both places the plugin wires it (session start and stop). Interactive entrypoints keep their waiter.
+    func testHeadlessRunsGetNoWaiter() async throws {
+        guard FileManager.default.isExecutableFile(atPath: binary) else { throw XCTSkip("build the AgentsMessager product first") }
+        let a = try await peer("Alice")
+        let h = AgentHost(engine: a.e)
+        let dir = try shortDir()
+        defer { try? FileManager.default.removeItem(atPath: dir) }
+        do { try h.start(path: dir + "/agent.sock") } catch { throw XCTSkip("cannot bind a unix socket here: \(error)") }
+        defer { h.stop() }
+        let sid = "claude-\(getpid())"  // the hook binary keys its session by its parent: this test process
+
+        let plugin = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("plugin/hooks/hooks.json")
+        let hooks = (try JSONSerialization.jsonObject(with: Data(contentsOf: plugin)) as? [String: Any])?["hooks"] as? [String: [[String: Any]]] ?? [:]
+        for event in ["SessionStart", "Stop"] {  // the same command is wired in both: `hook wait`, asyncRewake
+            let waits = (hooks[event] ?? []).flatMap { $0["hooks"] as? [[String: Any]] ?? [] }
+                .filter { ($0["command"] as? String ?? "").hasSuffix("hook wait") && $0["asyncRewake"] as? Bool == true }
+            XCTAssertEqual(waits.count, 1, event)
+        }
+        for entry in ["sdk-cli", "sdk-ts", "sdk-py"] {
+            let t0 = Date()
+            let r = await runHook("wait", home: dir, env: ["CLAUDE_CODE_ENTRYPOINT": entry])
+            XCTAssertEqual(r.code, 0, entry); XCTAssertEqual(r.out + r.err, "", entry)
+            XCTAssertLessThan(Date().timeIntervalSince(t0), 5, entry)
+            let waiter = await a.e.sessions[sid]?.hookWaiter
+            XCTAssertNil(waiter, entry)
+        }
+
+        // interactive (and unset): still a waiter that blocks until its agent exits
+        for (i, entry) in ["cli", "claude-vscode", "claude-desktop", nil].enumerated() {
+            let pid = 31337 + i, dead = Recorder()
+            let env = entry.map { ["CLAUDE_CODE_ENTRYPOINT": $0] } ?? [:]
+            let w = Task.detached { Hooks.run("wait", stdin: Data("{}".utf8), env: env, socketPath: dir + "/agent.sock", pid: pid, parentGone: { dead.all.count > 0 }, pollMs: 50) }
+            await eventually("waiter \(entry ?? "unset")") { await a.e.sessions["claude-\(pid)"]?.hookWaiter != nil }
+            dead.add("x")
+            let r = await w.value
+            XCTAssertEqual(r, Hooks.Result())
+        }
     }
 
     func testHooksExitZeroQuicklyWithoutTheApp() async throws {

@@ -20,6 +20,9 @@ public enum Hooks {
     /// while waiting, so a waiter does not outlive its agent.
     public static func run(_ kind: String, stdin: Data, env: [String: String], socketPath: String, pid: Int = Int(getppid()),
                            parentGone: (() -> Bool)? = nil, pollMs: Int32 = 5000, reconnectMs: UInt32 = 2000) -> Result {
+        // Headless runs (`claude -p` is sdk-cli; the Agent SDKs sdk-ts, sdk-py) wait for this hook before they answer and nobody is
+        // there to wake: no waiter. Interactive hosts (cli, IDE, desktop) and every other agent keep theirs.
+        if kind == "wait", env["CLAUDE_CODE_ENTRYPOINT"]?.hasPrefix("sdk-") == true { return Result() }
         let o = (try? JSONSerialization.jsonObject(with: stdin)) as? [String: Any] ?? [:]
         guard pid > 1 else { return Result() }
         let info = AgentEnv.session(env: env, cwd: o["cwd"] as? String ?? FileManager.default.currentDirectoryPath, pid: pid, hook: true,
