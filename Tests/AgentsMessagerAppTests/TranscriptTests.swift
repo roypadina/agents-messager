@@ -53,6 +53,18 @@ final class TranscriptTests: XCTestCase {
         XCTAssertFalse(rows(c, divider: nil).contains { if case .newMessages = $0 { return true } else { return false } })
     }
 
+    func testIncomingGroupingUsesReceivedTimeNotTheSendersClock() {
+        var a = msg(1, mine: false, agent: "x", at: ms(14, 10, 0)); a.rts = ms(14, 9, 0)  // the sender's clock is 1 h ahead
+        let b = msg(2, mine: true, agent: "y", at: ms(14, 9, 1)), c = msg(3, mine: true, agent: "y", at: ms(14, 9, 2))
+        XCTAssertEqual(cards(rows(chat([a, b, c]))).map { $0.msgs.map(\.seq) }, [[1], [2, 3]])
+        XCTAssertEqual(Transcript.when(b), ms(14, 9, 1))
+    }
+
+    func testProseIsOneSelectableTextWithBoldHeadings() {
+        let t = Transcript.prose("# Title\nplain **bold**")
+        XCTAssertEqual(String(t.characters), "Title\nplain bold")
+    }
+
     func testEndedRowOnlyWhenClosed() {
         XCTAssertEqual(rows(chat([], state: .open)), [])
         var c = chat([], state: .closed); c.reason = "terminated"; c.closedByMe = true
@@ -93,6 +105,8 @@ final class TranscriptTests: XCTestCase {
         XCTAssertTrue(Transcript.isLong(long))
         let c = Transcript.clipped(long)
         XCTAssertEqual(Transcript.lineCount(c), 7, "6 lines plus the closing fence")
+        let wide = String(repeating: "word ", count: 250)  // one line, 1250 characters: long, and the clip really shortens it
+        XCTAssertTrue(Transcript.isLong(wide)); XCTAssertLessThan(Transcript.clipped(wide).count, wide.count)
         XCTAssertTrue(c.hasSuffix("```"))
         XCTAssertFalse(Transcript.isLong("short"))
         XCTAssertTrue(Transcript.isLong(String(repeating: "x", count: 901)))
@@ -103,7 +117,7 @@ final class TranscriptTests: XCTestCase {
         XCTAssertEqual(Transcript.blocks("a\n```\nunclosed"), [.prose("a"), .code("unclosed", lang: "")])
         XCTAssertEqual(Transcript.preview("\n## Staging **API** `setup`\nrest"), "Staging API setup")
         XCTAssertEqual(Transcript.code(in: "x\n```\none\n```\n```\ntwo\n```"), "one\n\ntwo")
-        let a = ProseLine.attributed("see [docs](https://evil.example) now")
+        let a = Transcript.prose("see [docs](https://evil.example) now")
         XCTAssertTrue(a.runs.allSatisfy { $0.link == nil }, "a stranger's text never gets a live link")
         XCTAssertEqual(String(a.characters), "see docs now")
     }

@@ -4,6 +4,12 @@ import SwiftUI
 /// The session transcript as turns: each run of messages from one agent is a card with a one-line header (who, preview, time,
 /// status) that opens to the messages. Text colours are semantic (primary / secondary), never the accent: a yellow or graphite
 /// accent stays readable. The accent only tints graphics.
+extension Notification.Name {
+    static let transcriptExpandAll = Notification.Name("AgentsMessager.transcriptExpandAll")
+    static let transcriptCollapseAll = Notification.Name("AgentsMessager.transcriptCollapseAll")
+    static let transcriptJumpToLatest = Notification.Name("AgentsMessager.transcriptJumpToLatest")
+}
+
 struct TranscriptView: View {
     let chat: Chat
     let who: String
@@ -12,7 +18,7 @@ struct TranscriptView: View {
 
     @State private var overrides: [String: Bool]  // card id -> opened (true) or closed (false) by the user
     @State private var longOpen: Set<String>  // message ids shown in full
-    @State private var atBottom = true
+    @State private var atBottom = false  // only the end sentinel sets it, so opening at the divider shows the Latest pill
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// `openAll`: every card and every long message starts open (screenshots).
@@ -26,6 +32,11 @@ struct TranscriptView: View {
     private var rows: [TranscriptRow] { Transcript.rows(for: chat, who: who, dividerSeq: dividerSeq) }
     private var newCount: Int { dividerSeq.map { d in chat.messages.filter { !$0.mine && $0.seq > d }.count } ?? 0 }
 
+    /// A card that was open stays open: the newest-three rule must not close one the user is reading when a new card arrives.
+    private func latch() {
+        for id in Transcript.autoOpen(rows, dividerSeq: dividerSeq) where overrides[id] == nil { overrides[id] = true }
+    }
+
     private func isOpen(_ id: String, auto: Set<String>) -> Bool { overrides[id] ?? auto.contains(id) }
     private func animate(_ f: () -> Void) { if reduceMotion { f() } else { withAnimation(.easeOut(duration: 0.15), f) } }
     private func setAll(_ open: Bool, _ rows: [TranscriptRow]) {
@@ -38,8 +49,8 @@ struct TranscriptView: View {
             if rows.contains(where: { if case .card = $0 { return true } else { return false } }) {
                 HStack(spacing: 12) {
                     Spacer()
-                    Button("Expand all") { setAll(true, rows) }
-                    Button("Collapse all") { setAll(false, rows) }
+                    Button("Expand All") { setAll(true, rows) }
+                    Button("Collapse All") { setAll(false, rows) }
                 }.buttonStyle(.borderless).font(.callout).foregroundStyle(.secondary)
             }
             ScrollViewReader { proxy in
@@ -62,12 +73,17 @@ struct TranscriptView: View {
                     }
                 }
                 .onAppear {  // open at the first new message, else at the end
+                    latch()
                     let target = rows.contains { $0.id == "new" } ? "new" : "end"
                     DispatchQueue.main.async { proxy.scrollTo(target, anchor: target == "new" ? .top : .bottom) }
                 }
                 .onChange(of: chat.messages.last?.seq) { _, _ in
+                    latch()
                     if atBottom { DispatchQueue.main.async { proxy.scrollTo("end", anchor: .bottom) } }
                 }
+                .onReceive(NotificationCenter.default.publisher(for: .transcriptExpandAll)) { _ in setAll(true, rows) }
+                .onReceive(NotificationCenter.default.publisher(for: .transcriptCollapseAll)) { _ in setAll(false, rows) }
+                .onReceive(NotificationCenter.default.publisher(for: .transcriptJumpToLatest)) { _ in animate { proxy.scrollTo("end", anchor: .bottom) } }
             }
         }
     }
@@ -76,7 +92,7 @@ struct TranscriptView: View {
         switch row {
         case .day(let t, _): TranscriptSeparator(text: t, tint: .primary.opacity(0.12), strong: false)
         case .newMessages(let n): TranscriptSeparator(text: "\(n) new message\(n == 1 ? "" : "s")", tint: .accentColor.opacity(0.7), strong: true)
-        case .firstFrom(let agent, let mine): TranscriptEvent(symbol: "person.badge.plus", text: "First message from \(agent)", leading: mine ? 40 : 0)
+        case .firstFrom(let agent, let mine): TranscriptEvent(symbol: "person.badge.plus", text: "Messages from \(agent) start here", leading: mine ? 40 : 0)
         case .ended(let t): TranscriptEvent(symbol: "xmark.circle", text: t, leading: 0)
         case .card(let c):
             CardView(card: c, who: who, closed: closed, open: isOpen(c.id, auto: auto), longOpen: $longOpen,
@@ -172,8 +188,9 @@ struct CardView: View {
     private var summary: String {
         let seen = receipts.filter(\.isSeen).count
         if seen == receipts.count { return "All seen" }
-        let rest = receipts.filter { !$0.isSeen }
-        return "\(seen) seen · \(rest.count) \(Transcript.receiptText(rest[0]).lowercased())"
+        var parts = ["\(seen) seen"].filter { _ in seen > 0 }
+        for (word, list) in Dictionary(grouping: receipts.filter { !$0.isSeen }, by: \.word).sorted(by: { $0.key < $1.key }) { parts.append("\(list.count) \(word)") }
+        return parts.joined(separator: " · ")
     }
 
     private var spoken: String {
@@ -195,7 +212,7 @@ struct CardView: View {
                     if card.msgs.contains(where: { $0.failed == true }) { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red) }
                     if card.msgs.count == 1 || !open {
                         Text(Transcript.clock(last.ts)).font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
-                        if card.msgs.count == 1 { ReceiptLabel(receipt: receipts[0]).layoutPriority(1) }
+                        if card.msgs.count == 1 { if !open { ReceiptLabel(receipt: receipts[0]).layoutPriority(1) } }  // an open card shows it under the text
                         else { Text(summary).font(.subheadline).foregroundStyle(.secondary).lineLimit(1).layoutPriority(1) }
                     } else {
                         Text("\(card.msgs.count) messages").font(.subheadline).foregroundStyle(.secondary)
@@ -235,7 +252,7 @@ struct MessageView: View {
                 ForEach(Array(Transcript.blocks(shown).enumerated()), id: \.offset) { _, b in
                     switch b {
                     case .prose(let p):
-                        VStack(alignment: .leading, spacing: 2) { ForEach(Array(p.components(separatedBy: "\n").enumerated()), id: \.offset) { _, l in ProseLine(line: l) } }
+                        Text(Transcript.prose(p)).font(.body).fixedSize(horizontal: false, vertical: true)
                     case .code(let c, let lang): CodeBlock(code: c, lang: lang, copy: copy)
                     }
                 }
@@ -251,9 +268,9 @@ struct MessageView: View {
             times
         }
         .contextMenu {
-            Button("Copy message") { copy(text) }
-            if let c = Transcript.code(in: text) { Button("Copy code") { copy(c) } }
-            if long { Button(expanded ? "Show less" : "Show all lines") { if expanded { longOpen.remove(msg.id) } else { longOpen.insert(msg.id) } } }
+            Button("Copy Message") { copy(text) }
+            if let c = Transcript.code(in: text) { Button("Copy Code") { copy(c) } }
+            if long { Button(expanded ? "Show Less" : "Show All Lines") { if expanded { longOpen.remove(msg.id) } else { longOpen.insert(msg.id) } } }
         }
     }
 
@@ -265,26 +282,6 @@ struct MessageView: View {
             Text("·")
             ReceiptLabel(receipt: receipt, reference: msg.ts)
         }.font(.subheadline).foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
-    }
-}
-
-/// One line of Markdown: inline marks only, links shown as plain underlined text (a stranger's text never gets a live link).
-struct ProseLine: View {
-    let line: String
-    var body: some View {
-        if line.isEmpty {
-            Color.clear.frame(height: 6)
-        } else {
-            let heading = line.hasPrefix("#")
-            Text(Self.attributed(heading ? String(line.drop { $0 == "#" || $0 == " " }) : line))
-                .font(.body.weight(heading ? .semibold : .regular)).fixedSize(horizontal: false, vertical: true)
-        }
-    }
-
-    static func attributed(_ src: String) -> AttributedString {
-        var a = (try? AttributedString(markdown: src, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(src)
-        for r in a.runs where r.link != nil { a[r.range].link = nil; a[r.range].underlineStyle = .single }
-        return a
     }
 }
 

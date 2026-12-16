@@ -42,6 +42,17 @@ enum Receipt: Equatable {
         }
     }
 
+    /// For a count line such as "2 seen · 1 not delivered".
+    var word: String {
+        switch self {
+        case .sent: return "sent"
+        case .seenMine, .seenTheirs: return "seen"
+        case .failed: return "not delivered"
+        case .waiting: return "waiting"
+        case .neverSeen: return "never seen"
+        }
+    }
+
     /// Needs the user's eye (bold text): a failed send, a message no agent has read.
     var needsAttention: Bool { self == .failed || self == .waiting || self == .neverSeen }
     var isSeen: Bool { if case .seenMine = self { return true }; if case .seenTheirs = self { return true }; return false }
@@ -49,12 +60,15 @@ enum Receipt: Equatable {
 
 enum Transcript {
     static let groupGapMs: Int64 = 5 * 60_000
-    static let collapseLines = 12, collapseChars = 900, keepLines = 6, openLastCards = 3
+    static let collapseLines = 12, collapseChars = 900, keepLines = 6, keepChars = 600, openLastCards = 3
 
     static func receipt(_ m: ChatMsg, closed: Bool) -> Receipt {
         if m.mine { return m.failed == true ? .failed : m.seenAt.map(Receipt.seenMine) ?? .sent }
         return m.seenAt.map(Receipt.seenTheirs) ?? (closed ? .neverSeen : .waiting)
     }
+
+    /// When a message happened by this Mac's clock: an incoming one by its received time (the sender's clock can be hours off).
+    static func when(_ m: ChatMsg) -> Int64 { m.mine ? m.ts : (m.rts ?? m.ts) }
 
     private static func date(_ ms: Int64) -> Date { Date(timeIntervalSince1970: Double(ms) / 1000) }
 
@@ -93,14 +107,14 @@ enum Transcript {
         var agentsSeen = Set<String>()
         func flush() { if let c = cur { rows.append(.card(c)); cur = nil } }
         for m in msgs {
-            let t = max(m.ts, lastT)  // a clock that jumped back never moves a message to an earlier day
+            let t = max(when(m), lastT)  // a clock that jumped back never moves a message to an earlier day
             let day = calendar.startOfDay(for: date(t)).formatted(.iso8601.year().month().day())
             if day != lastDay { flush(); rows.append(.day(dayTitle(t, calendar: calendar, now: now), key: day)); lastDay = day }
             if let d = dividerSeq, !dividerDone, !m.mine, m.seq > d {
                 flush(); dividerDone = true
                 rows.append(.newMessages(msgs.filter { !$0.mine && $0.seq > d }.count))
             }
-            if !m.agent.isEmpty, agentsSeen.insert("\(m.mine)|\(m.agent)").inserted { flush(); rows.append(.firstFrom(agent: plain(m.agent), mine: m.mine)) }
+            if !m.agent.isEmpty, agentsSeen.insert("\(m.mine)|\(plain(m.agent))").inserted { flush(); rows.append(.firstFrom(agent: plain(m.agent), mine: m.mine)) }
             if var c = cur, c.mine == m.mine, c.agent == m.agent, t - lastT <= groupGapMs {
                 c.msgs.append(m); cur = c
             } else {
@@ -131,6 +145,22 @@ enum Transcript {
 
     // MARK: Message text
 
+    /// One prose block as a single attributed text (so a drag selects across lines): inline Markdown only, headings bold,
+    /// links shown as plain underlined text (a stranger's text never gets a live link).
+    static func prose(_ block: String) -> AttributedString {
+        var out = AttributedString()
+        for (i, line) in block.components(separatedBy: "\n").enumerated() {
+            if i > 0 { out.append(AttributedString("\n")) }
+            let heading = line.hasPrefix("#")
+            let src = heading ? String(line.drop { $0 == "#" || $0 == " " }) : line
+            var a = (try? AttributedString(markdown: src, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(src)
+            for r in a.runs where r.link != nil { a[r.range].link = nil; a[r.range].underlineStyle = .single }
+            if heading { a.inlinePresentationIntent = .stronglyEmphasized }
+            out.append(a)
+        }
+        return out
+    }
+
     /// One line for a closed card: the first real line, Markdown marks gone.
     static func preview(_ text: String) -> String {
         let line = plain(text, multiline: true).components(separatedBy: "\n").first { !$0.trimmingCharacters(in: .whitespaces).isEmpty && !$0.hasPrefix("```") } ?? ""
@@ -158,9 +188,10 @@ enum Transcript {
     static func lineCount(_ t: String) -> Int { t.components(separatedBy: "\n").count }
     static func isLong(_ t: String) -> Bool { lineCount(t) > collapseLines || t.count > collapseChars }
 
-    /// The first lines of a long message; a code fence cut open is closed again.
+    /// The first lines of a long message, at most `keepChars` characters; a code fence cut open is closed again.
     static func clipped(_ t: String) -> String {
         var head = t.components(separatedBy: "\n").prefix(keepLines).joined(separator: "\n")
+        if head.count > keepChars { head = String(head.prefix(keepChars)) + "…" }
         if head.components(separatedBy: "```").count % 2 == 0 { head += "\n```" }
         return head
     }
