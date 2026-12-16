@@ -185,3 +185,13 @@ final class SettingsHeightTests: XCTestCase {
         XCTAssertLessThanOrEqual(SettingsView.maxHeight, 720)
     }
 }
+
+final class SupportSinceTextTests: XCTestCase {
+    func testYearAppearsOnlyWhenTheCountStartedInAnEarlierYear() {
+        var cal = Calendar(identifier: .gregorian); cal.timeZone = TimeZone(identifier: "UTC")!
+        let start = Date(timeIntervalSince1970: 1_797_379_200)  // 2026-12-16
+        let sameYear = start.addingTimeInterval(10 * 86400), nextYear = start.addingTimeInterval(370 * 86400)
+        XCTAssertEqual(SupportPromptView.sinceText(start, now: sameYear, calendar: cal), start.formatted(.dateTime.day().month()))
+        XCTAssertTrue(SupportPromptView.sinceText(start, now: nextYear, calendar: cal).contains("2026"))
+    }
+}

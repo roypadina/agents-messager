@@ -83,6 +83,15 @@ final class TranscriptTests: XCTestCase {
         XCTAssertEqual(Transcript.preview("# Staging API setup"), "Staging API setup")
     }
 
+    func testLastSendFailedHoldsTheSupportCard() {
+        let now = Date(timeIntervalSince1970: 1_800_000_000), nowMs = Int64(now.timeIntervalSince1970 * 1000)
+        XCTAssertTrue(AppModel.lastSendFailed(chat([msg(1, mine: true, at: nowMs - 60_000, failed: true)]), now: now))
+        XCTAssertFalse(AppModel.lastSendFailed(chat([msg(1, mine: true, at: nowMs - 60_000, failed: true), msg(2, mine: true, at: nowMs)]), now: now), "a resend that went out ends the hold")
+        XCTAssertFalse(AppModel.lastSendFailed(chat([msg(1, mine: false, at: nowMs)]), now: now))
+        XCTAssertFalse(AppModel.lastSendFailed(chat([msg(1, mine: true, at: nowMs - 25 * 3_600_000, failed: true)]), now: now), "a day later it no longer holds the card")
+        XCTAssertFalse(AppModel.lastSendFailed(chat([msg(1, mine: true, at: nowMs - 60_000, failed: true)], state: .closed), now: now), "an ended session never holds it")
+    }
+
     func testReceipts() {
         func r(_ m: ChatMsg, closed: Bool = false) -> Receipt { Transcript.receipt(m, closed: closed) }
         XCTAssertEqual(r(msg(1, mine: true, at: 0)), .sent)

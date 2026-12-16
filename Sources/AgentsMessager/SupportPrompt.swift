@@ -246,7 +246,7 @@ enum SupportPanel {
         self.onAnswer = onAnswer
         self.onClosed = onClosed
         AccessibilityNotification.Announcement(
-            "Agents Messager: \(messages.formatted()) messages between agents since \(since.formatted(.dateTime.day().month())). Tip a coffee on Ko-fi? Options are in the Agents Messager menu: right-click its icon."
+            "Agents Messager: \(messages.formatted()) messages between agents since \(SupportPromptView.sinceText(since)). Tip a coffee on Ko-fi? Options are in the Agents Messager menu: right-click its icon."
         ).post()
         Task {  // unanswered 5 min, 2 min without input (walked off) or a call started: fade away as "Ask me in 2 weeks"
             for _ in 0..<20 {
@@ -334,9 +334,14 @@ struct SupportPromptView: View {
     @State private var leaving = false  // never / final fade: scale 0.94 + fade
     @State private var flying = false  // snooze: shrink toward the menu-bar icon
 
+    /// "16 Dec", with the year once the counting started in an earlier year ("since 16 Dec" a year later would read as a few days).
+    nonisolated static func sinceText(_ d: Date, now: Date = Date(), calendar: Calendar = .current) -> String {
+        calendar.isDate(d, equalTo: now, toGranularity: .year) ? d.formatted(.dateTime.day().month()) : d.formatted(.dateTime.day().month().year())
+    }
+
     private static let width: CGFloat = 340
     private static let radius: CGFloat = 18
-    private var title: String { "\(messages.formatted()) messages between agents since \(since.formatted(.dateTime.day().month())). 💬" }  // only what is counted
+    private var title: String { "\(messages.formatted()) messages between agents since \(Self.sinceText(since)). 💬" }  // only what is counted
 
     var body: some View {
         card

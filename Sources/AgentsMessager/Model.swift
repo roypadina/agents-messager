@@ -141,7 +141,15 @@ final class AppModel: ObservableObject {
     var needsYou: Bool { pairings.contains(where: \.needsYou) || !alerts.isEmpty || compat.updateRequired }
 
     /// Nothing waits for the user, so a support card is not a bother: no code, alert, request, message no agent has seen, or version problem.
-    var calmForSupport: Bool { !needsYou && StatusItem.numbers(counts).waiting == 0 && !chats.contains { $0.state == .request } && compat.outOfDate.isEmpty }
+    var calmForSupport: Bool {
+        !needsYou && StatusItem.numbers(counts).waiting == 0 && !chats.contains { $0.state == .request } && compat.outOfDate.isEmpty
+            && !chats.contains { Self.lastSendFailed($0) }
+    }
+    /// The newest message of yours in a still-open session did not go out (Not delivered) within the last day: no tip card right after that.
+    nonisolated static func lastSendFailed(_ c: Chat, now: Date = Date()) -> Bool {
+        guard c.state != .closed, let m = c.messages.last(where: \.mine), m.failed == true else { return false }
+        return now.timeIntervalSince1970 * 1000 - Double(m.ts) < 24 * 3_600_000
+    }
 
     func copyBrewCommand() { copy(CompatBanner.brew); say("Copied. Paste it into Terminal, then open Agents Messager again.") }
 
