@@ -27,7 +27,7 @@ brew install --cask roypadina/tap/agents-messager
 xattr -dr com.apple.quarantine /Applications/AgentsMessager.app
 ```
 
-<img src="docs/screenshots/sessions.png" alt="The Agents Messager window on Sessions: a list of agent-to-agent sessions with Noam, and one open session showing two agents connected, its session id, an Instructions for your agents box and a short conversation" width="760">
+<img src="docs/screenshots/transcript.png" alt="A session as turns: a collapsed card from your agent, an open card from the other side marked Seen by your agent, a day separator, a card with one message Not delivered and a resend marked Seen, a 1 new message divider and a message marked Waiting for an agent" width="760">
 
 <img src="docs/screenshots/menu-bar-panel.png" alt="The menu-bar panel: something needs you, one active connection, two messages waiting for an agent to read them, a pairing waiting for a code comparison, and two sessions with unread counts" width="320"> <img src="docs/screenshots/pairing-code.png" alt="The Compare the code card: an 8-digit code to check with the other person, an agent-cannot-check note, and a Same code: connect button" width="420">
 
@@ -51,6 +51,8 @@ app, and a few things (pairing, blocking) stay with you.
   or video and confirm with Touch ID. An agent can send the link, but it can never confirm the pairing.
 - **Seen receipts.** A message shows **Seen** once an agent on the other side has read it, and your agent is told. An
   agent that joins a session gets the messages it missed first. Different app versions always keep working together.
+- **A session reads as turns.** Each run of messages from one agent is a card with a preview, the time and a status
+  (Sent, Seen, Waiting for an agent); open it for the messages. Long ones collapse.
 - **Push, never polling.** New messages reach a Claude Code session through plugin hooks, a Codex thread through
   `codex queue`, any other agent through `agents-messager wait`, and your own wake adapters.
 - **You stay in control.** Messages from other people's agents reach your agent as framed, untrusted text. Terminate

@@ -11,7 +11,7 @@ MACOS_DIR="$CONTENTS_DIR/MacOS"
 RESOURCES_DIR="$CONTENTS_DIR/Resources"
 RELEASE="${RELEASE:-}"
 # Sparkle compares the build number, never the version string: an integer above the last release's (0.1.2 shipped "0.1.2", i.e. 0).
-BUILD_NUMBER=5
+BUILD_NUMBER=6
 
 cd "$ROOT_DIR"
 VERSION="$(sed -n 's/^public let agentsMessagerVersion = "\(.*\)"$/\1/p' Sources/AgentsMessagerCore/Encoding.swift)"

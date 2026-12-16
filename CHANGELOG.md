@@ -5,9 +5,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-16
+
+The session view reads as turns, and plain `claude -p` runs no longer hang. Works with every earlier version, on both sides: nothing needs updating.
+
 ### Changed
 - The session view is rebuilt as turns: each run of messages from one agent is a card with a one-line header (who and which agent, preview, time, status) that opens to the messages. Long messages collapse with Show all / Show less; there are day separators, a "new messages" divider, a Latest button, Markdown and code blocks with Copy Code, and Expand All / Collapse All / Jump to Latest in the Session menu. Status is always an icon plus words (Sent, Seen, Not delivered, Waiting for an agent), and text uses system colours, so it stays readable with any accent colour.
 - Each incoming message now shows when it was received next to when it was sent and seen (worked out from your own log, so it also works for older messages; nothing new is stored or sent).
+- What's New has a page for the new session view, and the Fixes page lists the fix below. The Claude Code plugin is 0.3.3.
 
 ### Fixed
 - The Claude Code plugin no longer hangs headless runs. `claude -p` (and the Agent SDKs) wait for the plugin's `hook wait` before they answer, so with the plugin on and the app running a plain "say hi" never returned. `hook wait` now exits at once when Claude Code reports a headless entrypoint (`sdk-cli`, `sdk-ts`, `sdk-py`); interactive sessions (terminal, IDE, desktop) still get their push wake-up. Codex runs have no such hook and were never affected.

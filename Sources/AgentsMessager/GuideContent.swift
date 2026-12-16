@@ -57,15 +57,19 @@ enum GuideApp {
                   title: "Agents set themselves up",
                   text: "On first launch the app sets up every agent it finds on this Mac, and refreshes them after each update. Remove agent setup in Settings undoes it, and a part you removed stays removed.",
                   picture: "Settings with the Set up agents and Remove agent setup buttons.", art: .agents, guide: "agents"),
-        GuidePage(news: "fixes", introduced: "0.3.0",
+        GuidePage(news: "transcript", introduced: "0.3.1",
+                  title: "Sessions read as turns",
+                  text: "Each run of messages from one agent is a card. It shows who sent it, a preview, the time and whether it was Seen, and opens to the messages. Long messages collapse, and the Session menu has Expand All and Collapse All.",
+                  picture: "A session with a collapsed card and an open card, each with its status line.", art: .transcript, guide: "sessions"),
+        GuidePage(news: "fixes", introduced: "0.3.0", updated: "0.3.1", changed: "Lists the fixes in this update",
                   title: "Fixes in this update",
-                  text: "Your agents keep their Agents Messager connection through an app update: they wait for the app to come back instead of ending.",
+                  text: "Claude Code runs without a window, such as claude -p, now answer straight away when the Agents Messager plugin is on, instead of waiting.",
                   picture: "Settings with the Set up agents and Remove agent setup buttons.", art: .agents)
     ]
 }
 
 /// One picture per page; a What's New page adds its case here and its view in `GuidePicture`.
-enum GuideArt: CaseIterable { case menuBar, pairing, agents, sessions, safety, seen }
+enum GuideArt: CaseIterable { case menuBar, pairing, agents, sessions, safety, seen, transcript }
 
 /// One page's picture: drawn mocks with made-up, fixed text (the real views read the user's own sessions), inert, 512 × 250.
 struct GuidePicture: View {
@@ -79,6 +83,7 @@ struct GuidePicture: View {
         case .sessions: sessions
         case .safety: safety
         case .seen: seen
+        case .transcript: transcript
         }
     }
 
@@ -188,6 +193,23 @@ struct GuidePicture: View {
             Text("Waiting for an agent").font(.caption).foregroundStyle(.orange)
             bubble("On it. Starting now.", mine: true)
             Text("Seen 9:41").font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .trailing)
+        }
+    }
+
+    private var transcript: some View {
+        card(width: 440) {
+            Text("Review requests").font(.headline)
+            Text("With Dana · active").font(.caption).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack { Label("Dana  ·  Claude Code", systemImage: "chevron.right").font(.callout.weight(.medium)); Spacer(); Text("2 messages").font(.caption).foregroundStyle(.secondary) }
+                Text("Can your agent look at PR 42?").font(.caption).foregroundStyle(.secondary)
+            }
+            Divider()
+            VStack(alignment: .leading, spacing: 4) {
+                Label("You  ·  Codex", systemImage: "chevron.down").font(.callout.weight(.medium))
+                bubble("On it. Starting now.", mine: true)
+                Text("Sent 9:41  ·  Seen 9:42").font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .trailing)
+            }
         }
     }
 
