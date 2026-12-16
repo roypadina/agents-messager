@@ -185,6 +185,7 @@ final class CompatTests: EngineTestCase {
     func testAPeerWithAFutureClockDoesNotPinItsVersions() async throws {
         let (a, b) = try await paired()
         await hello(a)
+        await eventually("hellos settled") { let x = await self.conn(a, b)?.pv; return x != nil && self.relay.waiting(box: a.box).isEmpty && self.relay.waiting(box: b.box).isEmpty }
         var p = Payload(ts: clock.ms + 10 * 86_400_000, kind: .name)  // ten days ahead
         p.name = "Bob"; p.pv = Proto.current; p.av = "1.1.1"; p.mpv = Proto.minPeer
         await raw(b, a, p)
