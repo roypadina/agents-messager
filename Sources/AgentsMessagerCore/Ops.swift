@@ -254,11 +254,23 @@ public enum Ops {
     // MARK: Handlers: session, status
 
     static func statusOp(_ c: Ctx) async throws -> Out {
-        let s = await c.engine.status(), n = s.counts
-        return (["me": TrustFrame.clean(s.me), "version": s.version, "connections": n.connections, "open_chats": n.openChats,
-                 "active_chats": n.activeChats, "unread_unattended": n.unreadUnattended, "waiting": n.waiting, "pairings_needing_you": n.pairingsNeedingYou],
-                "You are \(TrustFrame.clean(s.me)) (agents-messager \(s.version)). \(n.connections) active connection(s); \(n.openChats) open chat(s), \(n.activeChats) with a connected agent; "
-                + "\(n.waiting) incoming message(s) no agent has seen yet (\(n.unreadUnattended) of them in chats with no agent that can be woken); \(n.pairingsNeedingYou) pairing(s) waiting for your user.")
+        let s = await c.engine.status(), n = s.counts, k = await c.engine.compat()
+        var d: [String: Any] = ["me": TrustFrame.clean(s.me), "version": s.version, "protocol": Proto.current, "connections": n.connections, "open_chats": n.openChats,
+                                "active_chats": n.activeChats, "unread_unattended": n.unreadUnattended, "waiting": n.waiting, "pairings_needing_you": n.pairingsNeedingYou,
+                                "update_required": k.updateRequired]
+        var text = "You are \(TrustFrame.clean(s.me)) (agents-messager \(s.version)). \(n.connections) active connection(s); \(n.openChats) open chat(s), \(n.activeChats) with a connected agent; "
+            + "\(n.waiting) incoming message(s) no agent has seen yet (\(n.unreadUnattended) of them in chats with no agent that can be woken); \(n.pairingsNeedingYou) pairing(s) waiting for your user."
+        if let r = k.relay { d["relay_min_app"] = r.minApp; text += " UPDATE REQUIRED: the relay needs Agents Messager \(r.minApp) or newer; sending is paused." }
+        if !k.updateRequiredBy.isEmpty {
+            d["update_required_by"] = k.updateRequiredBy.map { c.fr($0) }
+            text += " UPDATE REQUIRED: " + k.updateRequiredBy.map { c.fr($0) }.joined(separator: ", ") + " use(s) a newer Agents Messager this app cannot talk to; sending to them is paused."
+        }
+        if k.updateRequired { text += " " + Doorbell.updateHow }
+        if !k.outOfDate.isEmpty {
+            d["out_of_date"] = k.outOfDate.map { c.fr($0) }
+            text += " Out of date: " + k.outOfDate.map { c.fr($0) }.joined(separator: ", ") + " use(s) an Agents Messager too old for this one; sending to them is paused until they update (tell your user)."
+        }
+        return (d, text)
     }
 
     static func whoami(_ c: Ctx) async throws -> Out {
@@ -411,10 +423,21 @@ public enum Ops {
     static func connectionsList(_ c: Ctx) async throws -> Out {
         let r = try await c.engine.list(session: c.session.id)
         return (["connections": r.connections.map { x -> [String: Any] in
-                    var d: [String: Any] = ["name": c.fr(x.name), "state": x.state.rawValue]
+                    var d: [String: Any] = ["name": c.fr(x.name), "state": x.state.rawValue, "compat": x.compat.rawValue]
                     if let t = x.theirName { d["their_name"] = c.fr(t) }
+                    if let a = x.app { d["app_version"] = c.fr(a) }
                     return d }],
-                r.connections.isEmpty ? "No connections." : "Connections:\n" + r.connections.map { "- \(c.fr($0.name))" + ($0.theirName.map { " (their name: \(c.fr($0))" + ")" } ?? "") + ": \($0.state.rawValue)" }.joined(separator: "\n"))
+                r.connections.isEmpty ? "No connections." : "Connections:\n" + r.connections.map {
+                    "- \(c.fr($0.name))" + ($0.theirName.map { " (their name: \(c.fr($0))" + ")" } ?? "") + ": \($0.state.rawValue)" + Self.compatNote($0.compat)
+                }.joined(separator: "\n"))
+    }
+
+    static func compatNote(_ k: PeerCompat) -> String {
+        switch k {
+        case .ok: return ""
+        case .updateRequired: return " (their app is newer than this one can talk to: your user must update Agents Messager)"
+        case .peerOutOfDate: return " (their app is out of date: sending to them is paused until they update)"
+        }
     }
 
     static func connAct(_ c: Ctx, _ what: String) async throws -> Out {

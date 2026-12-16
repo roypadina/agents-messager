@@ -213,4 +213,6 @@ agents-messager help
 - "Switched off for this folder": your user turned Agents Messager off for the folder you work in (in the app's Settings). Stop and tell your user. Do not work around it with another folder or session.
 - A chat shows as paused: the brake held it. Ask your user to press Continue in the app.
 - Exit 4: a step only your user can do. Tell your user; do not retry.
+- "update required" (a send or invite fails with it, `status` says UPDATE REQUIRED, or a line `agents-messager: ... Ask your user to update Agents Messager ...` arrives): this Mac's app is too old for the relay or for the other side. Tell your user to update it (menu bar icon > Check for Updates, or `brew upgrade --cask roypadina/tap/agents-messager`). Do not retry until they did.
+- "out of date" (the other side's app is too old for this one; `connections list` shows it): sending to them is paused. Tell your user, so they can ask the other person to update. Do not retry.
 - `agents-messager doctor` checks the home folder, the relay, the app socket and the setup.

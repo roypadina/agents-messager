@@ -25,6 +25,14 @@ const bearer = (req) => {
 
 const deny = (status, why) => new Response(why, { status });
 
+// "0.2.10" < "0.3.0": numeric parts, a part that is not a number counts as 0 (Compat.swift `Proto.appLess`)
+const older = (a, b) => {
+  const p = (s) => String(s).split("-")[0].split(".").map((x) => parseInt(x, 10) || 0);
+  const x = p(a), y = p(b);
+  for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) < (y[i] ?? 0);
+  return false;
+};
+
 export class Mailbox extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
@@ -33,6 +41,10 @@ export class Mailbox extends DurableObject {
     this.maxTok = Number(env.MAX_PER_TOKEN ?? 200);
     this.maxBox = Number(env.MAX_PER_BOX ?? 1000);
     this.maxMin = Number(env.MAX_PER_MIN ?? 120);
+    // Version gate (PROTOCOL.md section 10): apps below these get `version{upgrade:true}` and no messages until they update.
+    // Defaults support every released version; raise them only for a breaking change (AGENTS.md "Compatibility").
+    this.minProto = Number(env.MIN_PROTO ?? 1);
+    this.minApp = String(env.MIN_APP ?? "0");
     this.sql.exec(`
       CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT);
       CREATE TABLE IF NOT EXISTS tokens (hash TEXT PRIMARY KEY, uses INTEGER, exp INTEGER, win INTEGER DEFAULT 0, cnt INTEGER DEFAULT 0);
@@ -55,9 +67,16 @@ export class Mailbox extends DurableObject {
     const pinned = this.sql.exec("SELECT v FROM meta WHERE k='read'").toArray()[0];
     if (!pinned) this.sql.exec("INSERT INTO meta VALUES ('read', ?)", h); // pin on first connect ever
     else if (pinned.v !== h) return deny(401, "unauthorized");
+    // An app that says its version gets a `version` frame first. One that says nothing (0.2.1 and older) is served as before:
+    // it ignores unknown frames and shows nothing for a refused connect, so holding its messages would only make it deaf.
+    const app = req.headers.get("X-AM-App"), said = app !== null || req.headers.has("X-AM-Proto");
+    const proto = Number.parseInt(req.headers.get("X-AM-Proto") ?? "1", 10);
+    const upgrade = said && ((Number.isInteger(proto) ? proto : 1) < this.minProto || older(app ?? "0", this.minApp));
     const [client, server] = Object.values(new WebSocketPair());
-    this.ctx.acceptWebSocket(server);
-    for (const r of this.sql.exec("SELECT id, ts, body, tok_hash FROM msgs ORDER BY id")) server.send(frame(r));
+    this.ctx.acceptWebSocket(server, upgrade ? ["upgrade"] : []);
+    if (said) server.send(JSON.stringify({ t: "version", upgrade, min_proto: this.minProto, min_app: this.minApp }));
+    // below the minimum: messages stay here (7-day retention) for the updated app
+    if (!upgrade) for (const r of this.sql.exec("SELECT id, ts, body, tok_hash FROM msgs ORDER BY id")) server.send(frame(r));
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -90,7 +109,7 @@ export class Mailbox extends DurableObject {
     const body = new TextDecoder().decode(buf);
     const id = this.sql.exec("INSERT INTO msgs (tok_hash, ts, body) VALUES (?,?,?) RETURNING id", h, now, body).one().id;
     // stored already: a socket that closed meanwhile must not turn this into a 500 (the sender would retry a used token)
-    for (const ws of this.ctx.getWebSockets()) try { ws.send(frame({ id, ts: now, body, tok_hash: h })); } catch {}
+    for (const ws of this.ctx.getWebSockets()) try { if (!this.ctx.getTags(ws).includes("upgrade")) ws.send(frame({ id, ts: now, body, tok_hash: h })); } catch {}
     await this.schedule();
     return Response.json({ id });
   }
@@ -100,6 +119,8 @@ export class Mailbox extends DurableObject {
     let f;
     try { f = JSON.parse(String(data)); } catch { return reply({ t: "err", op: "?", why: "bad-frame" }); }
     const op = f && f.t;
+    // below the minimum: no ack/allow; revoke still works (it only takes access away, e.g. a removed connection's token)
+    if (op !== "revoke" && this.ctx.getTags(ws).includes("upgrade")) return reply({ t: "err", op: String(op), why: "upgrade" });
     const bad = () => reply({ t: "err", op: String(op), why: "bad-args" });
     if (op === "ack") {
       if (!Number.isInteger(f.id)) return bad();

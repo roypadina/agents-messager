@@ -18,6 +18,12 @@ public struct Connection: Codable, Equatable, Sendable {
     public var blocked: Bool?  // the brake, separate from `state` (ENGINE.md: block is a flag only); optional so old logs decode
     public var pairT: String?  // t of the pairing run that made this connection active (late pair-reject check)
     public var pairUntil: Int64?  // activation + 24 h
+    // Their versions (Compat.swift); optional so old logs decode, and older versions ignore them.
+    public var pv: Int?  // their peer protocol; nil = nothing heard since this version, 1 = a release up to 0.2.1
+    public var av: String?  // their app version, when they said it
+    public var mpv: Int?  // the lowest peer protocol they talk to
+    public var hello: String?  // the versions this side last announced to them (`Engine.helloTag`)
+    public var vts: Int64?  // `ts` of the payload that set pv/av/mpv: an older one (a redelivered frame) changes nothing
 }
 
 public struct ChatMsg: Codable, Equatable, Sendable {

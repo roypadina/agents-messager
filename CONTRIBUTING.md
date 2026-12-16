@@ -9,6 +9,8 @@ Thanks for your interest! Bug reports, feature ideas, docs and code are all welc
 - Be respectful — see the [Code of Conduct](CODE_OF_CONDUCT.md).
 - Keep changes focused. One logical change per PR, smallest diff that solves it.
 - Security problems: never in a public issue or PR; see [SECURITY.md](SECURITY.md).
+- **Old and new versions must keep working together.** Read [AGENTS.md](AGENTS.md) "Compatibility" before you change
+  anything on the wire, in the relay, in the CLI/MCP or in stored data.
 
 ## Getting started
 

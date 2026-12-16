@@ -2,6 +2,13 @@ name = "agents-messager-relay"
 main = "src/worker.js"
 compatibility_date = "2026-12-01"
 
+# Version gate (docs/PROTOCOL.md section 10): apps that announce a version below these must update (they get
+# `version{upgrade:true}` and their messages wait). "1" / "0" support every released version. Raise only for a breaking
+# change, after the release that fixes it is out (AGENTS.md "Compatibility").
+[vars]
+MIN_PROTO = "1"
+MIN_APP = "0"
+
 [[durable_objects.bindings]]
 name = "MAILBOX"
 class_name = "Mailbox"

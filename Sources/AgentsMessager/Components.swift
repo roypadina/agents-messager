@@ -76,3 +76,52 @@ func agoText(_ d: Date, now: Date = Date()) -> String {
     if s < 86_400 { return "\(s / 3600) h ago" }
     return "\(s / 86_400) d ago"
 }
+
+/// Version problems (AGENTS.md "Compatibility"): this app must be updated (the relay or a connection needs a newer one), or a
+/// connection's app is too old for this one. Shown at the top of the popover; nothing when all versions work together.
+struct CompatBanner: View {
+    let report: CompatReport
+    var inAppUpdates = Updates.feedConfigured
+    var update: () -> Void = { Updates.check() }
+    var copyBrew: () -> Void = {}
+
+    static let brew = "brew upgrade --cask roypadina/tap/agents-messager"
+
+    static func why(_ r: CompatReport) -> String {
+        if let rel = r.relay { return "This version is too old for the relay (it needs \(rel.minApp) or newer). Sending is paused; new messages wait for the update." }
+        let who = r.updateRequiredBy.map { plain($0) }.joined(separator: ", ")
+        return "\(who) use\(r.updateRequiredBy.count == 1 ? "s" : "") a newer version this one cannot talk to. Sending to \(r.updateRequiredBy.count == 1 ? "them" : "those connections") is paused until you update."
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if report.updateRequired {
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: "arrow.down.circle.fill").foregroundStyle(Color.red).frame(width: 20).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Update Agents Messager to keep chatting").fontWeight(.semibold)
+                        Text(Self.why(report)).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                        if inAppUpdates { Button("Check for Updates…", action: update).controlSize(.small) }
+                        HStack(spacing: 6) {
+                            Text((inAppUpdates ? "Or in Terminal: " : "In Terminal: ") + Self.brew).font(.caption.monospaced()).foregroundStyle(.secondary)
+                                .textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                            Button("Copy", action: copyBrew).controlSize(.mini).accessibilityLabel("Copy the Homebrew update command")
+                        }
+                    }
+                }.padding(.horizontal, 14).padding(.vertical, 10)
+                Divider()
+            }
+            ForEach(report.outOfDate, id: \.self) { n in
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: "exclamationmark.arrow.circlepath").foregroundStyle(Color.orange).frame(width: 20).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("\(plain(n))'s app is out of date").fontWeight(.semibold)
+                        Text("Ask them to update Agents Messager. Sending to them is paused until they do.").font(.caption).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }.padding(.horizontal, 14).padding(.vertical, 8)
+                Divider()
+            }
+        }
+    }
+}

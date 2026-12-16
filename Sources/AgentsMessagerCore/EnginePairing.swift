@@ -218,6 +218,7 @@ extension Engine {
     /// Step 1. `expiresIn` 1 h to 72 h; `by` = the agent session that made it.
     public func createInvite(for nameHint: String? = nil, expiresIn: TimeInterval = 72 * 3600, by: String? = nil) async throws -> InviteInfo {
         try requireName()
+        try requireCurrent()
         expire()
         guard (3600...72 * 3600).contains(expiresIn) else { throw AMError("an invite lasts 1 to 72 hours") }
         let open = s.invites.values.filter { [.waiting, .inUse].contains($0.state) }
@@ -349,6 +350,7 @@ extension Engine {
     /// Opens an invite (link, app link or bare invite). The first request attempt is awaited so a revoked or expired invite says so.
     public func openInvite(link: String, by: String? = nil) async throws -> PairingInfo {
         try requireName()
+        try requireCurrent()
         expire()
         let (inv, str) = try InviteV2.parse(link, now: clock())
         guard inv.key != myPub else { throw AMError("that is your own invite") }
@@ -526,6 +528,7 @@ extension Engine {
         if let old, old.myTokenHash != conn.myTokenHash { revokeInBackground(old.myTokenHash) }
         if pr.role == .inviter, let inv = inviteFor(pr) { endInvite(inv, .used) }
         activate(pr.peerKey)
+        sendHello(pr.peerKey)
     }
 
     /// From the receive path (no caller to tell). A failed relay allow keeps the pairing confirmed; one retry after the first outbox delay,

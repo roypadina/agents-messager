@@ -375,7 +375,7 @@ struct ConnectionsView: View {
                             .frame(width: 32, height: 32).background(Color.accentColor.opacity(c.blocked == true ? 0.4 : 1), in: Circle()).accessibilityHidden(true)
                         VStack(alignment: .leading, spacing: 2) {
                             Text(c.alias.isEmpty ? plain(c.name) : plain(c.alias)).fontWeight(.semibold)
-                            Text(state(c) + (renamed(c) ? " · their name: \(plain(c.name))" : "") + " · " + chatCount(c)).font(.caption).foregroundStyle(.secondary)
+                            Text(state(c) + (renamed(c) ? " · their name: \(plain(c.name))" : "") + " · " + chatCount(c) + versionNote(c)).font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
                         if c.state != .pending {
@@ -402,6 +402,13 @@ struct ConnectionsView: View {
 
     /// The local name differs from the one they chose for themselves.
     private func renamed(_ c: Connection) -> Bool { !c.alias.isEmpty && !Engine.follows(c) }
+    private func versionNote(_ c: Connection) -> String {
+        switch model.compat.byKey[c.key] {
+        case .peerOutOfDate: return " · their app is out of date: ask them to update"
+        case .updateRequired: return " · needs a newer Agents Messager here: update this app"
+        default: return c.av.map { " · app \(plain($0))" } ?? ""
+        }
+    }
 }
 
 // MARK: Log

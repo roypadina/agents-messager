@@ -23,6 +23,8 @@ public enum PostResult: Sendable, Equatable {
 public protocol RelayTransport: AnyObject, Sendable {
     /// true = connected, false = disconnected. Set before `start`.
     var onConnectionChange: (@Sendable (Bool) -> Void)? { get set }
+    /// The relay's answer to this app's version (frame `version`); never called by a relay that does not send one. Set before `start`.
+    var onRelayVersion: (@Sendable (RelayVersion) -> Void)? { get set }
     /// Connects to my own box and calls `onFrame` serially, in id order, for every waiting and every new message.
     func start(box: String, readToken: String, onFrame: @escaping @Sendable (RelayMessage) async -> Void)
     /// Best effort: an ack lost on a dead socket just means the message is delivered again (engine dedupes).

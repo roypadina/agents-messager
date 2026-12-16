@@ -13,6 +13,10 @@ public struct EngineConfig: Sendable {
     public var presenceWindow: TimeInterval = 600  // a session with no connection and no live pid counts as connected this long after its last call
     public var burstQuiet: TimeInterval = 0.3  // read with wait: after the first message, wait this long for more of the same burst
     public var burstMax: TimeInterval = 3  // ... but never longer than this in total
+    // Versions this engine announces (Compat.swift); only tests change them.
+    public var proto = Proto.current
+    public var minPeerProto = Proto.minPeer
+    public var appVersion = agentsMessagerVersion
     public init() {}
 }
 
@@ -68,6 +72,7 @@ public actor Engine {
     var pairWaiters: [UUID: CheckedContinuation<Void, Never>] = [:]
     var finishing = Set<String>()  // pairing ids being activated
     var v1Todo: (hashes: Set<String>, any: Bool)?, v1Running = false  // v1 token hashes still to revoke (EnginePairing.migrateV1)
+    var relayGate: RelayVersion?  // the relay's last version answer; memory only (it answers again on every connect)
 
     public init(home: Home = .current, name: String = "", transport: RelayTransport,
                 clock: @escaping @Sendable () -> Date = { Date() }, wakeRunner: WakeRunner? = nil,
@@ -145,10 +150,13 @@ public actor Engine {
         transport.onConnectionChange = { [weak self] up in
             if up { Task { await self?.retryNow() } }
         }
+        transport.onRelayVersion = { [weak self] v in Task { await self?.relayVersion(v) } }
         transport.start(box: identity.box, readToken: identity.readToken) { [weak self] m in await self?.receive(m) }
         expire()
         resumePairings()
         if !v1.marker { v1Todo = (v1.hashes, v1.any); startMigration() }
+        sendHellos()
+        notifyCompatAtStart()
         kickOutbox()
     }
 
@@ -193,14 +201,21 @@ public actor Engine {
         }
         guard let env = try? JSONDecoder().decode(Envelope.self, from: Data(m.body.utf8)), let theirs = Enc.fromB64u(env.from),
               theirs.count == 32 else { return bad("bad envelope") }
-        let conn = s.connections[env.from]
+        var conn = s.connections[env.from]
         // 1. known key and the AEAD opens (a pair-request may come from a key not known yet)
         guard let key = try? AMCrypto.pairKey(myPrivate: myKey, theirPublic: theirs),
               let plain = try? AMCrypto.open(env, key: key, recipientBox: identity.box)
         else { return bad(conn == nil ? "unknown sender" : "bad seal", from: env.from) }
         let p: Payload
         do { p = try JSONDecoder().decode(Payload.self, from: plain); try p.validate() }
-        catch { return bad(conn == nil ? "unknown sender" : (error as? AMError).map { "invalid: \($0)" } ?? "invalid", from: env.from) }
+        catch {
+            // a newer peer's kind this version does not know: still learn its version (it may say this app must be updated)
+            if let c = conn, c.state == .active, let v = try? JSONDecoder().decode(VersionPeek.self, from: plain), v.pv != nil {
+                _ = noteVersion(v.pv, v.av, v.mpv, ts: v.ts ?? 0, c)
+            }
+            return bad(conn == nil ? "unknown sender" : (error as? AMError).map { "invalid: \($0)" } ?? "invalid", from: env.from)
+        }
+        if let c = conn, c.state == .active { conn = noteVersion(p.pv, p.av, p.mpv, ts: p.ts, c) }  // every payload says which version sent it
 
         switch p.kind {
         case .pairRequest, .pairReveal, .pairAccept, .pairReject:  // also from a known key
@@ -222,6 +237,7 @@ public actor Engine {
             guard fresh(p, env.from, m), (try? append(Rec(t: "seen", at: nowMs, id: p.id, from: env.from))) != nil else { return }
             peerRenamed(c, to: p.name ?? "")
             transport.ack(m.id)
+            if p.ask == true { sendHello(c.key, reply: true) }  // their version hello asks for ours
             return
         }
 
@@ -301,7 +317,9 @@ public actor Engine {
     }
 
     /// Builds the post (validated, sealed size checked: a clear error before anything is logged).
-    func prepare(_ p: Payload, to c: Connection) throws -> PostRec {
+    func prepare(_ payload: Payload, to c: Connection) throws -> PostRec {
+        var p = payload
+        p.pv = config.proto; p.av = config.appVersion; p.mpv = config.minPeerProto  // every payload says which version sent it (section 10)
         do { try p.validate() } catch { throw AMError("invalid message: \(error)") }
         let rec = PostRec(pid: UUID().uuidString, toKey: c.key, box: c.box, relay: c.relay, token: c.sendToken,
                           plaintext: String(decoding: try JSONEncoder().encode(p), as: UTF8.self), at: nowMs)

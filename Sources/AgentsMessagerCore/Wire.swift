@@ -68,6 +68,11 @@ public struct Payload: Codable, Equatable {
     public var t: String?  // pair-accept / pair-reject v2: transcript hash, b64u 32 bytes
     public var rc: Bool?  // msg: the sender understands `receipt` frames (older versions drop an unknown kind, so none is sent to them)
     public var ids: [String]?  // receipt: ids of the receiver's messages that an agent on the sender's side has now seen
+    // Version fields (PROTOCOL.md section 10), on every payload since protocol 2; older versions ignore them, absent = protocol 1.
+    public var pv: Int?  // the sender's peer protocol
+    public var av: String?  // the sender's app version
+    public var mpv: Int?  // the lowest peer protocol the sender still talks to
+    public var ask: Bool?  // name (version hello): the sender does not know my version yet, answer with a hello
 
     public init(id: String = Enc.b64u(Enc.random(16)), ts: Int64 = Int64(Date().timeIntervalSince1970 * 1000), kind: Kind) {
         self.id = id; self.ts = ts; self.kind = kind

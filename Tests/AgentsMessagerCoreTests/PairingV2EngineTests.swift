@@ -307,7 +307,7 @@ final class PairingV2EngineTests: EngineTestCase {
         try await a.e.confirmPairing(id: pa.id, code: pa.code, alias: "bob")
         try await b.e.confirmPairing(id: pb.id, code: pb.code, alias: "alice")
         await eventually("message after activation") { await b.e.chats().first?.messages.first?.text == "first!" }
-        XCTAssertTrue(relay.waiting(box: b.box).isEmpty)
+        await eventually("all acked (the version hellos of the new connection too)") { self.relay.waiting(box: b.box).isEmpty }
     }
 
     func testPairingExpiryTearsDownBothAndKeepsInviteDead() async throws {

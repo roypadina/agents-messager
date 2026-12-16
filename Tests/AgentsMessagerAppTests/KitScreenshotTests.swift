@@ -58,7 +58,7 @@ extension ScreenshotTests {
 }
 
 /// A drawn preview of the real item list (an NSMenu cannot be rendered offscreen): ⌥ alternates are marked, since they replace the item above only while ⌥ is held.
-private struct MenuPreview: View {
+struct MenuPreview: View {
     let menu: NSMenu
 
     var body: some View {

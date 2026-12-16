@@ -229,7 +229,7 @@ final class EngineChatTests: EngineTestCase {
         XCTAssertEqual(chats[0].state, .request); XCTAssertEqual(chats[0].info.title, "Plan")
         let list = try await b.e.list(session: "s1")
         XCTAssertEqual(list.chats.first?.state, .request); XCTAssertEqual(list.chats.first?.unread, 1); XCTAssertEqual(list.chats.first?.with, "alice")
-        XCTAssertEqual(list.connections, [ConnectionSummary(name: "alice", state: .active, theirName: nil)])
+        XCTAssertEqual(list.connections, [ConnectionSummary(name: "alice", state: .active, theirName: nil, app: agentsMessagerVersion)])  // her message said her version
         let j = try await b.e.join(chat: made.chatId.replacingOccurrences(of: "-", with: "").lowercased(), session: "s1")
         XCTAssertEqual(j.missed.map(\.text), ["hi bob"]); XCTAssertEqual(j.missed[0].agent, "claude-a"); XCTAssertTrue(j.messages.isEmpty)
         XCTAssertEqual(j.chat.state, .open); XCTAssertTrue(j.chat.joined)

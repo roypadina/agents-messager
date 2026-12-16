@@ -64,6 +64,8 @@ public struct ConnectionSummary: Equatable, Sendable {
     public let name: String  // local alias; their display name while pending. Remote text: the agent layer must frame it
     public let state: ConnState
     public let theirName: String?  // their own name, only when the local alias differs from it. Remote text: frame it
+    public var app: String? = nil  // their app version when they said it (protocol 2+); nil = unknown or 0.2.1 and older. Remote text: frame it
+    public var compat: PeerCompat = .ok
 }
 /// A connected agent session of a chat. `name` is the local display name (never on the wire), `agent` the free label.
 public struct AgentPresence: Equatable, Sendable {
@@ -581,7 +583,8 @@ extension Engine {
         _ = try checkSession(sid)
         return ListResult(
             me: identity.name,
-            connections: connections().map { ConnectionSummary(name: $0.alias.isEmpty ? $0.name : $0.alias, state: $0.blocked == true ? .blocked : $0.state, theirName: !$0.alias.isEmpty && !Self.follows($0) ? $0.name : nil) },
+            connections: connections().map { ConnectionSummary(name: $0.alias.isEmpty ? $0.name : $0.alias, state: $0.blocked == true ? .blocked : $0.state, theirName: !$0.alias.isEmpty && !Self.follows($0) ? $0.name : nil,
+                                                                app: $0.av, compat: $0.state == .active ? peerCompat($0) : .ok) },
             chats: chats().map { summary($0, sid) })
     }
 

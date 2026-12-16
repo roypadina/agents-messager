@@ -10,6 +10,7 @@ struct StatusPanelView: View {
     var addConnection: () -> Void = {}
     var openSettings: () -> Void = {}
     var quit: () -> Void = {}
+    var inAppUpdates = Updates.feedConfigured  // screenshots show the release build's Check for Updates button
 
     private var rows: [ChatOverview] {
         func rank(_ c: ChatOverview) -> Int { c.state == .request ? 0 : c.waiting > 0 ? 1 : c.active ? 2 : 3 }
@@ -50,6 +51,7 @@ struct StatusPanelView: View {
     }
 
     @ViewBuilder private var needsYou: some View {
+        CompatBanner(report: model.compat, inAppUpdates: inAppUpdates, copyBrew: { model.copyBrewCommand() })
         ForEach(model.pairings.filter(\.needsYou), id: \.id) { p in
             Button { openTab(.connections); model.review(p) } label: {
                 HStack(spacing: 10) {

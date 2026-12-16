@@ -106,6 +106,7 @@ extension Engine {
         guard c.state == .active else {
             throw AMError(c.state == .notAccepting ? "the other side no longer accepts messages from you" : "this connection is \(c.state.rawValue)")
         }
+        try requireCompatible(c)
     }
 
     /// `send_message`. Joins the session to the chat.

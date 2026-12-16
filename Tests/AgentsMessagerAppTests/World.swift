@@ -32,12 +32,16 @@ final class World {
 
     func tearDown() { for d in dirs { try? FileManager.default.removeItem(at: d) } }
 
-    func peer(_ name: String) async throws -> Peer {
-        let home = Home(url: FileManager.default.temporaryDirectory.appendingPathComponent("am-app-\(UUID().uuidString)"))
-        dirs.append(home.url)
+    /// The same data home started again (an app restart), after `p.engine.stop()`.
+    func reopen(_ p: Peer) async throws -> Peer { try await peer("", home: p.home) }
+
+    func peer(_ name: String, proto: Int = Proto.current, minPeer: Int = Proto.minPeer, home existing: Home? = nil) async throws -> Peer {
+        let home = existing ?? Home(url: FileManager.default.temporaryDirectory.appendingPathComponent("am-app-\(UUID().uuidString)"))
+        if existing == nil { dirs.append(home.url) }
         var config = EngineConfig()
         config.retryBase = 0.02
         config.excludedFolders = []
+        config.proto = proto; config.minPeerProto = minPeer
         let engine = try Engine(home: home, name: name, transport: relay.transport(), config: config)
         await engine.start()
         let defaults = UserDefaults(suiteName: "am-app-tests-\(UUID().uuidString)")!

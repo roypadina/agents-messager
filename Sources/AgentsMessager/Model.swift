@@ -57,6 +57,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var chatOverviews: [ChatOverview] = []  // per chat: connected agents (presence), active, unreadUnattended
     @Published private(set) var sessionList: [SessionOverview] = []  // every session with its display name and connected flag
     @Published private(set) var alerts: [AlertInfo] = []  // warnings (conflict, late use, ...) until dismissed
+    @Published private(set) var compat = CompatReport()  // version problems: this app must be updated, or a connection's app is out of date
     @Published private(set) var audit: [AuditEntry] = []  // text-free trail of history clears and agent actions, newest first
     @Published var selectedPairing: String?  // set by `pair show` and showPairing(_:)
     @Published private(set) var card: PairingModel?  // request card for an incoming pairing; stays until the user acts or closes it
@@ -107,6 +108,7 @@ final class AppModel: ObservableObject {
         chatOverviews = await engine.chatList()
         sessionList = await engine.sessionList()
         alerts = await engine.alerts()
+        compat = await engine.compat()
         audit = await engine.auditTrail()
         joined = selectedChat == nil ? [] : await engine.joinedSessions(chat: selectedChat!)
         if !baselined {  // first run: what is already there is not "new"
@@ -130,7 +132,9 @@ final class AppModel: ObservableObject {
     var attention: [Chat] { chats.filter { $0.state != .closed && ($0.state == .request || unread($0) > 0) } }
     var attentionCount: Int { attention.count + pairings.filter(\.needsYou).count + alerts.count }
     /// Something waits for the user: a code to compare or a warning to dismiss (the menu-bar "needs you" mark).
-    var needsYou: Bool { pairings.contains(where: \.needsYou) || !alerts.isEmpty }
+    var needsYou: Bool { pairings.contains(where: \.needsYou) || !alerts.isEmpty || compat.updateRequired }
+
+    func copyBrewCommand() { copy(CompatBanner.brew); say("Copied. Paste it into Terminal, then open Agents Messager again.") }
 
     func markViewed() {
         guard windowVisible, tab == .chats, let c = chat(selectedChat), let last = c.messages.last?.seq, viewed[c.info.id] != last else { return }

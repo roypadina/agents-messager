@@ -24,12 +24,16 @@ public final class RelayClient: RelayTransport, @unchecked Sendable {
     private var nextPendingId = 0
     private var creds: (box: String, token: String, onFrame: @Sendable (RelayMessage) async -> Void)?
     private var changeHandler: (@Sendable (Bool) -> Void)?
+    private var versionHandler: (@Sendable (RelayVersion) -> Void)?
+    private let appVersion: String, proto: Int
     private var _authFailed = false
     private var lastRx = Date()  // last frame or pong; the watchdog reads it
 
-    /// `origin`: my relay; only scheme, host and port are used.
-    public init(origin: URL) {
+    /// `origin`: my relay; only scheme, host and port are used. `appVersion` / `proto` are announced on connect (headers).
+    public init(origin: URL, appVersion: String = agentsMessagerVersion, proto: Int = Proto.current) {
         self.origin = origin
+        self.appVersion = appVersion
+        self.proto = proto
         let delegate = OpenDelegate()
         session = URLSession(configuration: .ephemeral, delegate: delegate, delegateQueue: nil)
         delegate.client = self
@@ -40,6 +44,11 @@ public final class RelayClient: RelayTransport, @unchecked Sendable {
     public var onConnectionChange: (@Sendable (Bool) -> Void)? {
         get { lock.withLock { changeHandler } }
         set { lock.withLock { changeHandler = newValue } }
+    }
+
+    public var onRelayVersion: (@Sendable (RelayVersion) -> Void)? {
+        get { lock.withLock { versionHandler } }
+        set { lock.withLock { versionHandler = newValue } }
     }
 
     /// The relay answered 401 (read token pinned to another key): not retried until `start` / `reconnectNow`.
@@ -95,6 +104,7 @@ public final class RelayClient: RelayTransport, @unchecked Sendable {
         while !Task.isCancelled {
             var req = URLRequest(url: url)
             req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+            for (k, v) in Self.versionHeaders(app: appVersion, proto: proto) { req.setValue(v, forHTTPHeaderField: k) }  // older relays ignore them
             let task = session.webSocketTask(with: req)
             // before resume: didOpen compares against it; a cancelled loop must not open a socket (receive() ignores cancellation)
             guard lock.withLock({ guard !Task.isCancelled else { return false }; socket = task; return true }) else {
@@ -159,10 +169,14 @@ public final class RelayClient: RelayTransport, @unchecked Sendable {
         for t in texts { task.send(.string(t)) { _ in } }  // allow / revoke asked before the socket was up
     }
 
+    /// The version this app announces to its relay (PROTOCOL.md section 10).
+    static func versionHeaders(app: String, proto: Int) -> [String: String] { ["X-AM-App": app, "X-AM-Proto": String(proto)] }
+
     private struct Frame: Decodable {
         var t: String
         var id: Int?, ts: Int64?, body: String?, tok: String?
         var op: String?, ref: String?, why: String?
+        var upgrade: Bool?, min_proto: Int?, min_app: String?  // `version`
     }
 
     func handle(_ text: String, _ onFrame: @Sendable (RelayMessage) async -> Void) async {
@@ -176,7 +190,10 @@ public final class RelayClient: RelayTransport, @unchecked Sendable {
             // the err frame carries no ref: fail the oldest request of that op
             let oldest = lock.withLock { pending.first { $0.op == f.op }?.id }
             resolve(AMError("relay refused \(f.op ?? "?"): \(f.why ?? "?")")) { $0.id == oldest }
-        default: break
+        case "version":
+            let v = RelayVersion(upgrade: f.upgrade == true, minProto: f.min_proto ?? Proto.legacy, minApp: Proto.cleanApp(f.min_app) ?? "a newer version")
+            onRelayVersion?(v)
+        default: break  // a newer relay's frame: ignored (every version since 0.1.0 does this)
         }
     }
 

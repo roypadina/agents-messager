@@ -49,10 +49,10 @@ final class EngineNamesTests: EngineTestCase {
         await hello(a)
         try await a.e.renameConnection(key: b.pub, to: "pal")
         var l = try await a.e.list(session: "s1").connections
-        XCTAssertEqual(l, [ConnectionSummary(name: "pal", state: .active, theirName: "Bob")])
+        XCTAssertEqual(l.map { [$0.name, $0.theirName] }, [["pal", "Bob"]]); XCTAssertEqual(l.map(\.state), [.active])
         try await a.e.resetConnectionName(key: b.pub)
         l = try await a.e.list(session: "s1").connections
-        XCTAssertEqual(l, [ConnectionSummary(name: "Bob", state: .active, theirName: nil)])
+        XCTAssertEqual(l.map { [$0.name, $0.theirName] }, [["Bob", nil]]); XCTAssertEqual(l.map(\.state), [.active])
     }
 
     func testRenameRefusesATakenAliasAndAForeignNameChangeCannotTakeOne() async throws {

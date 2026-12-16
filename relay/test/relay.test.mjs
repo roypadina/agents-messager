@@ -23,7 +23,9 @@ before(async () => {
   base = `http://127.0.0.1:${port}`; wsBase = `ws://127.0.0.1:${port}`;
   // small limits so quota/rate tests stay cheap
   proc = spawn("wrangler", ["dev", "--local", "--port", String(port), "--persist-to", persist,
-    "--var", "MAX_PER_TOKEN:4", "--var", "MAX_PER_BOX:6", "--var", "MAX_PER_MIN:6"],
+    "--var", "MAX_PER_TOKEN:4", "--var", "MAX_PER_BOX:6", "--var", "MAX_PER_MIN:6",
+    // version gate raised so both sides can be tested; apps that say no version (every test above the gate tests) are not affected
+    "--var", "MIN_PROTO:2", "--var", "MIN_APP:0.3.0"],
     { cwd: root, env: { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" } });
   proc.stdout.on("data", (d) => (log += d)); proc.stderr.on("data", (d) => (log += d));
   for (let i = 0; i < 300; i++) {
@@ -36,8 +38,8 @@ before(async () => {
 after(() => { proc?.kill(); rmSync(persist, { recursive: true, force: true }); });
 
 // WebSocket client with a frame queue
-async function open(box, tok) {
-  const ws = new WebSocket(`${wsBase}/v1/box/${box}`, { headers: { Authorization: `Bearer ${tok}` } });
+async function open(box, tok, headers = {}) {
+  const ws = new WebSocket(`${wsBase}/v1/box/${box}`, { headers: { Authorization: `Bearer ${tok}`, ...headers } });
   const q = [], waiters = [];
   ws.onmessage = (e) => { const v = String(e.data); (waiters.shift() ?? ((x) => q.push(x)))(v); };
   await new Promise((res, rej) => { ws.onopen = res; ws.onerror = () => rej(new Error("ws error")); });
@@ -243,4 +245,59 @@ test("waiting messages replayed on connect carry tok too", async () => {
   const f = await o2.nextJson();
   assert.equal(f.tok, sha(send));
   o2.close();
+});
+
+// Version gate (PROTOCOL.md section 10). This instance runs with MIN_PROTO 2, MIN_APP 0.3.0.
+const v = (app, proto) => ({ "X-AM-App": app, "X-AM-Proto": String(proto) });
+
+test("version: an app that says nothing (0.2.1 and older) gets no version frame and its messages, as before", async () => {
+  const { box, read, send, o } = await setup();
+  o.close();
+  assert.equal((await post(box, send, "kept")).status, 200);
+  const old = await open(box, read);
+  const f = await old.nextJson();
+  assert.equal(f.t, "msg"); assert.equal(f.body, "kept");
+  old.close();
+});
+
+test("version: at or above the minimum -> version{upgrade:false} first, then the messages", async () => {
+  const { box, read, send, o } = await setup();
+  o.close();
+  assert.equal((await post(box, send, "m1")).status, 200);
+  for (const app of ["0.3.0", "0.10.0", "1.0.0-beta.1"]) {
+    const c = await open(box, read, v(app, 2));
+    assert.deepEqual(await c.nextJson(), { t: "version", upgrade: false, min_proto: 2, min_app: "0.3.0" }, app);
+    assert.equal((await c.nextJson()).body, "m1", app);
+    c.close();
+  }
+});
+
+test("version: below the minimum -> upgrade, no messages (also no live ones), owner ops refused; the update gets them all", async () => {
+  const { box, read, send, o } = await setup();
+  o.close();
+  assert.equal((await post(box, send, "before")).status, 200);
+  for (const [app, proto] of [["0.3.0", 1], ["0.2.9", 2]]) {
+    const c = await open(box, read, v(app, proto));
+    assert.deepEqual(await c.nextJson(), { t: "version", upgrade: true, min_proto: 2, min_app: "0.3.0" });
+    assert.equal((await post(box, send, "during-" + app)).status, 200);
+    assert.ok(await c.quiet(), "no message reaches a socket below the minimum");
+    c.send({ t: "ack", id: 1 });
+    assert.deepEqual(await c.nextJson(), { t: "err", op: "ack", why: "upgrade" });
+    c.send({ t: "allow", hash: sha(rnd()), uses: 1, exp: null });
+    assert.deepEqual(await c.nextJson(), { t: "err", op: "allow", why: "upgrade" });
+    const gone = sha(rnd());
+    c.send({ t: "revoke", hash: gone });  // taking access away still works
+    assert.deepEqual(await c.nextJson(), { t: "ok", op: "revoke", ref: gone });
+    c.close();
+  }
+  const ok = await open(box, read, v("0.3.0", 2));
+  assert.equal((await ok.nextJson()).t, "version");
+  const bodies = [(await ok.nextJson()).body, (await ok.nextJson()).body, (await ok.nextJson()).body];
+  assert.deepEqual(bodies, ["before", "during-0.3.0", "during-0.2.9"]);  // nothing was lost
+  ok.close();
+});
+
+test("version: a wrong read token is still 401 with version headers", async () => {
+  const { box } = await setup();
+  await assert.rejects(open(box, rnd(), v("0.3.0", 2)));
 });

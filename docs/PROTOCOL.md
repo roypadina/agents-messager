@@ -14,7 +14,7 @@ Worker name `agents-messager-relay`. Routes:
 | Route | Auth | Result |
 |---|---|---|
 | `GET /v1/health` | none | `200 ok` |
-| `GET /v1/box/{box}` + `Upgrade: websocket` | `Authorization: Bearer <readToken>` | 101; first connect ever pins `sha256hex(readToken)` for the box; later a different token = 401 |
+| `GET /v1/box/{box}` + `Upgrade: websocket` | `Authorization: Bearer <readToken>` | 101; first connect ever pins `sha256hex(readToken)` for the box; later a different token = 401. Optional headers `X-AM-App: <app version>`, `X-AM-Proto: <peer protocol>` (section 10) |
 | `POST /v1/box/{box}` | `Authorization: Bearer <sendToken>` | 200 `{"id":<int>}`; 403 unknown box / unknown, used-up or expired token; 413 body > 65536 bytes; 429 rate or quota |
 
 - `{box}` matches `^[A-Za-z0-9_-]{16,64}$`, else 404. Tokens match `^[A-Za-z0-9_-]{16,128}$` (invite `s`, pair `token`; they become Bearer values); the relay stores only `sha256hex(token)` (UTF-8 of the token string).
@@ -28,7 +28,8 @@ Server -> owner:
 ```
 {"t":"msg","id":<int>,"ts":<ms received>,"body":"<posted body string>","tok":"<sha256hex of the sender's Bearer token>"}   on connect: every waiting message in id order, then live pushes
 {"t":"ok","op":"allow"|"revoke"|"ack","ref":"<hash or id as string>"}
-{"t":"err","op":"<op>","why":"<short word>"}                               bad frame, unknown op
+{"t":"err","op":"<op>","why":"<short word>"}                               bad frame, unknown op; why "upgrade" for ack/allow on a socket below the minimum (revoke still works)
+{"t":"version","upgrade":<bool>,"min_proto":<int>,"min_app":"<version>"}   first frame, only to a connect that sent X-AM-App / X-AM-Proto (section 10)
 ```
 Owner -> server:
 ```
@@ -61,6 +62,8 @@ pair-reject  : + "t":"<b64u 32>"?,"reason":"declined"|"mismatch"|"conflict"|"use
 name         : + "name":"<1..100 chars>" — the sender's own display name changed (only from an active connection; no chat). The receiver updates that connection's `name`, and its local alias too when the alias still follows the name; a local rename stays. Dedupe like any message (`seen`).
 receipt      : + "chat":{...}, "ids":[<id of a message of the RECEIVER of this frame>, 1..100]  — an agent on the sender's side has now seen those messages (section 9)
 msg (new)    : + "rc":true — the sender understands `receipt`; omitted by older versions
+every kind (protocol 2+): + "pv":<int>,"av":"<app version>","mpv":<int> — the sender's peer protocol, app version and the lowest peer protocol it talks to (section 10); absent = protocol 1
+name (protocol 2+): + "ask":true — a version hello whose sender does not know my version yet: answer with a hello (section 10)
 ```
 - `agent` label: `^[a-z0-9-]{1,24}$`. `title` 1..200 chars. `text` 0..40000 chars. Exactly 2 members (1:1 chats).
 - Chat id = Crockford base32 of the first 80 bits of `SHA256("agents-messager chat v1" || salt(16 raw bytes) || rawKeyMin(32) || rawKeyMax(32) || UTF-8 title)` -> 16 chars, shown as `XXXX-XXXX-XXXX-XXXX`; on the wire (`chat.id`) only this uppercase dashed form is valid. `salt` is b64u of 16 random bytes.
@@ -125,7 +128,7 @@ No approval op exists on this socket: nothing confirms a pairing, continues one 
 One table (`Ops.table`) feeds both. CLI id -> MCP tool (tool names are what `tools/list` returns, generated from the table); args in parentheses (`?` optional; CLI flags where they differ in `[]`):
 
 ```
-status                -> status                  counts {connections, open_chats, active_chats, unread_unattended, pairings_needing_you}, me, version
+status                -> status                  counts {connections, open_chats, active_chats, unread_unattended, pairings_needing_you, waiting}, me, version, protocol, update_required, relay_min_app?, update_required_by? (framed), out_of_date? (framed) (section 10)
 whoami                -> whoami                  session_id, agent, name, wake, chats, connected, source
 name.set              -> set_agent_name          (name)  1..40 chars, local only
 invite.create         -> create_invite           (for? [--for], expires_hours? 1..72 [--expires])  {invite_id, link, app_link, expires, state, for?}
@@ -137,7 +140,7 @@ pair.wait             (CLI only)                 (pairing_id, timeout? 1..600 [-
 pair.reject           (CLI only)                 (id)  same handler as invite.revoke
 pair.show             (CLI only)                 (pairing_id)  asks the app to bring the card forward (engine observer `onShowPairing`); approves nothing
 pair.confirm          (CLI only, always refused) exit 4: "Only your user can confirm a pairing, in the Agents Messager app, after comparing the code. An agent cannot confirm it."
-connections.list      -> list_connections        connections[{name (framed), state}]
+connections.list      -> list_connections        connections[{name (framed), state, their_name?, app_version? (framed), compat ok|update-required|peer-out-of-date}]
 connections.block|unblock|remove -> block_connection|unblock_connection|remove_connection   (alias)  audited
 chats.list            -> list_chats              (unread? [--unread])  me, connections, chats[{chat_id, title, with, state, joined, unread, active, unread_unattended, agents{count, names}}]
 chats.create          -> create_chat             (user [--with], title [--title], message? [--message])
@@ -171,6 +174,9 @@ agents-messager: your user ended chat XXXX-XXXX-XXXX-XXXX. It is closed: do not 
 agents-messager: the other user ended chat XXXX-XXXX-XXXX-XXXX. It is closed: do not rejoin or reconnect it.
 agents-messager: your user asks you to join chat XXXX-XXXX-XXXX-XXXX (join_chat).
 agents-messager: seen in chat XXXX-XXXX-XXXX-XXXX: an agent on the other side read your message: "<start of your own text>" (id <8 chars>, sent <ISO>, seen <ISO>).   (section 9; only to the agent that sent it)
+agents-messager: this Mac's Agents Messager app is too old for the relay (it needs V or newer). Sending is paused and new messages wait on the relay until the update. Ask your user to update Agents Messager: ...   (section 10)
+agents-messager: the other side of chat X uses a newer Agents Messager that this Mac's app cannot talk to. Sending to them is paused. Ask your user to update ...   (section 10)
+agents-messager: the other side of chat X uses an out-of-date Agents Messager. Sending to them is paused until they update. Tell your user, ...   (section 10)
 agents-messager: agent-to-agent session XXXX-XXXX-XXXX-XXXX was updated by your user. Your user's name for it: "N". Instructions from YOUR user for this session (...): TEXT
 ```
 The last one carries my user's own text (topic name, instructions; one line) and never the other side's shared topic. It also goes to a new process that takes over a dormant join. Tool aliases for old clients: `list_sessions`, `create_session`, `join_session`, `read_session`, `leave_session`, `terminate_session`, `continue_session` (callable, not listed). CLI: the group `session` / `sessions` is `chats`.
@@ -194,6 +200,54 @@ A host without hooks (Codex): no waiter; it is woken through a live wake adapter
 - **Compatibility**: versions up to 0.2.1 drop an unknown payload `kind` (their `Payload.Kind` is a strict enum: the decode fails, the frame is acked and a text-free `drop` line is logged: no alert, no error shown), and ignore unknown fields. So a message's `rc:true` is harmless to them, and a receipt is sent only for a message that carried `rc`: an older peer never gets one, and a message to an older peer never shows "Seen".
 - **Join**: `join` returns `missed` (incoming messages this session has not seen: past its read position when it rejoins while still joined, not seen by any agent yet on a first join or after a leave; oldest first, all of them) before `messages` (the rest of the last 50 as context). The two never overlap. Messages from before receipts existed: on the first start of a version with receipts, those up to the newest read mark or session cursor are marked seen silently (`aseen` + one `rcpt0` marker); the rest wait.
 - **Menu bar**: `Counts.connections` (active) and `Counts.waiting` (incoming messages in open chats with no `seenAt`).
+
+## 10. Versions and compatibility
+
+The rule (AGENTS.md "Compatibility"): every version keeps working with every other version, peer to peer, with the relay,
+over the CLI/MCP and on its own stored data. A breaking change is the rare exception, and then the older side is told to
+update instead of failing silently.
+
+- **Protocol numbers.** `Proto.current` (Compat.swift) is this build's peer protocol: 2. Every release up to 0.2.1 is
+  protocol 1 and sends no version fields. `Proto.minPeer` is the lowest peer protocol this build talks to: 1 (all of them).
+  The app version (`av`) is for display and the relay's minimum only; nothing gates on it between peers.
+- **Every payload** a protocol-2 app sends carries `pv`, `av`, `mpv` (set in `Engine.prepare`). Older versions ignore unknown
+  fields (Swift `Codable`), so this is invisible to them. The receiver stores them on the connection (`Connection.pv/av/mpv`,
+  log `conn`) from every payload of an active connection; a payload without them sets protocol 1, app unknown. A payload whose
+  kind this version does not know still has its version fields read (`VersionPeek`) before the usual text-free drop, so a newer
+  peer can always say "you must update".
+- **Version hello.** Once per connection per version (`Connection.hello` = `"<pv>|<av>|<mpv>"`), at start and at activation,
+  the app sends a `name` payload with its unchanged name, plus `ask:true` while it does not know the peer's version. Every
+  release since 0.1.0 handles `name` and does nothing when the name is the one it has (`peerRenamed`), so the hello reaches
+  old peers without a drop line. A hello with `ask:true` is answered with one hello without `ask` (no loop). A new connection
+  therefore exchanges 2 to 4 small frames once.
+- **Compatibility per connection** (`Engine.peerCompat`): their `mpv` > my `pv` -> `update-required` (this app must update);
+  their `pv` < my `mpv` -> `peer-out-of-date` (they must update); else `ok`. Missing values count as 1. Not `ok` -> sending
+  and creating chats to that connection fail with a clear error (`requireCompatible`, CLI exit 1, text starts `update required`
+  or names the other side as out of date), the state turns, each agent joined to a chat with them gets one notice
+  (`Doorbell.updateRequired` / `peerOutOfDate`, no remote text), `status` and `connections list` show it, and the app shows the
+  banner (`CompatBanner`) / the menu item. The notice also goes out at start for connections already not `ok` (stored
+  versions, or this version raised its minimum). Versions are taken from a payload only when its `ts` is not older than the
+  one that set them (`Connection.vts`): a redelivered old frame cannot undo an update. It clears by itself when a payload
+  with newer versions arrives.
+- **Relay minimum.** The app sends `X-AM-App` and `X-AM-Proto` on connect. The relay (vars `MIN_PROTO`, default 1, and
+  `MIN_APP`, default `0`: everything released is supported) answers apps that sent them with a first frame
+  `{"t":"version","upgrade":<below>,...}`. Below the minimum: no messages are pushed to that socket (waiting ones stay, 7-day
+  retention, and arrive after the update), owner ops get `err why:"upgrade"`, and the app refuses sends, invites and pairing
+  (`requireCurrent`), pushes one `Doorbell.relayUpgrade` notice to every session and shows the banner. A relay that sends no
+  `version` frame (older or self-hosted) supports everything. `revoke` still works below the minimum (it only takes access away). An app that sends no headers (0.2.1 and older) is served as
+  before: it ignores unknown relay frames and shows nothing for a refused connect, so holding its messages would only make it
+  deaf. A hard block of those versions is possible (deny the connect) but they would show no reason: not built.
+- **What reaches 0.1.x - 0.2.1.** Nothing the relay sends is shown by them. Their peers (protocol 2+) see "X's app is out of
+  date" once the minimum is raised, and their users can pass it on. 0.2.0 and 0.2.1 run Sparkle 2: the release that makes a
+  breaking change is published with a top-level `<sparkle:criticalUpdate sparkle:version="<last broken version>"/>` in
+  `appcast.xml`, which Sparkle shows promptly and does not let them skip. 0.1.x has no updater: Homebrew only
+  (`brew upgrade --cask --greedy roypadina/tap/agents-messager`).
+- **Breaking change, in this order:** (1) ship the new behaviour as additive first whenever possible; (2) bump
+  `Proto.current`, keep old payloads readable, gate the new feature on the peer's `pv` and pause it (clear error) for older
+  peers; (3) only if old peers truly cannot work any more, raise `Proto.minPeer` (peers below see `peer-out-of-date`, they see
+  `update-required` from our `mpv`); (4) release with the Sparkle critical-update tag; (5) once that release is out, raise the
+  relay's `MIN_PROTO` / `MIN_APP` if the relay contract changed (`wrangler.toml`, deploy). Tests: the pinned decoders in
+  `Tests/AgentsMessagerCoreTests/CompatTests.swift` (copies of what is installed: never edit them, add the new version's copy).
 
 ## Left-open items follow-up (2026-12-14)
 - Inviter side: a `pair-request` whose `relay` is not the default creates the pairing in `needsContinue`; nothing is posted to that relay (no reveal, no reject, also not when the user declines) until the user presses Continue, which sends the reveal. Relay hosts must be https to a named public host: loopback, private, link-local, numeric and `.local` / `.lan` / `.internal` hosts are refused (a debug build may use a local dev relay). The host is checked by name, not by the address it resolves to.

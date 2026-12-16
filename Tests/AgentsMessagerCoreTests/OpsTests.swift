@@ -126,7 +126,7 @@ final class OpsTests: EngineTestCase {
 
         var r = ok(await run(a, "status"))
         XCTAssertEqual(r.data["me"] as? String, "Alice"); XCTAssertEqual(r.data["connections"] as? Int, 1); XCTAssertEqual(r.data["version"] as? String, agentsMessagerVersion)
-        XCTAssertEqual(Set(r.data.keys), ["me", "version", "connections", "open_chats", "active_chats", "unread_unattended", "waiting", "pairings_needing_you"])
+        XCTAssertEqual(Set(r.data.keys), ["me", "version", "protocol", "connections", "open_chats", "active_chats", "unread_unattended", "waiting", "pairings_needing_you", "update_required"])
         r = ok(await run(a, "whoami"))
         XCTAssertEqual(r.data["session_id"] as? String, "s1"); XCTAssertEqual(r.data["name"] as? String, "claude · agents-messager-test")
         r = ok(await run(a, "name.set", ["name": " Zed\n the  agent "]))

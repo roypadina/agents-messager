@@ -216,6 +216,40 @@ final class ScreenshotTests: XCTestCase {
         try render("status-item-states", bar, NSSize(width: 320, height: 170))
     }
 
+    /// Version compatibility (AGENTS.md "Compatibility"): the must-upgrade banner and menu item, and the peer-out-of-date notice.
+    func test_renderCompat() async throws {
+        // a connection whose app needs a newer protocol than Dana's: Dana must update; Maya sees "Dana's app is out of date"
+        let dana = try await w.peer("Dana Levi"), maya = try await w.peer("Maya Ben-David", proto: Proto.current + 1, minPeer: Proto.current + 1)
+        try await w.pair(maya, dana, aliasOfB: "Dana", aliasOfA: "Maya")
+        await w.eventually("versions known") {
+            await dana.model.refresh(); await maya.model.refresh()
+            return dana.model.compat.updateRequiredBy == ["Maya"] && maya.model.compat.outOfDate == ["Dana"]
+        }
+        XCTAssertTrue(dana.model.needsYou)  // the bar icon shows it
+        XCTAssertFalse(maya.model.compat.updateRequired)
+        try render("compat-update-required-by-peer", StatusPanelView(model: dana.model, inAppUpdates: true), NSSize(width: 360, height: 330))
+        try render("compat-peer-out-of-date", StatusPanelView(model: maya.model), NSSize(width: 360, height: 260))
+        maya.model.tab = .connections
+        try render("compat-connections-peer-out-of-date", MainView(model: maya.model), NSSize(width: 860, height: 300))
+        dana.model.tab = .connections
+        try render("compat-connections-update-required", MainView(model: dana.model), NSSize(width: 860, height: 300))
+
+        // the relay needs a newer version (an app without a feed shows the Homebrew command only)
+        let ruth = try await w.peer("Ruth")
+        w.relay.minimum = (proto: Proto.current + 1, app: "0.9.0")
+        defer { w.relay.minimum = nil }
+        await ruth.engine.stop()
+        let ruth2 = try await w.reopen(ruth)
+        await w.eventually("relay gate") { await ruth2.model.refresh(); return ruth2.model.compat.relay != nil }
+        try render("compat-update-required-by-relay", StatusPanelView(model: ruth2.model, inAppUpdates: true), NSSize(width: 360, height: 300))
+        try render("compat-update-required-no-feed", StatusPanelView(model: ruth2.model, inAppUpdates: false), NSSize(width: 360, height: 300))
+
+        let menu = StatusItem.makeMenu(open: { _ in }, addConnection: {}, openSettings: {}, updateRequired: true)
+        XCTAssertEqual(menu.items.prefix(2).map(\.title), ["Update Required", "Update Agents Messager…"])
+        XCTAssertFalse(StatusItem.makeMenu(open: { _ in }, addConnection: {}, openSettings: {}).items.contains { $0.title == "Update Required" })
+        try render("compat-right-click-menu", MenuPreview(menu: menu), NSSize(width: 360, height: 520))
+    }
+
     /// The invite email as the app produces it: written next to the screenshots (the HTML is rendered by a headless browser afterwards).
     func test_writeInviteEmail() throws {
         try FileManager.default.createDirectory(at: Self.dir, withIntermediateDirectories: true)

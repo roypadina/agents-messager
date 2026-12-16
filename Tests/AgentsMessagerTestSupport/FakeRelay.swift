@@ -33,8 +33,16 @@ public final class FakeRelay: @unchecked Sendable {
     }
     private var _dead = Set<String>()
     public var now: @Sendable () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1000) }
+    /// The relay's version gate (relay/src/worker.js `MIN_PROTO` / `MIN_APP`); nil = a relay without the handshake (sends no `version`).
+    /// A connect below it gets `version{upgrade:true}` and no messages: they wait on the relay.
+    public var minimum: (proto: Int, app: String)? {
+        get { lock.withLock { _minimum } }
+        set { lock.withLock { _minimum = newValue } }
+    }
+    private var _minimum: (proto: Int, app: String)?
 
-    public func transport() -> Transport { Transport(self) }
+    /// `app` / `proto`: what this client announces on connect.
+    public func transport(app: String = agentsMessagerVersion, proto: Int = Proto.current) -> Transport { Transport(self, app: app, proto: proto) }
     public static func hash(_ token: String) -> String { Enc.hex(Data(SHA256.hash(data: Data(token.utf8)))) }
 
     /// Waiting (un-acked) bodies of a box, for assertions.
@@ -47,10 +55,17 @@ public final class FakeRelay: @unchecked Sendable {
         private var feed: AsyncStream<RelayMessage>.Continuation?
         private var pump: Task<Void, Never>?
         private var change: (@Sendable (Bool) -> Void)?
+        private var version: (@Sendable (RelayVersion) -> Void)?
+        let app: String, proto: Int
         /// true when the last `start` was refused (different read token already pinned).
         public private(set) var authFailed = false
 
-        fileprivate init(_ r: FakeRelay) { relay = r }
+        fileprivate init(_ r: FakeRelay, app: String, proto: Int) { relay = r; self.app = app; self.proto = proto }
+
+        public var onRelayVersion: (@Sendable (RelayVersion) -> Void)? {
+            get { lock.withLock { version } }
+            set { lock.withLock { version = newValue } }
+        }
 
         public var onConnectionChange: (@Sendable (Bool) -> Void)? {
             get { lock.withLock { change } }
@@ -60,9 +75,11 @@ public final class FakeRelay: @unchecked Sendable {
         public func start(box: String, readToken: String, onFrame: @escaping @Sendable (RelayMessage) async -> Void) {
             stop()
             let (stream, cont) = AsyncStream<RelayMessage>.makeStream()
-            let ok = relay.connect(self, box: box, readHash: FakeRelay.hash(readToken), feed: cont)
+            let gate = relay.minimum.map { m in RelayVersion(upgrade: proto < m.proto || Proto.appLess(app, m.app), minProto: m.proto, minApp: m.app) }
+            let ok = relay.connect(self, box: box, readHash: FakeRelay.hash(readToken), feed: cont, withhold: gate?.upgrade == true)
             lock.withLock { authFailed = !ok; if ok { self.box = box; feed = cont } }
             guard ok else { cont.finish(); return }
+            if let gate { onRelayVersion?(gate) }
             // one consumer task = frames reach onFrame serially, in order, like the real socket
             pump = Task { for await m in stream { await onFrame(m) } }
             onConnectionChange?(true)
@@ -100,10 +117,11 @@ public final class FakeRelay: @unchecked Sendable {
         fileprivate func push(_ m: Msg) { lock.withLock { feed }?.yield(RelayMessage(id: m.id, ts: m.ts, body: m.body, tok: m.tok)) }
     }
 
-    fileprivate func connect(_ t: Transport, box: String, readHash: String, feed: AsyncStream<RelayMessage>.Continuation) -> Bool {
+    fileprivate func connect(_ t: Transport, box: String, readHash: String, feed: AsyncStream<RelayMessage>.Continuation, withhold: Bool = false) -> Bool {
         lock.withLock {
             let b = boxes[box] ?? { let n = Box(readHash); boxes[box] = n; return n }()
             guard b.readHash == readHash else { return false }  // 401
+            if withhold { return true }  // below the minimum: connected, but no messages (not even live ones) until a version that passes
             b.sockets[ObjectIdentifier(t)] = t
             for m in b.msgs { feed.yield(RelayMessage(id: m.id, ts: m.ts, body: m.body, tok: m.tok)) }  // flush on connect, id order
             return true

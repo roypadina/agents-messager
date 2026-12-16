@@ -10,6 +10,8 @@ import Sparkle
     /// Title for the status-item menu: offers a found update, else a manual check.
     static var menuTitle: String { availableVersion.map { "Install Update \($0)…" } ?? "Check for Updates…" }
     private static let presenter = Presenter()
+    /// The build has a Sparkle feed (a build without one shows the Homebrew command instead).
+    static var feedConfigured: Bool { Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") != nil }
 
     /// Remembers a found update for the menu, and gives the menu-bar-only app a Dock icon + front
     /// window while an update alert is up (it would open behind other windows otherwise).
