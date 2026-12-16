@@ -111,8 +111,8 @@ final class SupportPrompt {
     private func maybeShow(now: Date = Date()) {
         // Not now: our own UI up (the panel, a window, Sparkle, an alert panel, the Guide), no longer calm, Ko-fi just opened
         // by hand, nobody settled at the desk (input in the last 10 s, but not mid-typing), a menu open or a mouse button
-        // down, the screen locked, or a call (mic in use). Skipped, not queued: the next message received tries again.
-        guard !showing, !feedbackShowing, !(StatusItem.shared?.popoverShown ?? false), !GuideWindow.isShowing, !GuideLauncher.quietForSupport(now: now),
+        // down, the screen locked, a call (mic in use), or a message received during the wait. Skipped, not queued: the next message received tries again.
+        guard !showing, !feedbackShowing, receivedAt == nil, !(StatusItem.shared?.popoverShown ?? false), !GuideWindow.isShowing, !GuideLauncher.quietForSupport(now: now),
               !NSApp.windows.contains(where: { $0.isVisible && $0.canBecomeMain }),
               isCalm(), now.timeIntervalSince(kofiOpenedAt) > 600,
               Self.idleSeconds() < 10, Self.idleSeconds(.keyDown) > 2,

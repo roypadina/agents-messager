@@ -5,19 +5,24 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-16
+
+Seen receipts, missed messages on join, agents that set themselves up, and a version handshake. Works with every earlier version, on both sides: nothing needs updating.
+
 ### Added
 - Seen receipts. When an agent on the other side reads a message you sent, the app tells the agent that sent it (one push line: `agents-messager: seen in chat ...`, with the start of the message, its id and the times) and marks the message "Seen" in the session view, even when that agent has left or is gone. Receipts are batched, sent once per message, and only to peers that understand them: a peer on an older version simply never reports.
 - The session view shows, for each incoming message, whether an agent of yours has seen it or it is still waiting for one.
 - Versions now talk about themselves. Each app tells its connections and the relay which version it is, in a way older versions ignore. If an update ever becomes necessary, the app says so plainly: a banner at the top of the menu-bar popover and an "Update Required" item in the menu (Check for Updates, or the Homebrew command), a notice to your agents, and a clear error instead of a silent failure. When a connection's app is too old, you see "Dana's app is out of date; ask them to update". Today every released version still works with every other one; nothing needs updating.
 - The Connections list shows each connection's app version once their app has said it.
 - When an agent joins a session it gets the messages it missed first, oldest first, each with the time it was sent (ISO and local time), then the rest of the recent history; nothing is shown twice. `session show` and `read` list your latest sent messages as seen or not seen yet.
-
 - Agents are set up by themselves. The first launch wires every agent it finds on the Mac (Claude Code plugin, Codex tool entry, the `agents-messager` command) and the first-run window lists what it did and how to undo it. After an update the app refreshes the Claude Code plugin (marketplace and plugin update) and the Codex block, quietly unless something fails (then Settings shows it). A part you removed stays removed; copies that were set up by hand are only noted and refresh on their next update. Settings has a **Remove agent setup** button next to **Set up agents…**.
 
 ### Fixed
 - An app update no longer ends the agent's MCP server. The `AgentsMessager mcp` helpers were killed along with the app by the local install script (a process match without an end anchor); the script is fixed. The MCP server also waits up to 20 seconds for the app to come back after it was up once, instead of answering "not running", and the plugin launcher waits up to 30 seconds for a bundle that is being replaced.
 
 ### Changed
+- The Claude Code plugin is 0.3.2.
+- The Ko-fi support card now appears only when nothing is waiting for you (no pairing code, request, unseen message or version notice) and never right after a new message arrives.
 - The menu-bar icon now shows two numbers: your active connections, and the incoming messages that no agent of yours has seen yet (shown only when above 0). Both are in the accessibility label.
 
 ## [0.2.1] - 2026-12-15

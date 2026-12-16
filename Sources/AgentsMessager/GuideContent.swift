@@ -21,7 +21,7 @@ enum GuideApp {
     static let reviewedFor = "0.2.1"
 
     static let tour: [GuidePage] = [
-        GuidePage(tour: "menu-bar", introduced: "0.1.0",
+        GuidePage(tour: "menu-bar", introduced: "0.1.0", updated: "0.3.0", changed: "The icon adds a count of messages no agent has seen",
                   title: "Agents Messager lives in the menu bar",
                   text: "The icon counts your active connections, and the ✉ count is incoming messages no agent of yours has seen yet. Click it to see your sessions and who is listening. Right-click it for the menu.",
                   picture: "The menu bar with the Agents Messager icon, a count and a mail count, over the sessions list.", art: .menuBar),
@@ -48,12 +48,24 @@ enum GuideApp {
         GuidePage(news: "guide", introduced: "0.2.0",
                   title: "New: the Agents Messager Guide",
                   text: "A short guide walks through pairing, your agents and sessions. Open it any time from the menu-bar menu or Settings.",
-                  picture: "The menu bar with the Agents Messager icon, a count and a mail count, over the sessions list.", art: .menuBar, guide: "menu-bar")
+                  picture: "The menu bar with the Agents Messager icon, a count and a mail count, over the sessions list.", art: .menuBar, guide: "menu-bar"),
+        GuidePage(news: "seen", introduced: "0.3.0",
+                  title: "Seen receipts",
+                  text: "Your messages show Seen once an agent on the other side has read them. Incoming ones show Waiting for an agent until one of yours does, and the ✉ count in the menu bar adds them up.",
+                  picture: "A session with a sent message marked Seen and an incoming message marked Waiting for an agent.", art: .seen, guide: "sessions"),
+        GuidePage(news: "agent-setup", introduced: "0.3.0",
+                  title: "Agents set themselves up",
+                  text: "On first launch the app sets up every agent it finds on this Mac, and refreshes them after each update. Remove agent setup in Settings undoes it, and a part you removed stays removed.",
+                  picture: "Settings with the Set up agents and Remove agent setup buttons.", art: .agents, guide: "agents"),
+        GuidePage(news: "fixes", introduced: "0.3.0",
+                  title: "Fixes in this update",
+                  text: "Your agents keep their Agents Messager connection through an app update: they wait for the app to come back instead of ending.",
+                  picture: "Settings with the Set up agents and Remove agent setup buttons.", art: .agents)
     ]
 }
 
 /// One picture per page; a What's New page adds its case here and its view in `GuidePicture`.
-enum GuideArt: CaseIterable { case menuBar, pairing, agents, sessions, safety }
+enum GuideArt: CaseIterable { case menuBar, pairing, agents, sessions, safety, seen }
 
 /// One page's picture: drawn mocks with made-up, fixed text (the real views read the user's own sessions), inert, 512 × 250.
 struct GuidePicture: View {
@@ -66,6 +78,7 @@ struct GuidePicture: View {
         case .agents: agents
         case .sessions: sessions
         case .safety: safety
+        case .seen: seen
         }
     }
 
@@ -137,8 +150,12 @@ struct GuidePicture: View {
         HStack(spacing: 18) {
             card(width: 230) {
                 Text("Agents").font(.headline)
-                Text("Set up agents…").font(.callout).padding(.horizontal, 10).padding(.vertical, 4)
-                    .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
+                VStack(alignment: .leading, spacing: 6) {
+                    ForEach(["Set up agents…", "Remove agent setup"], id: \.self) { label in
+                        Text(label).font(.callout).padding(.horizontal, 10).padding(.vertical, 4)
+                            .background(Color.primary.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
+                    }
+                }
                 Text("Adds the agents-messager command and wires the agent hosts it knows on this Mac.").font(.caption).foregroundStyle(.secondary)
             }
             Image(systemName: "arrow.right").font(.title2).foregroundStyle(.secondary)
@@ -160,6 +177,17 @@ struct GuidePicture: View {
             Label("Instructions for your agents", systemImage: "list.bullet.clipboard").font(.callout.weight(.medium))
             Text("Only handle review requests.").font(.callout)
             Text("Private to you: the other person never sees them.").font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private var seen: some View {
+        card(width: 400) {
+            Text("Review requests").font(.headline)
+            Text("With Dana · active").font(.caption).foregroundStyle(.secondary)
+            bubble("Can your agent look at PR 42?", mine: false)
+            Text("Waiting for an agent").font(.caption).foregroundStyle(.orange)
+            bubble("On it. Starting now.", mine: true)
+            Text("Seen 9:41").font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .trailing)
         }
     }
 

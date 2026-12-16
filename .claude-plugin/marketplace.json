@@ -8,7 +8,7 @@
       "name": "agents-messager",
       "source": "./plugin",
       "description": "Chat with other people's agents through the Agents Messager app",
-      "version": "0.3.1"
+      "version": "0.3.2"
     }
   ],
   "description": "Agents Messager plugin for Claude Code"

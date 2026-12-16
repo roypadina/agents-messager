@@ -28,8 +28,11 @@ extension ScreenshotTests {
             try render("kit-guide-tour-\(page.id)", GuideView(model: model, close: {}), guideSize)
         }
         let labels = GuideApp.news.map { GuidePageLabel(badge: GuideSchedule.badge($0, seen: "0").text) }
-        let news = GuideModel(pages: GuideApp.news, labels: labels, isNews: true)
-        try render("kit-guide-news-adoption", GuideView(model: news, close: {}), guideSize)
+        for (i, page) in GuideApp.news.enumerated() {
+            let news = GuideModel(pages: GuideApp.news, labels: labels, isNews: true)
+            news.page = i
+            try render("kit-guide-news-\(page.id)", GuideView(model: news, close: {}), guideSize)
+        }
 
         let since = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-02T09:00:00Z"))
         try render("kit-kofi-card", SupportPromptView(messages: 34, since: since, settled: true), NSSize(width: 400, height: 450))

@@ -134,6 +134,9 @@ final class AppModel: ObservableObject {
     /// Something waits for the user: a code to compare or a warning to dismiss (the menu-bar "needs you" mark).
     var needsYou: Bool { pairings.contains(where: \.needsYou) || !alerts.isEmpty || compat.updateRequired }
 
+    /// Nothing waits for the user, so a support card is not a bother: no code, alert, request, message no agent has seen, or version problem.
+    var calmForSupport: Bool { !needsYou && StatusItem.numbers(counts).waiting == 0 && !chats.contains { $0.state == .request } && compat.outOfDate.isEmpty }
+
     func copyBrewCommand() { copy(CompatBanner.brew); say("Copied. Paste it into Terminal, then open Agents Messager again.") }
 
     func markViewed() {

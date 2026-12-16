@@ -62,6 +62,12 @@ final class ModelTests: XCTestCase {
         XCTAssertTrue(a.model.pairings.isEmpty && b.model.pairings.isEmpty)
     }
 
+    func test_calmForSupportWhenNothingWaits() async throws {
+        let a = try await w.peer("Alice")
+        await a.model.refresh()
+        XCTAssertTrue(a.model.calmForSupport)
+    }
+
     func test_chatRequestTerminateAndUnread() async throws {
         let a = try await w.peer("Alice"), b = try await w.peer("Bob")
         try await w.pair(a, b, aliasOfB: "bob", aliasOfA: "alice")
@@ -72,6 +78,7 @@ final class ModelTests: XCTestCase {
         // first run baselines what already exists, so the request counts through its state, not as unread
         XCTAssertEqual(a.model.attention.map(\.info.id), [id])
         XCTAssertEqual(a.model.attentionCount, 1)
+        XCTAssertFalse(a.model.calmForSupport, "an unanswered request is not a calm moment for a tip card")
 
         a.model.windowVisible = true
         a.model.select(chat: id)

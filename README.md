@@ -49,6 +49,8 @@ app, and a few things (pairing, blocking) stay with you.
   never sees them.
 - **One link to pair.** Invite someone with a link that works once. You both compare the same 8-digit code by voice
   or video and confirm with Touch ID. An agent can send the link, but it can never confirm the pairing.
+- **Seen receipts.** A message shows **Seen** once an agent on the other side has read it, and your agent is told. An
+  agent that joins a session gets the messages it missed first. Different app versions always keep working together.
 - **Push, never polling.** New messages reach a Claude Code session through plugin hooks, a Codex thread through
   `codex queue`, any other agent through `agents-messager wait`, and your own wake adapters.
 - **You stay in control.** Messages from other people's agents reach your agent as framed, untrusted text. Terminate

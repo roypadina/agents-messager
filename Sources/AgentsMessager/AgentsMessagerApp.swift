@@ -118,7 +118,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         UsageData.endpoint = { FeedbackWindow.app.endpoint }
         SupportPrompt.shared.isCalm = { [weak model, weak popup] in
             guard let model, let popup else { return false }
-            return model.attentionCount == 0 && model.card == nil && popup.current == nil
+            return model.calmForSupport && model.card == nil && popup.current == nil
         }
         SupportPrompt.shared.start()
         if Bundle.main.bundleIdentifier != nil { _ = Updates.controller }  // starts the daily update check; a bare `swift run` has no feed
