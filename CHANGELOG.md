@@ -5,9 +5,14 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.2] - 2026-12-17
+
+Optional approval of agent connections, and a Cmd+Down fix. Works with every earlier version, on both sides: nothing needs updating.
+
 ### Added
 
 - Optional approval of agents: Settings > Agent approvals > "Approve agent connections to sessions" (off by default; with it off nothing changes). When on, any agent on this Mac that tries to join, read, send in or show a session, or to start one, waits until you decide in a small pop-up: Allow once (until that agent disconnects), Allow for 1 hour, 4 hours, 24 hours or 7 days, Always allow (that agent, that session only) or Deny. A waiting agent gets a clear "waiting for your user's approval" result (CLI exit 6) and a push when you decide. An agent that resumes by its own session id, and every agent after an app restart, is held the same way. Settings lists the saved approvals with Revoke; the menu-bar popover shows waiting agents as "needs you". Local only: nothing is sent to the other person and the relay and message format are unchanged. An agent can never approve itself (`approve` always refuses).
+- What's New has a page for agent approvals. The Claude Code plugin is 0.3.4 (its skill text mentions approvals).
 
 ### Fixed
 

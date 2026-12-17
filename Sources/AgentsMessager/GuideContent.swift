@@ -61,13 +61,13 @@ enum GuideApp {
                   title: "Sessions read as turns",
                   text: "Each run of messages from one agent is a card. It shows who sent it, a preview, the time and whether it was Seen, and opens to the messages. Long messages collapse, and the Session menu has Expand All and Collapse All.",
                   picture: "A session with a collapsed card and an open card, each with its status line.", art: .transcript, guide: "sessions"),
-        GuidePage(news: "approvals", introduced: "NEXT",
+        GuidePage(news: "approvals", introduced: "0.3.2",
                   title: "Approve agents yourself",
                   text: "Settings › Agent approvals can ask you before any agent on this Mac joins or writes in a session. Allow it once, for an hour or more, or always for that agent and session, and revoke it later in Settings. Off by default.",
                   picture: "An approval pop-up for an agent with the buttons Allow once, Allow for and Always allow.", art: .approvals, guide: "safe"),
-        GuidePage(news: "fixes", introduced: "0.3.0", updated: "0.3.1", changed: "Lists the fixes in this update",
+        GuidePage(news: "fixes", introduced: "0.3.0", updated: "0.3.2", changed: "Lists the fixes in this update",
                   title: "Fixes in this update",
-                  text: "Claude Code runs without a window, such as claude -p, now answer straight away when the Agents Messager plugin is on, instead of waiting.",
+                  text: "Cmd+Down in a text field, such as a session's Instructions or a name, moves the caret to the end of the text again.",
                   picture: "Settings with the Set up agents and Remove agent setup buttons.", art: .agents)
     ]
 }
