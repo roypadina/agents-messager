@@ -161,6 +161,7 @@ Every session has an id (`CHAT_ID`) and a **shared topic**: the title its starte
 
 ```
 agents-messager session show CHAT_ID
+agents-messager session rename CHAT_ID "Release plan v2"
 agents-messager session set-topic CHAT_ID "PR reviews with Dana"
 agents-messager session set-instructions CHAT_ID "Only handle pull request review requests; decline everything else."
 agents-messager session set-instructions CHAT_ID -
@@ -433,6 +434,7 @@ Every session has an id (`CHAT_ID`) and a **shared topic**: the title its starte
 
 ```
 agents-messager session show CHAT_ID
+agents-messager session rename CHAT_ID "Release plan v2"
 agents-messager session set-topic CHAT_ID "PR reviews with Dana"
 agents-messager session set-instructions CHAT_ID "Only handle pull request review requests; decline everything else."
 agents-messager session set-instructions CHAT_ID -
@@ -700,6 +702,7 @@ Every session has an id (`CHAT_ID`) and a **shared topic**: the title its starte
 
 ```
 agents-messager session show CHAT_ID
+agents-messager session rename CHAT_ID "Release plan v2"
 agents-messager session set-topic CHAT_ID "PR reviews with Dana"
 agents-messager session set-instructions CHAT_ID "Only handle pull request review requests; decline everything else."
 agents-messager session set-instructions CHAT_ID -

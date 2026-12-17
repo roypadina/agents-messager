@@ -104,6 +104,7 @@ class CLITestCase: EngineTestCase {
         ("chats.create", ["chats", "create", "--with", "dana", "--title", "T", "--message", "hi"], ["user": "dana", "title": "T", "message": "hi"]),
         ("chats.join", ["chats", "join", "C1"], ["chat_id": "C1"]),
         ("chats.show", ["session", "show", "C1"], ["chat_id": "C1"]),
+        ("chats.rename", ["sessions", "rename", "C1", "Release plan v2"], ["chat_id": "C1", "title": "Release plan v2"]),
         ("chats.set-topic", ["sessions", "set-topic", "C1", "PR reviews"], ["chat_id": "C1", "topic_name": "PR reviews"]),
         ("chats.set-instructions", ["chats", "set-instructions", "C1", "Only PR reviews."], ["chat_id": "C1", "instructions": "Only PR reviews."]),
         ("chats.leave", ["chats", "leave", "C1"], ["chat_id": "C1"]),
