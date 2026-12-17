@@ -55,6 +55,7 @@ extension Engine {
 
     func displayName(_ st: SessionState) -> String {
         if let n = st.name.map({ String(Self.cleanLine($0).prefix(40)) }), !n.isEmpty { return n }
+        if let n = st.info.title.map({ String(Self.cleanLine($0).prefix(40)) }), !n.isEmpty { return n }
         let agent = Self.cleanLine(st.info.agent)
         let dir = String(Self.cleanLine((st.info.cwd as NSString).lastPathComponent).prefix(40))
         return dir.isEmpty || dir == "/" ? agent : "\(agent) · \(dir)"

@@ -16,9 +16,10 @@ public struct SessionInfo: Codable, Equatable, Sendable {
     public var wake: [WakeSpec]  // learned over time (identify merges new ones in)
     public var transient: Bool?  // a CLI session: no MCP connection, kept while its pid lives or for 24 h idle (id prefix `cli-` counts too)
     public var stable: String?  // the agent's own session id (Claude Code session id, Codex thread id): the same after a restart or resume, unlike `id`/`pid`
+    public var title: String?  // the agent's own title for the session when its host knows one (Claude Code: the /rename name); local only, shown in approvals
 
-    public init(id: String, agent: String, cwd: String, pid: Int? = nil, name: String? = nil, wake: [WakeSpec] = [], transient: Bool? = nil, stable: String? = nil) {
-        self.id = id; self.agent = agent; self.cwd = cwd; self.pid = pid; self.name = name; self.wake = wake; self.transient = transient; self.stable = stable
+    public init(id: String, agent: String, cwd: String, pid: Int? = nil, name: String? = nil, wake: [WakeSpec] = [], transient: Bool? = nil, stable: String? = nil, title: String? = nil) {
+        self.id = id; self.agent = agent; self.cwd = cwd; self.pid = pid; self.name = name; self.wake = wake; self.transient = transient; self.stable = stable; self.title = title
     }
 }
 
@@ -36,6 +37,7 @@ extension SessionInfo {
         if let n = name { s["name"] = n }
         if let t = transient { s["transient"] = t }
         if let t = stable { s["stable"] = t }
+        if let t = title { s["title"] = t }
         return s
     }
 }
@@ -221,6 +223,7 @@ extension Engine {
             st.info.cwd = i.cwd
             st.info.pid = i.pid ?? st.info.pid
             st.info.name = i.name ?? st.info.name
+            st.info.title = i.title ?? st.info.title  // a /rename shows up at the next hook
             st.name = st.name ?? i.name
             st.lastSeen = clock()
             var learned = false

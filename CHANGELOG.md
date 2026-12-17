@@ -5,6 +5,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- The approval pop-up, the menu-bar "needs you" rows and Settings > Agent approvals now say which session is asking: its name (for Claude Code, the session's `/rename` title, which the plugin hooks pick up) and its session id, with a Copy ID button. Agents with no name of their own still show agent and folder.
+
 ### Fixed
 
 - After an agent resumed, Claude Code showed a "blocking error" turn (and sometimes a plain Stop message) holding your private topic name and instructions for its sessions. They now reach the agent once, quietly, as session-start context. A later change you make to them still reaches the agent right away, and agents without the plugin hooks (Codex, `agents-messager wait`) get them as before. Needs the new plugin hooks for the quiet path; an older plugin keeps the old behaviour, so nothing breaks in either direction.

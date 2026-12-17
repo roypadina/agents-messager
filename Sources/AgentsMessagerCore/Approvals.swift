@@ -25,6 +25,7 @@ public struct ApprovalRequest: Equatable, Sendable, Identifiable {
     public let with: String  // local name of the other person
     public let remembers: Bool  // "Always" and timed approvals survive an app restart (the agent has its own session id)
     public let at: Date
+    public let stable: String?  // the agent's own session id (Claude Code session id, Codex thread id), when it has one: tells sessions of one folder apart
 }
 
 /// A timed or "always" approval, for the Settings list.
@@ -37,6 +38,7 @@ public struct SavedApproval: Equatable, Sendable, Identifiable {
     public let with: String
     public let until: Date?  // nil = always
     public let remembers: Bool  // false: tied to a process, forgotten when it ends or the app quits
+    public let stable: String?  // the agent's own session id; nil for approvals saved before it was kept
 }
 
 /// A tool named a session its agent may not use yet (or was refused). The reply is immediate; the app tells the agent when it is decided.
@@ -55,6 +57,7 @@ struct ApprovalGrant: Codable, Equatable {
     var until: Int64?  // ms; nil = always
     var at: Int64
     var ephemeral: Bool?
+    var stable: String?  // optional: older records have none
 }
 
 /// `<home>/approvals.json`: its own file, so an older version's settings save can never drop it and an older version ignores it.
@@ -134,7 +137,7 @@ extension Engine {
     func request(_ st: SessionState, token: String, chat: String?, topic: String, with: String) -> ApprovalRequest {
         if let r = requests.values.first(where: { $0.sessionId == st.info.id && $0.token == token }) { return r }
         let r = ApprovalRequest(id: UUID().uuidString, sessionId: st.info.id, token: token, agent: st.info.wireLabel, name: displayName(st), cwd: st.info.cwd,
-                                chatId: chat, topic: topic, with: with, remembers: !Self.agentKey(st.info).ephemeral, at: clock())
+                                chatId: chat, topic: topic, with: with, remembers: !Self.agentKey(st.info).ephemeral, at: clock(), stable: st.info.stable)
         requests[r.id] = r
         onChange?()
         return r
@@ -234,7 +237,7 @@ extension Engine {
     private func addGrant(_ st: SessionState, chat: String, until: Int64?) {
         let k = Self.agentKey(st.info)
         grants.removeAll { $0.key == k.key && $0.chat == chat }
-        grants.append(ApprovalGrant(id: UUID().uuidString, key: k.key, chat: chat, agent: st.info.wireLabel, name: displayName(st), until: until, at: nowMs, ephemeral: k.ephemeral ? true : nil))
+        grants.append(ApprovalGrant(id: UUID().uuidString, key: k.key, chat: chat, agent: st.info.wireLabel, name: displayName(st), until: until, at: nowMs, ephemeral: k.ephemeral ? true : nil, stable: st.info.stable))
         try? saveApprovals()
     }
 
@@ -252,7 +255,7 @@ extension Engine {
             guard g.until.map({ $0 > now }) ?? true, let ch = s.chats[g.chat] else { return nil }
             let alias = s.connections[ch.with].map { $0.alias.isEmpty ? $0.name : $0.alias } ?? "removed"
             return SavedApproval(id: g.id, agent: g.agent, name: g.name, chatId: g.chat, topic: ch.topicName ?? ch.info.title, with: alias,
-                                 until: g.until.map { Date(timeIntervalSince1970: Double($0) / 1000) }, remembers: g.ephemeral != true)
+                                 until: g.until.map { Date(timeIntervalSince1970: Double($0) / 1000) }, remembers: g.ephemeral != true, stable: g.stable ?? (g.ephemeral == true ? nil : String(g.key.drop { $0 != "|" }.dropFirst())))
         }
     }
 

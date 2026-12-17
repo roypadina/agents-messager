@@ -408,4 +408,52 @@ final class ApprovalTests: EngineTestCase {
         let after = await rings(b, s)
         XCTAssertTrue(after.isEmpty, "\(after)")
     }
+
+    // MARK: which session is asking
+
+    func testRequestAndSavedApprovalNameTheSessionAndCarryItsId() async throws {
+        let (_, b, chat) = try await setup()
+        var s = claude("sb", stable: "02424293-ee3e-4f20-8b4d-7f4757c17f00")
+        s.title = "pr-reviews-coordinator"
+        await b.e.hello(s)
+        await expectWait(b, chat, "sb")
+        let r = try await req(b)
+        XCTAssertEqual(r.name, "pr-reviews-coordinator", "the agent's own title, not just agent + folder")
+        XCTAssertEqual(r.stable, "02424293-ee3e-4f20-8b4d-7f4757c17f00")
+        XCTAssertEqual(SessionInfo(wire: s.wire)?.title, "pr-reviews-coordinator", "the title travels on the socket session object")
+        try await b.e.decideApproval(id: r.id, .always)
+        let saved = try await savedFirst(b)
+        XCTAssertEqual(saved.name, "pr-reviews-coordinator"); XCTAssertEqual(saved.stable, "02424293-ee3e-4f20-8b4d-7f4757c17f00")
+    }
+
+    func testWithoutATitleTheNameIsTheOldAgentAndFolderAndAUserNameWins() async throws {
+        let (_, b, chat) = try await setup()
+        await b.e.hello(claude("sb", stable: nil))
+        await expectWait(b, chat, "sb")
+        let r = try await req(b)
+        XCTAssertEqual(r.name, "claude · agents-messager-test"); XCTAssertNil(r.stable)
+        var named = claude("sc", stable: "t-2"); named.title = "from the title"; named.name = "set by the user"
+        await b.e.hello(named)
+        await expectWait(b, chat, "sc")
+        let n = await b.e.approvalRequests().first { $0.sessionId == "sc" }
+        XCTAssertEqual(n?.name, "set by the user")
+    }
+
+    func testAnOlderSavedGrantWithoutTheIdStillShowsItFromItsKey() throws {
+        let g = try JSONDecoder().decode(ApprovalGrant.self, from: Data(#"{"id":"1","key":"claude|abc-123","chat":"c","agent":"claude","name":"n","at":1}"#.utf8))
+        XCTAssertNil(g.stable)
+    }
+
+    func testTitleReadFromTheEndOfATranscriptNewestCustomFirst() throws {
+        let f = NSTemporaryDirectory() + "t-\(UUID().uuidString).jsonl"
+        defer { try? FileManager.default.removeItem(atPath: f) }
+        let big = String(repeating: #"{"type":"user","message":"x"}"# + "\n", count: 200)
+        try (#"{"type":"ai-title","aiTitle":"generated"}"# + "\n" + big + #"{"type":"custom-title","customTitle":"old name"}"# + "\n" + big
+             + #"{"type":"custom-title","customTitle":"my\nname"}"# + "\n" + big).write(toFile: f, atomically: true, encoding: .utf8)
+        XCTAssertEqual(Hooks.sessionTitle(transcript: f, tail: 100_000), "my name")
+        try (#"{"type":"ai-title","aiTitle":"generated"}"# + "\n" + big).write(toFile: f, atomically: true, encoding: .utf8)
+        XCTAssertEqual(Hooks.sessionTitle(transcript: f), "generated")
+        XCTAssertEqual(Hooks.sessionTitle(transcript: f, tail: 1_000, head: 100_000), "generated", "title only at the start of a long file")
+        XCTAssertNil(Hooks.sessionTitle(transcript: "/nonexistent/x.jsonl"))
+    }
 }

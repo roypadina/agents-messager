@@ -223,7 +223,8 @@ extension SessionInfo {
         }
         self.init(id: id, agent: agent, cwd: s["cwd"] as? String ?? "", pid: (s["pid"] as? NSNumber)?.intValue,
                   name: (s["name"] as? String).map { String($0.prefix(100)) }, wake: wake, transient: s["transient"] as? Bool,
-                  stable: (s["stable"] as? String).flatMap { (1...200).contains($0.count) ? $0 : nil })
+                  stable: (s["stable"] as? String).flatMap { (1...200).contains($0.count) ? $0 : nil },
+                  title: (s["title"] as? String).map { String($0.prefix(100)) })
     }
 
     /// Claude sessions are keyed by the claude process while it lives (the session_id changes on /clear inside one process, the pid does not);

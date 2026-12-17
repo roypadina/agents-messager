@@ -6,6 +6,9 @@ enum ApprovalText {
     static func until(_ d: Date?) -> String { d.map { "until " + $0.formatted(date: .abbreviated, time: .shortened) } ?? "always" }
     /// The agent's folder as the user knows it: home as ~.
     static func folder(_ cwd: String) -> String { (plain(cwd) as NSString).abbreviatingWithTildeInPath }
+    /// The first 8 characters of the agent's own session id, for rows and lists; the whole id is in the pop-up (hover) and Copy ID.
+    static func shortId(_ id: String?) -> String { id.map { String(plain($0).prefix(8)) } ?? "no session id" }
+    static func copy(_ id: String) { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(id, forType: .string) }
     static let durations: [(label: String, seconds: TimeInterval)] = [("1 hour", 3600), ("4 hours", 4 * 3600), ("24 hours", 86_400), ("7 days", 7 * 86_400)]
 }
 
@@ -32,6 +35,14 @@ struct ApprovalCardView: View {
                 Text(isNew ? "\(plain(request.name)) wants to start a session" : "\(plain(request.name)) wants to use a session").font(.headline)
                 Text("\u{201C}\(plain(request.topic))\u{201D} with \(plain(request.with))").lineLimit(2)
                 Text("\(plain(request.agent)) · \(ApprovalText.folder(request.cwd))").font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
+                HStack(spacing: 6) {
+                    if let id = request.stable {
+                        Text("Session ID \(ApprovalText.shortId(id))").font(.caption.monospaced()).foregroundStyle(.secondary).help(plain(id))
+                        Button("Copy ID") { ApprovalText.copy(id) }.buttonStyle(.link).font(.caption)
+                    } else {
+                        Text("This agent has no session id of its own.").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
             }
             HStack {
                 Button("Allow once") { decide(.once) }.buttonStyle(.borderedProminent).tint(Theme.accentFill)

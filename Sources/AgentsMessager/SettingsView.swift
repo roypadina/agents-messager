@@ -42,8 +42,10 @@ struct SettingsView: View {
                                 Text("\(plain(a.name)) in \u{201C}\(plain(a.topic))\u{201D}").lineLimit(2)
                                 Text("\(plain(a.agent)) · with \(plain(a.with)) · \(ApprovalText.until(a.until))" + (a.remembers ? "" : " · until the agent stops"))
                                     .font(.caption).foregroundStyle(.secondary)
+                                if let id = a.stable { Text("Session ID \(plain(id))").font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled).lineLimit(1) }
                             }
                             Spacer()
+                            if let id = a.stable { Button("Copy ID") { ApprovalText.copy(id) } }
                             Button("Revoke") { Task { await model.revoke(a.id) } }
                         }
                     }

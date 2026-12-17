@@ -59,7 +59,10 @@ struct StatusPanelView: View {
                     Image(systemName: "hand.raised").foregroundStyle(Color.accentColor).frame(width: 20)
                     VStack(alignment: .leading, spacing: 1) {
                         Text(model.approvals.count == 1 ? "An agent needs your approval" : "\(model.approvals.count) agents need your approval").fontWeight(.semibold)
-                        Text("Only you can allow it.").font(.caption).foregroundStyle(.secondary)
+                        ForEach(model.approvals.prefix(3)) { r in
+                            Text("\(plain(r.name)) · \(ApprovalText.shortId(r.stable))").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                        if model.approvals.count > 3 { Text("+\(model.approvals.count - 3) more").font(.caption).foregroundStyle(.secondary) }
                     }
                     Spacer()
                     Image(systemName: "chevron.right").foregroundStyle(.tertiary)

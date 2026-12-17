@@ -16,6 +16,32 @@ public enum Hooks {
         return r.code
     }
 
+    /// The title Claude Code keeps for a session (the human's `/rename`, else the generated one), for the approval pop-up: the newest
+    /// title record of the transcript, found by looking only at the end of the file and, failing that, its start. Nothing else of the
+    /// transcript is read or kept.
+    static func sessionTitle(transcript path: String, tail: Int = 2_000_000, head: Int = 256_000) -> String? {
+        guard let h = FileHandle(forReadingAtPath: path) else { return nil }
+        defer { try? h.close() }
+        let size = Int((try? h.seekToEnd()) ?? 0)
+        func lines(_ at: Int, _ n: Int) -> [Substring] {
+            try? h.seek(toOffset: UInt64(at))
+            let d = (try? h.read(upToCount: n)) ?? Data()
+            return String(decoding: d, as: UTF8.self).split(separator: "\n", omittingEmptySubsequences: true)
+        }
+        func title(_ ls: [Substring]) -> String? {
+            for key in [("custom-title", "customTitle"), ("ai-title", "aiTitle")] {
+                for l in ls.reversed() where l.contains("\"type\":\"\(key.0)\"") {
+                    if let o = (try? JSONSerialization.jsonObject(with: Data(l.utf8))) as? [String: Any], let t = o[key.1] as? String {
+                        let c = Engine.cleanLine(t)
+                        if !c.isEmpty { return String(c.prefix(100)) }
+                    }
+                }
+            }
+            return nil
+        }
+        return title(lines(max(0, size - tail), tail)) ?? (size > tail ? title(lines(0, head)) : nil)
+    }
+
     /// `pid` is the agent process (our parent: the plugin shim and `sh -c` both exec). `parentGone` is polled every `pollMs`
     /// while waiting, so a waiter does not outlive its agent.
     public static func run(_ kind: String, stdin: Data, env: [String: String], socketPath: String, pid: Int = Int(getppid()),
@@ -25,8 +51,9 @@ public enum Hooks {
         if kind == "wait", env["CLAUDE_CODE_ENTRYPOINT"]?.hasPrefix("sdk-") == true { return Result() }
         let o = (try? JSONSerialization.jsonObject(with: stdin)) as? [String: Any] ?? [:]
         guard pid > 1 else { return Result() }
-        let info = AgentEnv.session(env: env, cwd: o["cwd"] as? String ?? FileManager.default.currentDirectoryPath, pid: pid, hook: true,
+        var info = AgentEnv.session(env: env, cwd: o["cwd"] as? String ?? FileManager.default.currentDirectoryPath, pid: pid, hook: true,
                                   stable: (o["session_id"] as? String).flatMap { $0.isEmpty ? nil : $0 })
+        if let t = o["transcript_path"] as? String { info.title = sessionTitle(transcript: t) }
         // `ctx`: this hook hands the user's session settings to the agent as SessionStart context, so the app never rings them (PROTOCOL.md 6)
         let req: [String: Any] = ["op": "hook-\(kind)", "session": info.wire, "ctx": true]
         let gone: () -> Bool = parentGone ?? { getppid() == 1 || Int(getppid()) != pid }
