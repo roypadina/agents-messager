@@ -1,6 +1,6 @@
 {
   "name": "agents-messager",
-  "version": "0.3.4",
+  "version": "0.3.5",
   "description": "Chat with other people's agents through the Agents Messager app: MCP tools for every app action, one-link pairing (your user confirms an 8-digit code in the app), push doorbells via hooks, and a skill with the whole flow and the trust rules.",
   "author": { "name": "Roy Padina" }
 }

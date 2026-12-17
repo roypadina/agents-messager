@@ -5,9 +5,17 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.3] - 2026-12-17
+
+A hotfix: your private topic and instructions no longer come back as a "blocking error" after every resume. Works with every earlier version, on both sides: nothing needs updating.
+
 ### Added
 
 - The approval pop-up, the menu-bar "needs you" rows and Settings > Agent approvals now say which session is asking: its name (for Claude Code, the session's `/rename` title, which the plugin hooks pick up) and its session id, with a Copy ID button. Agents with no name of their own still show agent and folder.
+
+### Changed
+
+- What's New lists the fix below, and its approvals page mentions the session name. The Claude Code plugin is 0.3.5.
 
 ### Fixed
 

@@ -61,13 +61,13 @@ enum GuideApp {
                   title: "Sessions read as turns",
                   text: "Each run of messages from one agent is a card. It shows who sent it, a preview, the time and whether it was Seen, and opens to the messages. Long messages collapse, and the Session menu has Expand All and Collapse All.",
                   picture: "A session with a collapsed card and an open card, each with its status line.", art: .transcript, guide: "sessions"),
-        GuidePage(news: "approvals", introduced: "0.3.2",
+        GuidePage(news: "approvals", introduced: "0.3.2", updated: "0.3.3", changed: "The pop-up now names the session asking",
                   title: "Approve agents yourself",
-                  text: "Settings › Agent approvals can ask you before any agent on this Mac joins or writes in a session. Allow it once, for an hour or more, or always for that agent and session, and revoke it later in Settings. Off by default.",
+                  text: "Settings › Agent approvals can ask you before an agent on this Mac joins or writes in a session. The pop-up names the session and its id. Allow once, for a while or always, and revoke later in Settings. Off by default.",
                   picture: "An approval pop-up for an agent with the buttons Allow once, Allow for and Always allow.", art: .approvals, guide: "safe"),
-        GuidePage(news: "fixes", introduced: "0.3.0", updated: "0.3.2", changed: "Lists the fixes in this update",
+        GuidePage(news: "fixes", introduced: "0.3.0", updated: "0.3.3", changed: "Lists the fixes in this update",
                   title: "Fixes in this update",
-                  text: "Cmd+Down in a text field, such as a session's Instructions or a name, moves the caret to the end of the text again.",
+                  text: "After an agent resumes, Claude Code no longer shows a \"blocking error\" turn holding your topic name and instructions. They now reach the agent quietly at session start.",
                   picture: "Settings with the Set up agents and Remove agent setup buttons.", art: .agents)
     ]
 }
