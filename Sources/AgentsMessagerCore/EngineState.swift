@@ -55,9 +55,15 @@ public struct Chat: Codable, Equatable, Sendable {
     public var createdAt: Int64
     public var topicName: String?  // my own label for the shared topic (`info.title`); local only, never on the wire
     public var instructions: String?  // my user's instructions for the agents of this session; local only, never on the wire
+    public var sharedTitle: String?  // the shared topic after a rename (either side); `info.title` stays as created: it is part of the chat id
+    public var sharedTitleAt: Int64?  // `ts` of the rename frame that set it; the newest wins, ties by `sharedTitleId`
+    public var sharedTitleId: String?
     public var messages: [ChatMsg] = []  // never in the snapshot record: rebuilt from `in` / `out`
 
-    enum CodingKeys: String, CodingKey { case info, with, state, reason, closedByMe, firstFrom, createdAt, topicName, instructions }
+    /// The shared topic to show and say: the renamed one, else the one the session was started with.
+    public var title: String { sharedTitle ?? info.title }
+
+    enum CodingKeys: String, CodingKey { case info, with, state, reason, closedByMe, firstFrom, createdAt, topicName, instructions, sharedTitle, sharedTitleAt, sharedTitleId }
 }
 
 enum InvState: String, Codable { case waiting, inUse, used, dead, conflict, revoked, expired }

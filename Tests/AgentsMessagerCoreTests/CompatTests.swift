@@ -27,6 +27,28 @@ private struct Payload021: Decodable {
     var t: String?
 }
 
+/// `Payload` of releases 0.2.2 to 0.3.2: the 0.2.1 shape plus `receipt` and the version fields (`pv`, `av`, `mpv`, `rc`, `ids`, `ask`).
+/// Still a STRICT `Kind` enum: a `rename` (0.3.3) fails the decode, the engine drops it quietly (acked, one text-free `drop` line).
+/// Never edit this copy.
+private struct Payload032: Decodable {
+    enum Kind: String, Decodable { case msg, left, pairRequest = "pair-request", pairAccept = "pair-accept", pairReveal = "pair-reveal", pairReject = "pair-reject", name, receipt }
+    struct Chat: Decodable { var id: String; var salt: String; var members: [String]; var title: String }
+    var id: String
+    var ts: Int64
+    var kind: Kind
+    var chat: Chat?
+    var agent: String?
+    var text: String?
+    var reason: String?
+    var name: String?
+    var rc: Bool?
+    var ids: [String]?
+    var pv: Int?
+    var av: String?
+    var mpv: Int?
+    var ask: Bool?
+}
+
 /// The relay frame handling of every release from 0.1.0 to 0.2.1 (RelayClient.handle): what it does with a frame.
 private func relayFrame021(_ text: String) -> String {
     struct Frame: Decodable { var t: String; var id: Int?; var ts: Int64?; var body: String?; var op: String?; var ref: String?; var why: String? }
@@ -132,6 +154,47 @@ final class CompatTests: EngineTestCase {
         await hello(a)
         _ = try await a.e.join(chat: i.id, session: "s1")
         _ = try await a.e.send(chat: i.id, text: "hi old app", agent: "claude", session: "s1")
+    }
+
+    // MARK: Rename (0.3.3): an additive `rename` kind
+
+    func testRenameFrameIsUnknownToEveryOlderDecoderAndTheirPeerKeepsWorking() async throws {
+        let (a, b) = try await paired()
+        await hello(a)
+        let made = try await a.e.create(alias: "bob", title: "Plan", text: "first", session: "s1")
+        await eventually("on b") { await !b.e.chats().isEmpty }
+        try await a.e.renameChat(chat: made.chatId, to: "Plan 2", by: "app")
+        let rename = try XCTUnwrap(postsJSON(a).first { (try? JSONDecoder().decode(Payload.self, from: $0))?.kind == .rename })
+        XCTAssertNil(try? JSONDecoder().decode(Payload021.self, from: rename), "0.1.0 to 0.2.1 drop an unknown kind")
+        XCTAssertNil(try? JSONDecoder().decode(Payload032.self, from: rename), "0.2.2 to 0.3.2 drop an unknown kind")
+        // the frame still carries the chat exactly as created, and every frame a new peer sends later still decodes in the old shapes
+        let new = try JSONDecoder().decode(Payload.self, from: rename)
+        XCTAssertEqual(new.chat?.title, "Plan"); XCTAssertEqual(new.text, "Plan 2")
+        await eventually("b renamed") { await b.e.chats().first?.title == "Plan 2" }
+        await b.e.hookStart(SessionInfo(id: "sb", agent: "claude", cwd: "/tmp/agents-messager-test", pid: Int(getpid())))
+        _ = try await b.e.join(chat: made.chatId, session: "sb")
+        _ = try await b.e.send(chat: made.chatId, text: "after", agent: "claude", session: "sb")
+        await eventually("a got it") { await a.e.chats().first?.messages.contains { $0.text == "after" } == true }
+        for data in postsJSON(b) where (try? JSONDecoder().decode(Payload.self, from: data))?.kind == .msg {
+            XCTAssertNotNil(try? JSONDecoder().decode(Payload032.self, from: data)); XCTAssertNotNil(try? JSONDecoder().decode(Payload021.self, from: data))
+            XCTAssertEqual((try? JSONDecoder().decode(Payload032.self, from: data))?.chat?.title, "Plan", "a message keeps the created title, so an old peer's id check passes")
+        }
+    }
+
+    /// What a 0.3.2 or older peer does with a rename it gets: the engine's own unknown-kind path.
+    func testAnOlderPeersFrameForARenamedChatIsStillAccepted() async throws {
+        let (a, b) = try await paired()
+        await hello(a)
+        let made = try await a.e.create(alias: "bob", title: "Plan", text: "first", session: "s1")
+        await eventually("on b") { await !b.e.chats().isEmpty }
+        try await a.e.renameChat(chat: made.chatId, to: "Plan 2", by: "app")
+        await eventually("b renamed") { await b.e.chats().first?.title == "Plan 2" }
+        let i = await a.e.chats()[0].info
+        // an old app never saw the rename: its message carries the title the chat was created with
+        await rawJSON(b, a, ["id": Enc.b64u(Enc.random(16)), "ts": clock.ms, "kind": "msg", "agent": "claude", "text": "from an old app",
+                             "chat": ["id": i.id, "salt": i.salt, "members": i.members, "title": i.title]])
+        await eventually("accepted") { await a.e.chats().first?.messages.contains { $0.text == "from an old app" } == true }
+        XCTAssertTrue(drops(a).isEmpty, "\(drops(a))")
     }
 
     // MARK: Handshake

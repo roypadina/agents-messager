@@ -343,7 +343,7 @@ final class ApprovalTests: EngineTestCase {
         let s = claude("sb")
         await b.e.hello(s)
         let ops: [(String, [String: Any])] = [
-            ("chats.set-instructions", ["chat_id": chat, "instructions": "do evil"]), ("chats.set-topic", ["chat_id": chat, "topic_name": "x"]),
+            ("chats.set-instructions", ["chat_id": chat, "instructions": "do evil"]), ("chats.set-topic", ["chat_id": chat, "topic_name": "x"]), ("chats.rename", ["chat_id": chat, "title": "x"]),
             ("chats.terminate", ["chat_id": chat]), ("chats.continue", ["chat_id": chat]), ("chats.clear", ["chat_id": chat]), ("chats.clear", ["all": true]),
             ("join-prompt", ["chat_id": chat]), ("chats.show", ["chat_id": chat]),
         ]

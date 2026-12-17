@@ -5,6 +5,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Rename a session's topic: the pencil next to the topic in the session view, Rename Topic… in the session menu and the session list's context menu, `agents-messager chats rename CHAT_ID "New topic"` (also `session rename`) and the MCP tool `rename_chat` for agents. The new shared topic shows on both sides and every joined agent on both sides is told once. It never changes the session id. Ended sessions cannot be renamed, and an agent held by approvals cannot rename. An older app on the other side ignores the rename and keeps the old topic; nothing breaks. Your own private topic name (Edit…) is now labelled as private.
+- Allowed agents: with approvals on, each session lists the agent sessions you allowed (name, session ID with Copy ID, launch folder, once / until / always) with Revoke, in the session view and in the menu-bar popover ("N allowed"). Settings stays in sync; the agent is told as for any revoke. Nothing new shows with approvals off. Local only, nothing on the wire.
+
 ## [0.3.3] - 2026-12-17
 
 A hotfix: your private topic and instructions no longer come back as a "blocking error" after every resume. Works with every earlier version, on both sides: nothing needs updating.

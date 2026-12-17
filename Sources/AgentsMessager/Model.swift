@@ -57,6 +57,9 @@ final class AppModel: ObservableObject {
     @Published private(set) var chatOverviews: [ChatOverview] = []  // per chat: connected agents (presence), active, unreadUnattended
     @Published private(set) var sessionList: [SessionOverview] = []  // every session with its display name and connected flag
     @Published private(set) var approvals: [ApprovalRequest] = []  // agents waiting for the user (the optional approval setting)
+    @Published private(set) var approvalsOn = false  // the optional approval setting: the allowed-agents list exists only while it is on
+    @Published private(set) var allowed: [AllowedAgent] = []  // agent sessions the user approved, for every open session
+    @Published var renaming: String?  // chat id whose shared topic the user is renaming (the sheet in the session view)
     @Published private(set) var hiddenApprovals = Set<String>()  // pop-up closed with Later: still pending, still "needs you"
     @Published private(set) var alerts: [AlertInfo] = []  // warnings (conflict, late use, ...) until dismissed
     @Published private(set) var compat = CompatReport()  // version problems: this app must be updated, or a connection's app is out of date
@@ -112,6 +115,9 @@ final class AppModel: ObservableObject {
         sessionList = await engine.sessionList()
         alerts = await engine.alerts()
         approvals = await engine.approvalRequests()
+        approvalsOn = await engine.approvalsEnabled
+        allowed = await engine.allowedAgents()
+        await approvalsChanged()
         hiddenApprovals.formIntersection(approvals.map(\.id))
         compat = await engine.compat()
         audit = await engine.auditTrail()
@@ -201,6 +207,12 @@ final class AppModel: ObservableObject {
             await refresh()
             return true
         } catch { self.error = errorText(error); return false }
+    }
+
+    /// The shared topic, for both sides. Refused for an ended session or a connection that cannot send.
+    func renameShared(chat id: String, to title: String) async -> Bool {
+        do { try await engine.renameChat(chat: id, to: title, by: "app"); await refresh(); return true }
+        catch { self.error = errorText(error); return false }
     }
 
     func terminate(_ id: String) async { await run { try await engine.terminate(chat: id) } }
@@ -306,6 +318,14 @@ final class AppModel: ObservableObject {
     func closeCard() { card = nil }
 
     // MARK: Agent approvals
+
+    /// Called after every refresh: the Settings list follows (set by the app).
+    var approvalsChanged: () async -> Void = {}
+    func allowed(in chat: String) -> [AllowedAgent] { allowed.filter { $0.chatId == chat } }
+    func revokeAllowed(_ a: AllowedAgent) async {
+        do { try await engine.revokeAllowed(id: a.id) } catch { self.error = errorText(error) }
+        await refresh()
+    }
 
     /// The request the pop-up shows: the oldest one the user has not sent away with Later.
     var approvalCard: ApprovalRequest? { approvals.first { !hiddenApprovals.contains($0.id) } }
@@ -501,7 +521,7 @@ final class PopupModel: ObservableObject {
         error = nil
         copied = false
         shown.insert(id)
-        current = Item(chatId: id, who: who, title: topicTitle(c.topicName, c.info.title), isRequest: c.state == .request)
+        current = Item(chatId: id, who: who, title: topicTitle(c.topicName, c.title), isRequest: c.state == .request)
         schedule(seconds()) { [weak self] in if self?.current?.chatId == id { self?.dismiss() } }  // a later pop-up is not cut short by this timer
     }
 

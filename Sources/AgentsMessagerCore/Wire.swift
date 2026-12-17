@@ -49,7 +49,7 @@ public struct ChatInfo: Codable, Equatable, Sendable {
 
 /// One struct for all kinds; which fields are required depends on `kind` (see `validate`).
 public struct Payload: Codable, Equatable {
-    public enum Kind: String, Codable { case msg, left, pairRequest = "pair-request", pairAccept = "pair-accept", pairReveal = "pair-reveal", pairReject = "pair-reject", name, receipt }
+    public enum Kind: String, Codable { case msg, left, pairRequest = "pair-request", pairAccept = "pair-accept", pairReveal = "pair-reveal", pairReject = "pair-reject", name, receipt, rename }
 
     public var id: String
     public var ts: Int64
@@ -125,6 +125,9 @@ public struct Payload: Codable, Equatable {
         case .receipt:
             try chat.unwrapped("chat").validate()
             guard let ids, (1...Self.maxReceiptIds).contains(ids.count), ids.allSatisfy({ Enc.fromB64u($0)?.count == 16 }) else { throw AMError("ids") }
+        case .rename:  // shared topic changed: `chat` is the chat as created (its title stays the id's input), `text` the new title
+            try chat.unwrapped("chat").validate()
+            guard let text, (1...200).contains(text.count), text.utf8.count <= 800 else { throw AMError("text") }
         case .name:
             guard let name, (1...100).contains(name.count), name.utf8.count <= 400 else { throw AMError("name") }
         case .pairReject:

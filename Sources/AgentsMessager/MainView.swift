@@ -112,7 +112,7 @@ struct ChatRow: View {
         let o = model.overview(chat.info.id), new = model.unread(chat)
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 6) {
-                Text(topicTitle(chat.topicName, chat.info.title)).fontWeight(new > 0 || chat.state == .request ? .semibold : .regular).lineLimit(1)
+                Text(topicTitle(chat.topicName, chat.title)).fontWeight(new > 0 || chat.state == .request ? .semibold : .regular).lineLimit(1)
                 Spacer(minLength: 0)
                 if new > 0 { CountBadge(n: new) }
             }
@@ -123,6 +123,9 @@ struct ChatRow: View {
                 ActivityLabel(overview: o, closed: chat.state == .closed).font(.caption)
             }
         }.padding(.vertical, 3)
+        .contextMenu {
+            Button("Rename Topic…") { model.selectedChat = chat.info.id; model.renaming = chat.info.id }.disabled(chat.state == .closed)
+        }
     }
 }
 
@@ -142,9 +145,14 @@ struct ChatDetail: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .top, spacing: 12) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(topicTitle(chat.topicName, chat.info.title)).font(.title2.bold()).textSelection(.enabled)
+                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                        Text(topicTitle(chat.topicName, chat.title)).font(.title2.bold()).textSelection(.enabled)
+                        Button { model.renaming = chat.info.id } label: { Image(systemName: "pencil") }
+                            .buttonStyle(.borderless).disabled(closed).help("Rename the shared topic for both sides")
+                            .accessibilityLabel("Rename topic")
+                    }
                     Text("With \(model.who(chat)) · \(stateText(chat))").foregroundStyle(.secondary)
-                    if chat.topicName != nil { Text("Shared topic: \(plain(chat.info.title))").font(.callout).foregroundStyle(.secondary).textSelection(.enabled) }
+                    if chat.topicName != nil { Text("Shared topic: \(plain(chat.title))").font(.callout).foregroundStyle(.secondary).textSelection(.enabled) }
                 }
                 Spacer()
                 actions
@@ -163,12 +171,16 @@ struct ChatDetail: View {
                 Spacer()
             }.font(.callout)
             InstructionsCard(chat: chat, edit: { editing = true })
+            if model.approvalsOn && !closed { AllowedAgentsCard(model: model, chat: chat.info.id) }
             Divider()
             TranscriptView(chat: chat, who: model.who(chat), dividerSeq: model.dividerSeq(chat.info.id), copy: { model.copy($0) })
         }
         .padding(16)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .sheet(isPresented: $editing) { SessionSettingsSheet(model: model, chat: chat, close: { editing = false }) }
+        .sheet(isPresented: Binding(get: { model.renaming == chat.info.id }, set: { if !$0 { model.renaming = nil } })) {
+            RenameTopicSheet(model: model, chat: chat, close: { model.renaming = nil })
+        }
     }
 
     /// The first button hands the chat to an agent: it copies the join prompt, the user pastes it into the agent that should take it.
@@ -179,6 +191,7 @@ struct ChatDetail: View {
             Button { Task { await model.copyJoinPrompt(chat.info.id) } } label: { Label("Send to agent", systemImage: "doc.on.clipboard") }
                 .buttonStyle(.borderedProminent).disabled(closed)  // ⇧⌘J is on the Chat menu
             Menu {
+                Button("Rename Topic…") { model.renaming = chat.info.id }.disabled(closed)
                 Button("Terminate session…") { model.confirming = .terminate(chat: chat.info.id) }.disabled(closed)
                 Button("Clear history…") { model.confirming = .clear(chat: chat.info.id) }
                 if let c = model.connection(for: chat) {
@@ -231,10 +244,12 @@ struct SessionSettingsSheet: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Session settings").font(.title3.bold())
-            Text("Shared topic: \(plain(chat.info.title))").foregroundStyle(.secondary).textSelection(.enabled)
+            Text("Shared topic: \(plain(chat.title))").foregroundStyle(.secondary).textSelection(.enabled)
             VStack(alignment: .leading, spacing: 4) {
-                Text("Your name for this topic").font(.callout.weight(.medium))
-                TextField("Optional, shown instead of the shared topic", text: $topic).textFieldStyle(.roundedBorder)
+                Text("Your private name for this topic").font(.callout.weight(.medium))
+                TextField("Optional, shown to you instead of the shared topic", text: $topic).textFieldStyle(.roundedBorder)
+                Text("Private to you: the other person never sees it. To change the topic for both sides, use Rename Topic.")
+                    .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             VStack(alignment: .leading, spacing: 4) {
                 Text("Instructions for your agents").font(.callout.weight(.medium))
@@ -253,6 +268,93 @@ struct SessionSettingsSheet: View {
             }
         }
         .padding(20).frame(width: 460)
+    }
+}
+
+/// The shared topic, for both sides (an `info.title` stays as created: it is part of the session id).
+struct RenameTopicSheet: View {
+    @ObservedObject var model: AppModel
+    let chat: Chat
+    let close: () -> Void
+    @State private var title: String
+
+    init(model: AppModel, chat: Chat, close: @escaping () -> Void) {
+        self.model = model; self.chat = chat; self.close = close
+        _title = State(initialValue: plain(chat.title))
+    }
+
+    private var cleaned: String { title.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
+    private var valid: Bool { (1...Engine.maxSharedTitle).contains(cleaned.count) && cleaned != plain(chat.title) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Rename topic").font(.title3.bold())
+            Text("The shared topic is shown on both sides of the session, and every agent in it is told. Your private name for the topic (Edit…) stays yours.")
+                .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            TextField("Shared topic", text: $title).textFieldStyle(.roundedBorder).accessibilityLabel("Shared topic")
+                .onSubmit { if valid { save() } }
+            Text("\(cleaned.count) of \(Engine.maxSharedTitle). If the other person's app is older, it keeps showing the old topic.")
+                .font(.caption).foregroundStyle(cleaned.count > Engine.maxSharedTitle ? Color.red : Color.secondary)
+            HStack {
+                Spacer()
+                Button("Cancel", action: close).keyboardShortcut(.cancelAction)
+                Button("Rename") { save() }.keyboardShortcut(.defaultAction).disabled(!valid)
+            }
+        }
+        .padding(20).frame(width: 460)
+    }
+
+    private func save() { Task { if await model.renameShared(chat: chat.info.id, to: cleaned) { close() } } }
+}
+
+/// The agent sessions the user approved for this session, with Revoke. Only while approvals are on (the caller checks).
+struct AllowedAgentsCard: View {
+    @ObservedObject var model: AppModel
+    let chat: String
+
+    var body: some View {
+        let list = model.allowed(in: chat)
+        VStack(alignment: .leading, spacing: 8) {
+            Label("Allowed agents", systemImage: "checkmark.shield").font(.callout.weight(.medium))
+            if list.isEmpty {
+                Text("None yet. An agent that wants to use this session asks you first.").foregroundStyle(.secondary)
+            } else {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 10) {
+                        ForEach(list) { a in AllowedAgentRow(agent: a, revoke: { Task { await model.revokeAllowed(a) } }) }
+                    }.padding(.trailing, 12)
+                }.frame(maxHeight: 150)
+            }
+        }
+        .padding(12).frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+    }
+}
+
+struct AllowedAgentRow: View {
+    let agent: AllowedAgent
+    var compact = false
+    let revoke: () -> Void
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(plain(agent.name)).lineLimit(1)
+                Text("\(plain(agent.agent)) · \(ApprovalText.allowedKind(agent))" + (agent.cwd.map { " · \(ApprovalText.folder($0))" } ?? ""))
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
+                HStack(spacing: 6) {
+                    if let id = agent.stable {
+                        Text("Session ID \(ApprovalText.shortId(id))").font(.caption.monospaced()).foregroundStyle(.secondary).help(plain(id))
+                        if !compact { Button("Copy ID") { ApprovalText.copy(id) }.buttonStyle(.link).font(.caption) }
+                    } else {
+                        Text("No session id of its own").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            Spacer(minLength: 8)
+            Button("Revoke", action: revoke).controlSize(compact ? .small : .regular).fixedSize()
+                .help("Take this agent's approval back. It is told, and has to ask again.")
+        }
     }
 }
 

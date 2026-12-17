@@ -260,11 +260,13 @@ public actor Engine {
             guard ex.state != .closed else { return drop(m, "closed chat", from: env.from, id: p.id) }
         } else if s.gone.contains(ci.id) {
             return drop(m, "closed chat", from: env.from, id: p.id)  // cleared away after it closed: it never comes back as a request
-        } else if p.kind == .left {
+        } else if p.kind == .left || p.kind == .rename {
             return drop(m, "unknown chat", from: env.from, id: p.id)
         } else if s.chats.values.filter({ $0.firstFrom == env.from && $0.createdAt > nowMs - 3_600_000 }).count >= config.newChatsPerHour {
             return drop(m, "new-chat cap", from: env.from, id: p.id)
         }
+
+        if p.kind == .rename { return chatRenamed(p, existing!, from: env.from, m) }
 
         if p.kind == .left {
             var ch = existing!

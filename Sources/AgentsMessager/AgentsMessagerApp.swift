@@ -91,6 +91,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // `pair show` from the CLI: the main window on Connections with that pairing open (approves nothing).
         await runtime.engine.setShowPairingObserver { id in Task { @MainActor in main.show(tab: .connections, activate: false); await model.showPairing(id) } }
         let settingsModel = SettingsModel(engine: runtime.engine, home: home)
+        model.approvalsChanged = { [weak settingsModel] in await settingsModel?.reloadApprovals() }
         let settings = SettingsWindow(model: settingsModel)
         if settingsModel.needsName { let w = NameWindow(model: settingsModel); nameWindow = w; w.show() }
         // First launch wires the agents found on this Mac; an update refreshes what is wired. Not for a bare `swift run` or a test home.

@@ -12,6 +12,8 @@ struct StatusPanelView: View {
     var reviewApprovals: () -> Void = {}
     var quit: () -> Void = {}
     var inAppUpdates = Updates.feedConfigured  // screenshots show the release build's Check for Updates button
+    var startExpanded = Set<String>()  // screenshots: chats whose allowed agents are open
+    @State private var expanded = Set<String>()  // collapses by itself: the popover closes and forgets
 
     private var rows: [ChatOverview] {
         func rank(_ c: ChatOverview) -> Int { c.state == .request ? 0 : c.waiting > 0 ? 1 : c.active ? 2 : 3 }
@@ -42,6 +44,7 @@ struct StatusPanelView: View {
             footer
         }
         .frame(width: 360)
+        .onAppear { expanded.formUnion(startExpanded) }
     }
 
     private var header: some View {
@@ -97,7 +100,7 @@ struct StatusPanelView: View {
         }
     }
 
-    private func row(_ c: ChatOverview) -> some View {
+    @ViewBuilder private func row(_ c: ChatOverview) -> some View {
         HStack(alignment: .top, spacing: 10) {
             Button { openChat(c.chatId) } label: {
                 VStack(alignment: .leading, spacing: 3) {
@@ -114,6 +117,17 @@ struct StatusPanelView: View {
                 .buttonStyle(.borderless).accessibilityLabel("Send to agent: copy the join prompt for \(topicTitle(c.topicName, c.title))")
         }
         .padding(.horizontal, 14).padding(.vertical, 8)
+        let allowed = model.approvalsOn ? model.allowed(in: c.chatId) : []
+        if !allowed.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                Button { if expanded.contains(c.chatId) { expanded.remove(c.chatId) } else { expanded.insert(c.chatId) } } label: {
+                    Label("\(allowed.count) allowed", systemImage: expanded.contains(c.chatId) ? "chevron.down" : "chevron.right").font(.caption)
+                }.buttonStyle(.plain).foregroundStyle(.secondary).accessibilityLabel("\(allowed.count) allowed agents, show or hide")
+                if expanded.contains(c.chatId) {
+                    ForEach(allowed) { a in AllowedAgentRow(agent: a, compact: true, revoke: { Task { await model.revokeAllowed(a) } }) }
+                }
+            }.padding(.leading, 37).padding(.trailing, 14).padding(.bottom, 8)
+        }
     }
 
     private var footer: some View {

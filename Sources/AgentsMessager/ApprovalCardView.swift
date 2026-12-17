@@ -8,6 +8,14 @@ enum ApprovalText {
     static func folder(_ cwd: String) -> String { (plain(cwd) as NSString).abbreviatingWithTildeInPath }
     /// The first 8 characters of the agent's own session id, for rows and lists; the whole id is in the pop-up (hover) and Copy ID.
     static func shortId(_ id: String?) -> String { id.map { String(plain($0).prefix(8)) } ?? "no session id" }
+    /// Allowed-agents list: how long the approval lasts.
+    static func allowedKind(_ a: AllowedAgent) -> String {
+        switch a.kind {
+        case .once: return "once, until it disconnects"
+        case .until(let d): return until(d)
+        case .always: return "always" + (a.remembers ? "" : ", until the agent stops")
+        }
+    }
     static func copy(_ id: String) { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(id, forType: .string) }
     static let durations: [(label: String, seconds: TimeInterval)] = [("1 hour", 3600), ("4 hours", 4 * 3600), ("24 hours", 86_400), ("7 days", 7 * 86_400)]
 }

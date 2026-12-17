@@ -41,6 +41,20 @@ public struct SavedApproval: Equatable, Sendable, Identifiable {
     public let stable: String?  // the agent's own session id; nil for approvals saved before it was kept
 }
 
+/// One agent session that may use one session of the user right now, for the "Allowed agents" list (session view, menu-bar popover).
+public struct AllowedAgent: Equatable, Sendable, Identifiable {
+    public enum Kind: Equatable, Sendable { case once, until(Date), always }
+    public let id: String  // a saved approval's id, or "once|<local session id>|<chat id>"; `revokeAllowed` takes it
+    public let chatId: String
+    public let agent: String
+    public let name: String  // local display name of the agent session
+    public let stable: String?  // the agent's own session id; nil when it has none
+    public let cwd: String?  // the folder it was launched in; nil for an approval saved before it was kept, whose agent is not running
+    public let kind: Kind
+    public let remembers: Bool  // false: tied to a process, forgotten when it ends or the app quits
+    public let live: Bool  // the app knows a session of this agent now (running, or restored after a restart)
+}
+
 /// A tool named a session its agent may not use yet (or was refused). The reply is immediate; the app tells the agent when it is decided.
 public struct ApprovalWait: Error, Equatable, CustomStringConvertible {
     public let notice: String
@@ -58,6 +72,7 @@ struct ApprovalGrant: Codable, Equatable {
     var at: Int64
     var ephemeral: Bool?
     var stable: String?  // optional: older records have none
+    var cwd: String?  // optional: the folder the agent was launched in, for the allowed-agents list; older records have none
 }
 
 /// `<home>/approvals.json`: its own file, so an older version's settings save can never drop it and an older version ignores it.
@@ -114,7 +129,7 @@ extension Engine {
     func requireApproved(_ sid: String, chat: String) throws {
         guard approvalOn, let st = sessions[sid], !isAllowed(st, chat) else { return }
         let alias = s.chats[chat].flatMap { s.connections[$0.with] }.map { $0.alias.isEmpty ? $0.name : $0.alias } ?? "removed"
-        try hold(st, token: chat, chat: chat, topic: s.chats[chat].map { $0.topicName ?? $0.info.title } ?? "", with: alias, subject: "session \(chat)")
+        try hold(st, token: chat, chat: chat, topic: s.chats[chat].map { $0.topicName ?? $0.title } ?? "", with: alias, subject: "session \(chat)")
     }
 
     /// `create_chat`: the agent starts a new session. The approved request leaves a permit the retry spends (one create per approval).
@@ -150,7 +165,7 @@ extension Engine {
         for chat in st.joined.keys.sorted() where !isAllowed(st, chat) && !st.denied.contains(chat) {
             guard let ch = s.chats[chat], ch.state != .closed else { continue }
             let alias = s.connections[ch.with].map { $0.alias.isEmpty ? $0.name : $0.alias } ?? "removed"
-            request(st, token: chat, chat: chat, topic: ch.topicName ?? ch.info.title, with: alias)
+            request(st, token: chat, chat: chat, topic: ch.topicName ?? ch.title, with: alias)
         }
     }
 
@@ -237,7 +252,7 @@ extension Engine {
     private func addGrant(_ st: SessionState, chat: String, until: Int64?) {
         let k = Self.agentKey(st.info)
         grants.removeAll { $0.key == k.key && $0.chat == chat }
-        grants.append(ApprovalGrant(id: UUID().uuidString, key: k.key, chat: chat, agent: st.info.wireLabel, name: displayName(st), until: until, at: nowMs, ephemeral: k.ephemeral ? true : nil, stable: st.info.stable))
+        grants.append(ApprovalGrant(id: UUID().uuidString, key: k.key, chat: chat, agent: st.info.wireLabel, name: displayName(st), until: until, at: nowMs, ephemeral: k.ephemeral ? true : nil, stable: st.info.stable, cwd: st.info.cwd))
         try? saveApprovals()
     }
 
@@ -254,7 +269,7 @@ extension Engine {
         return grants.sorted { $0.at > $1.at }.compactMap { g in
             guard g.until.map({ $0 > now }) ?? true, let ch = s.chats[g.chat] else { return nil }
             let alias = s.connections[ch.with].map { $0.alias.isEmpty ? $0.name : $0.alias } ?? "removed"
-            return SavedApproval(id: g.id, agent: g.agent, name: g.name, chatId: g.chat, topic: ch.topicName ?? ch.info.title, with: alias,
+            return SavedApproval(id: g.id, agent: g.agent, name: g.name, chatId: g.chat, topic: ch.topicName ?? ch.title, with: alias,
                                  until: g.until.map { Date(timeIntervalSince1970: Double($0) / 1000) }, remembers: g.ephemeral != true, stable: g.stable ?? (g.ephemeral == true ? nil : String(g.key.drop { $0 != "|" }.dropFirst())))
         }
     }
@@ -265,9 +280,49 @@ extension Engine {
         grants.removeAll { $0.id == id }
         try saveApprovals()
         for sid in Array(sessions.keys) where Self.agentKey(sessions[sid]!.info).key == g.key {
-            sessions[sid]?.notices.append(Doorbell.revoked(chat: g.chat)); deliver(sid)
-            if let w = sessions[sid]?.readWaiters.removeValue(forKey: g.chat) { w.cont.resume(returning: []) }
+            sessions[sid]?.allowedOnce.remove(g.chat)  // a one-time approval of the same agent would keep the door open
+            tellRevoked(sid, chat: g.chat)
         }
+        onChange?()
+    }
+
+    private func tellRevoked(_ sid: String, chat: String) {
+        sessions[sid]?.notices.append(Doorbell.revoked(chat: chat)); deliver(sid)
+        if let w = sessions[sid]?.readWaiters.removeValue(forKey: chat) { w.cont.resume(returning: []) }
+    }
+
+    /// Every agent session that may use an open session now: "once" approvals of running agents and saved ones (timed, always).
+    /// Empty while approvals are off. Newest saved first, then the one-time ones.
+    public func allowedAgents() -> [AllowedAgent] {
+        guard approvalOn else { return [] }
+        let now = nowMs
+        var out: [AllowedAgent] = []
+        var covered = Set<String>()  // agent key + chat: one row per agent and session
+        for g in grants.sorted(by: { $0.at > $1.at }) {
+            guard g.until.map({ $0 > now }) ?? true, let ch = s.chats[g.chat], ch.state != .closed else { continue }
+            let running = sessions.values.first { Self.agentKey($0.info).key == g.key }
+            covered.insert("\(g.key)|\(g.chat)")
+            out.append(AllowedAgent(id: g.id, chatId: g.chat, agent: g.agent, name: running.map(displayName) ?? g.name, stable: g.stable ?? (g.ephemeral == true ? nil : String(g.key.drop { $0 != "|" }.dropFirst())),
+                                    cwd: running?.info.cwd ?? g.cwd, kind: g.until.map { .until(Date(timeIntervalSince1970: Double($0) / 1000)) } ?? .always,
+                                    remembers: g.ephemeral != true, live: running != nil))
+        }
+        for st in sessions.values.sorted(by: { $0.info.id < $1.info.id }) where !st.excluded {
+            for chat in st.allowedOnce.sorted() where s.chats[chat].map({ $0.state != .closed }) == true {
+                let k = Self.agentKey(st.info)
+                guard covered.insert("\(k.key)|\(chat)").inserted else { continue }
+                out.append(AllowedAgent(id: "once|\(st.info.id)|\(chat)", chatId: chat, agent: st.info.wireLabel, name: displayName(st), stable: st.info.stable, cwd: st.info.cwd,
+                                        kind: .once, remembers: !k.ephemeral, live: true))
+            }
+        }
+        return out
+    }
+
+    /// The user takes an allowed agent back (the app's button only; no op or tool reaches it). The agent is told, as for any revoke.
+    public func revokeAllowed(id: String) throws {
+        let parts = id.split(separator: "|", maxSplits: 2).map(String.init)
+        guard parts.count == 3, parts[0] == "once" else { return try revokeApproval(id: id) }
+        guard sessions[parts[1]]?.allowedOnce.remove(parts[2]) != nil else { throw AMError("this agent is no longer allowed") }
+        tellRevoked(parts[1], chat: parts[2])
         onChange?()
     }
 }

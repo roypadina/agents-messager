@@ -614,7 +614,7 @@ extension Engine {
         let j = allowed(sid, ch.info.id) ? sessions[sid]?.joined[ch.info.id] : nil  // a held join counts as not joined
         let alias = s.connections[ch.with].map { $0.alias.isEmpty ? $0.name : $0.alias } ?? "removed"
         let ag = agents(in: ch.info.id)
-        return ChatSummary(chatId: ch.info.id, title: ch.info.title, with: alias, state: ch.state, joined: j != nil,
+        return ChatSummary(chatId: ch.info.id, title: ch.title, with: alias, state: ch.state, joined: j != nil,
                            unread: ch.messages.filter { !$0.mine && $0.seq > (j?.readSeq ?? 0) }.count,
                            agents: ag, active: ch.state != .closed && !ag.isEmpty, unreadUnattended: unreadUnattended(ch),
                            topicName: ch.topicName, instructions: ch.instructions)
