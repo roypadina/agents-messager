@@ -48,14 +48,14 @@ public final class AgentHost: @unchecked Sendable {
             log("\(op) session \(info.id.prefix(12)) \(info.wireLabel)\(ok ? "" : " (excluded folder)")")
             return Self.reply(["ok": true, "excluded": !ok])
         case "hook-start":
-            await engine.hookStart(info)
-            return Self.reply(["ok": true])
+            let ctx = await engine.hookStart(info, ctx: o["ctx"] as? Bool == true)
+            return Self.reply(ctx.map { ["ok": true, "context": $0] } ?? ["ok": true])
         case "hook-stop":
-            let r = await engine.hookStop(info)
+            let r = await engine.hookStop(info, ctx: o["ctx"] as? Bool == true)
             if r.block { lock.withLock { replying[conn] = info.id } }
             return Self.reply(r.block ? ["ok": true, "block": true, "reason": r.reason ?? ""] : ["ok": true, "block": false])
         case "hook-wait":
-            switch await engine.hookWait(info) {
+            switch await engine.hookWait(info, ctx: o["ctx"] as? Bool == true) {
             case .ring(let d): lock.withLock { replying[conn] = info.id }; return Self.reply(["ok": true, "ring": d])
             case .replaced: return Self.reply(["ok": true, "replaced": true])
             }

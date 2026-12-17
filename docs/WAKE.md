@@ -8,7 +8,7 @@ The engine knows only: a session has an `agent` label and a list of wake specs
 ## 1. Stop-gate + waiter (hosts with hooks)
 Any host with a stop/idle hook and a background command that re-wakes the agent when it exits can use the `hook` verbs
 (PROTOCOL.md section 6, `hook-start|stop|wait`):
-- start hook: `agents-messager hook start` (stores the session).
+- start hook: `agents-messager hook start` (stores the session; prints the user's session settings once, exit 0: Claude Code's `additionalContext` JSON when stdin is its SessionStart event, plain text otherwise. They are never rung through the stop hook or the waiter).
 - stop hook: `agents-messager hook stop` prints `{"decision":"block","reason":"<doorbell>"}` when a doorbell is due, else nothing.
 - waiter: `agents-messager hook wait` in the background; it exits 2 with the doorbell on stderr when one is due (the host re-wakes
   the agent with it), exits 0 when replaced by a newer waiter or when its parent agent exits.

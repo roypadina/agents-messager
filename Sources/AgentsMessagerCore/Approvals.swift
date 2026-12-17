@@ -212,7 +212,7 @@ extension Engine {
             if let chat = r.chatId {
                 apply(choice, sid, chat: chat)
                 sessions[sid]?.notices.append(Doorbell.approved(chat: chat))
-                if st.joined[chat] != nil, let n = sessionNotice(chat) { sessions[sid]?.notices.append(n) }  // a held join is live again: it gets the user's instructions
+                if st.joined[chat] != nil, let n = sessionNotice(chat, lead: ": now live, settings from your user.") { sessions[sid]?.notices.append(n) }  // a held join is live again (a real event: it rings even for hooks that carry settings as context): it gets the user's instructions
             } else {
                 sessions[sid]?.permits[r.token] = choice
                 sessions[sid]?.notices.append(Doorbell.approvedNew)

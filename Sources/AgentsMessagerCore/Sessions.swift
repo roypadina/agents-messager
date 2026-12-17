@@ -122,6 +122,8 @@ struct SessionState {
     var wakeFails = 0, wakeScheduled = false
     var left = Set<String>()  // chats this session left on purpose: read/send refuse until it joins again
     var hooked = false  // a hook op came in: the Stop hook delivers the next doorbell
+    var ctxHooks = false  // its hooks hand the user's session settings over as SessionStart context (`hook-start` with `ctx`): the doorbell path never repeats them
+    var sentSettings = Set<String>()  // unchanged-settings notices already handed over by any path: never again in this process
     var lastRing: Engine.Pending?  // the doorbell just handed to a socket reply: undone when the reply never reached the client (`undeliver`)
     var lastRead: (chat: String, prev: Int)?  // the read position before the messages just handed to a reply
     var joined: [String: Joined] = [:]
@@ -170,7 +172,24 @@ extension Engine {
     @discardableResult
     public func hello(_ info: SessionInfo) -> Bool { upsert(info, mcp: true) }
     public func identify(_ info: SessionInfo) { if upsert(info, mcp: true) { deliver(info.id) } }
-    public func hookStart(_ info: SessionInfo) { upsert(info, hooked: true) }
+    /// `ctx`: the hook hands the return value to the agent as SessionStart context (additive request flag, PROTOCOL.md section 6). It is the
+    /// user's settings (topic name + instructions) of every live join, built from the current state, so a compact or clear gets them
+    /// again and a resume gets them once. Without `ctx` (an older hook, a host without hooks) nothing changes: they ring as a doorbell.
+    @discardableResult
+    public func hookStart(_ info: SessionInfo, ctx: Bool = false) -> String? {
+        upsert(info, hooked: true)
+        guard ctx, var st = sessions[info.id] else { return nil }
+        st.ctxHooks = true
+        var out: [String] = []
+        if !st.excluded {
+            for id in st.joined.keys.sorted() where isAllowed(st, id) {
+                st.notices.removeAll { $0.hasPrefix(Doorbell.sessionPrefix(id)) && (Doorbell.isSettings($0) || $0.hasPrefix(Doorbell.sessionPrefix(id) + " was updated by your user.")) }
+                if let n = sessionNotice(id) { out.append(n); st.sentSettings.insert(n) }
+            }
+        }
+        sessions[info.id] = st
+        return out.isEmpty ? nil : out.joined(separator: "\n")
+    }
 
     static func pidDead(_ pid: Int?) -> Bool {
         guard let p = pid, p > 1 else { return false }
@@ -234,15 +253,17 @@ extension Engine {
     }
 
     /// Hooks arrive from other processes than the MCP server, so they create the session when it is not known yet.
-    public func hookStop(_ info: SessionInfo) -> HookStopResult {
+    public func hookStop(_ info: SessionInfo, ctx: Bool = false) -> HookStopResult {
         guard upsert(info, hooked: true) else { return HookStopResult(block: false, reason: nil) }
+        if ctx { sessions[info.id]?.ctxHooks = true }
         let d = takeForReply(info.id)
         return d.isEmpty ? HookStopResult(block: false, reason: nil) : HookStopResult(block: true, reason: d.joined(separator: "\n"))
     }
 
     /// Blocks until a doorbell is due; a newer waiter for the same session replaces this one.
-    public func hookWait(_ info: SessionInfo) async -> HookWaitResult {
+    public func hookWait(_ info: SessionInfo, ctx: Bool = false) async -> HookWaitResult {
         guard upsert(info, hooked: true), !Task.isCancelled else { return .replaced }
+        if ctx { sessions[info.id]?.ctxHooks = true }
         let d = takeForReply(info.id)  // something arrived while no waiter was connected
         if !d.isEmpty { return .ring(d.joined(separator: "\n")) }
         sessions[info.id]?.hookWaiter?.cont.resume(returning: .replaced)
@@ -367,8 +388,17 @@ extension Engine {
     /// messages past max(readSeq, rungSeq). Never twice for the same messages.
     func takePendingDetail(_ sid: String) -> Pending {
         guard var st = sessions[sid], !st.excluded else { return Pending() }
-        var out = Pending(notices: st.notices)
-        st.notices = []
+        // Settings the user already gave (unchanged) are not a new event: never twice, and not through the doorbell at all when the
+        // hooks hand them over as SessionStart context (they wait there for `hookStart`).
+        var out = Pending(), held: [String] = []
+        for n in st.notices {
+            if Doorbell.isSettings(n) {
+                if st.ctxHooks { held.append(n); continue }
+                if !st.sentSettings.insert(n).inserted { continue }
+            }
+            out.notices.append(n)
+        }
+        st.notices = held
         for (id, j) in st.joined.sorted(by: { $0.key < $1.key }) where isAllowed(st, id) {
             let f = fresh(id, j)
             guard let newest = f.last else { continue }

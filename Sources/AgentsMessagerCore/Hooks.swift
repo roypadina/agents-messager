@@ -27,7 +27,8 @@ public enum Hooks {
         guard pid > 1 else { return Result() }
         let info = AgentEnv.session(env: env, cwd: o["cwd"] as? String ?? FileManager.default.currentDirectoryPath, pid: pid, hook: true,
                                   stable: (o["session_id"] as? String).flatMap { $0.isEmpty ? nil : $0 })
-        let req: [String: Any] = ["op": "hook-\(kind)", "session": info.wire]
+        // `ctx`: this hook hands the user's session settings to the agent as SessionStart context, so the app never rings them (PROTOCOL.md 6)
+        let req: [String: Any] = ["op": "hook-\(kind)", "session": info.wire, "ctx": true]
         let gone: () -> Bool = parentGone ?? { getppid() == 1 || Int(getppid()) != pid }
         var reply: [String: Any]?
         var up = false  // a waiter whose app restarts connects again, so pushes resume by themselves (no message polling)
@@ -58,7 +59,12 @@ public enum Hooks {
             guard let ring = r["ring"] as? String else { return Result() }  // replaced: a newer waiter took over
             return Result(code: 2, stderr: ring + "\n")
         default:
-            return Result()
+            // start: the user's session settings, once per session start, as context (exit 0). Claude Code takes JSON for its SessionStart
+            // event; any other host gets the plain text, which SessionStart-style hooks add to the context as well.
+            guard let ctx = r["context"] as? String, !ctx.isEmpty else { return Result() }
+            guard o["hook_event_name"] as? String == "SessionStart" else { return Result(stdout: ctx + "\n") }
+            let d = (try? JSONSerialization.data(withJSONObject: ["hookSpecificOutput": ["hookEventName": "SessionStart", "additionalContext": ctx]], options: [.sortedKeys])) ?? Data()
+            return Result(stdout: String(decoding: d, as: UTF8.self))
         }
     }
 }

@@ -5,6 +5,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- After an agent resumed, Claude Code showed a "blocking error" turn (and sometimes a plain Stop message) holding your private topic name and instructions for its sessions. They now reach the agent once, quietly, as session-start context. A later change you make to them still reaches the agent right away, and agents without the plugin hooks (Codex, `agents-messager wait`) get them as before. Needs the new plugin hooks for the quiet path; an older plugin keeps the old behaviour, so nothing breaks in either direction.
+
 ## [0.3.2] - 2026-12-17
 
 Optional approval of agent connections, and a Cmd+Down fix. Works with every earlier version, on both sides: nothing needs updating.
