@@ -32,7 +32,8 @@ agents-messager <verb> [arguments] [--flags]             status, whoami, send, r
 - `--json`: one JSON object on stdout and nothing else: `{"ok":true|false,"data":{...},"error":"...","exit":N}` (`data` is the
   result of the op; `error` only when `ok` is false). Remote strings in `data` are framed too. Diagnostics go to stderr.
 - Exit codes: 0 ok, 1 error, 2 usage, 3 app not running (`{"ok":false,"error":"not-running","exit":3}` with `--json`), 4 needs your
-  user (a human gate: `pair confirm` is always refused, confirming happens in the app after the code comparison), 5 closed chat.
+  user (a human gate: `pair confirm` and `approve` are always refused, they happen in the app), 5 closed chat, 6 waiting for your user's
+  approval of this agent in a session, or denied (only when your user turned approvals on; the app pushes the decision).
 
 ## Sessions: how an agent gets a stable identity
 
@@ -430,6 +431,21 @@ agents-messager pair confirm <pairing_id>
 Example: `agents-messager pair confirm PAIRING_ID`
 
 Op id: pair.confirm. CLI only (no MCP tool). Always refused: only your user can do this, in the app.
+
+### Approvals (only when your user turned them on)
+
+#### `approve`
+
+Refused: only your user can approve an agent's access to a session, in the app (when the user turned approvals on).
+
+```
+agents-messager approve [request_id]
+```
+- `<request_id>`: Request id
+
+Example: `agents-messager approve REQUEST_ID`
+
+Op id: approve. CLI only (no MCP tool). Always refused: only your user can do this, in the app.
 
 ### History
 

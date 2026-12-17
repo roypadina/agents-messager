@@ -66,13 +66,13 @@ final class OpsTests: EngineTestCase {
         let ids = Ops.table.map(\.id)
         XCTAssertEqual(Set(ids).count, ids.count)
         XCTAssertEqual(ids, ["status", "whoami", "name.set", "settings.show", "settings.popup", "settings.exclude", "settings.include", "me.name", "invite.create", "invite.list", "invite.revoke", "pair.accept", "pair.list", "pair.wait",
-                             "pair.reject", "pair.show", "pair.confirm", "connections.list", "connections.block", "connections.unblock", "connections.rename", "connections.reset-name", "connections.remove",
+                             "pair.reject", "pair.show", "pair.confirm", "approve", "connections.list", "connections.block", "connections.unblock", "connections.rename", "connections.reset-name", "connections.remove",
                              "chats.list", "chats.create", "chats.join", "chats.show", "chats.set-topic", "chats.set-instructions", "chats.leave", "chats.terminate", "chats.continue", "chats.clear", "send", "read",
                              "join-prompt", "audit"])
         // nothing confirms, continues a pairing or dismisses an alert: the only such ids are the refusal and the chat brake
         let sensitive = ids.filter { $0.contains("confirm") || $0.contains("continue") || $0.contains("dismiss") || $0.contains("alert") }
         XCTAssertEqual(sensitive, ["pair.confirm", "chats.continue"])
-        XCTAssertEqual(Ops.table.filter(\.humanGate).map(\.id), ["pair.confirm"])
+        XCTAssertEqual(Ops.table.filter(\.humanGate).map(\.id), ["pair.confirm", "approve"])
         XCTAssertNil(Ops.byTool["connect_user"])
 
         // tools/list parity: every op with a tool name appears, once, in table order

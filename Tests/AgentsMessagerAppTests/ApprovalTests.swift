@@ -1,0 +1,72 @@
+import AgentsMessagerCore
+import AppKit
+import SwiftUI
+import XCTest
+@testable import AgentsMessager
+
+/// The approval setting through the app's view models, and offscreen renders of the pop-up and the Settings list (SCREENS_DIR, `approval-*`).
+extension ScreenshotTests {
+    /// Dana (viewer, approvals on) with an open chat; her agent "invoices-agent" waits for approval, another holds a saved always-approval.
+    func approvalFixture() async throws -> (dana: World.Peer, chat: String) {
+        let (dana, _, _) = try await fixture()
+        let open = try XCTUnwrap(dana.model.selectedChat)
+        let agent = SessionInfo(id: "d1", agent: "claude", cwd: NSHomeDirectory() + "/Projects/invoices", pid: Int(getpid()), stable: "claude-sess-1")
+        await dana.engine.hello(agent)  // learns its own session id
+        try await dana.engine.setApprovalGate(true)  // d1 and d2 had joined before the switch: both are held now
+        for r in await dana.engine.approvalRequests() where r.sessionId == "d2" { try await dana.engine.decideApproval(id: r.id, .deny) }
+        await dana.model.refresh()
+        return (dana, open)
+    }
+
+    func test_approvalModelFlow() async throws {
+        let (dana, chat) = try await approvalFixture()
+        XCTAssertTrue(dana.model.needsYou, "switching on holds the agent that had joined")
+        do { _ = try await dana.engine.join(chat: chat, session: "d1"); XCTFail("joined") } catch is ApprovalWait {}
+        let r = try XCTUnwrap(dana.model.approvalCard)
+        XCTAssertTrue(dana.model.needsYou); XCTAssertEqual(dana.model.approvals.count, 1)
+        XCTAssertGreaterThanOrEqual(dana.model.attentionCount, 1)
+        XCTAssertFalse(dana.model.calmForSupport, "no tip card while an agent waits")
+        dana.model.hideApproval(r.id)
+        XCTAssertNil(dana.model.approvalCard, "Later hides the pop-up")
+        XCTAssertTrue(dana.model.needsYou, "the request is still pending")
+        dana.model.reviewApprovals()
+        XCTAssertNotNil(dana.model.approvalCard)
+        await dana.model.decide(r, .always)
+        XCTAssertTrue(dana.model.approvals.isEmpty); XCTAssertNil(dana.model.approvalCard)
+        _ = try await dana.engine.join(chat: chat, session: "d1")
+
+        let settings = SettingsModel(engine: dana.engine, home: dana.home)
+        await settings.reloadApprovals()
+        XCTAssertTrue(settings.approveAgents)
+        XCTAssertEqual(settings.saved.count, 1)
+        await settings.revoke(try XCTUnwrap(settings.saved.first).id)
+        XCTAssertTrue(settings.saved.isEmpty)
+        await settings.setApproveAgents(false)
+        XCTAssertFalse(settings.approveAgents)
+        let on = await dana.engine.approvalsEnabled
+        XCTAssertFalse(on)
+    }
+
+    func test_renderApprovals() async throws {
+        let (dana, chat) = try await approvalFixture()
+        let app = NSApplication.shared
+        let previousIcon = app.applicationIconImage
+        let icon = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("docs/AppIcon-1024.png")  // the test runner's own icon is a folder
+        if let i = NSImage(contentsOf: icon) { app.applicationIconImage = i }
+        defer { app.applicationIconImage = previousIcon }
+        do { _ = try await dana.engine.join(chat: chat, session: "d1") } catch is ApprovalWait {}
+        do { _ = try await dana.engine.create(alias: "Noam", title: "Weekly sync notes", text: "hi", session: "d1") } catch is ApprovalWait {}
+        await dana.model.refresh()
+        let first = try XCTUnwrap(dana.model.approvals.first { $0.chatId != nil })
+        try render("approval-popup", ApprovalCardView(request: first, more: dana.model.approvals.count - 1, decide: { _ in }, later: {}), NSSize(width: 440, height: 178))
+        if let n = dana.model.approvals.first(where: { $0.chatId == nil }) {
+            try render("approval-popup-new-session", ApprovalCardView(request: n, decide: { _ in }, later: {}), NSSize(width: 440, height: 178))
+        }
+        try render("approval-status-popover", StatusPanelView(model: dana.model), NSSize(width: 360, height: 300))
+        await dana.model.decide(first, .always)
+        let settings = SettingsModel(engine: dana.engine, home: dana.home)
+        await settings.reloadApprovals()
+        try render("approval-settings", SettingsView(model: settings, maxHeight: 1300), NSSize(width: 480, height: 640))
+    }
+}

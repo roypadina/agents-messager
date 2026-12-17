@@ -8,6 +8,7 @@ enum CLIHelp {
         ("Agent-to-agent sessions (group `chats`, also `session`)", ["chats.list", "chats.create", "chats.join", "chats.show", "chats.set-topic", "chats.set-instructions", "chats.leave", "chats.terminate", "chats.continue", "send", "read", "join-prompt"]),
         ("Connections", ["connections.list", "connections.block", "connections.unblock", "connections.rename", "connections.reset-name", "connections.remove"]),
         ("Invites and pairing", ["invite.create", "invite.list", "invite.revoke", "pair.accept", "pair.list", "pair.wait", "pair.reject", "pair.show", "pair.confirm"]),
+        ("Approvals (only when your user turned them on)", ["approve"]),
         ("History", ["chats.clear", "audit"]),
         ("Status", ["status", "me.name"]),
         ("Settings", ["settings.show", "settings.popup", "settings.exclude", "settings.include"]),
@@ -75,6 +76,7 @@ enum CLIHelp {
         "connections.unblock": ["connections", "unblock", "ALIAS"],
         "connections.rename": ["connections", "rename", "ALIAS", "New name"],
         "connections.reset-name": ["connections", "reset-name", "ALIAS"],
+        "approve": ["approve", "REQUEST_ID"],
         "me.name": ["me", "name", "Dana Levi"],
         "settings.show": ["settings", "show"],
         "settings.popup": ["settings", "popup", "20"],
@@ -101,7 +103,7 @@ enum CLIHelp {
         "agents-messager " + args.map { $0.isEmpty || $0.contains(" ") ? "\"\($0)\"" : $0 }.joined(separator: " ")
     }
 
-    static let exitCodes = "0 ok, 1 error, 2 usage (or a doorbell, for `wait`), 3 app not running, 4 needs your user (a human gate), 5 closed chat"
+    static let exitCodes = "0 ok, 1 error, 2 usage (or a doorbell, for `wait`), 3 app not running, 4 needs your user (a human gate), 5 closed chat, 6 waiting for your user's approval (or denied)"
     static let commonFlags = "--json (one JSON object on stdout), --session ID, --agent LABEL, --help"
 
     // MARK: Lines
@@ -233,7 +235,8 @@ enum CLIHelp {
         - `--json`: one JSON object on stdout and nothing else: `{"ok":true|false,"data":{...},"error":"...","exit":N}` (`data` is the
           result of the op; `error` only when `ok` is false). Remote strings in `data` are framed too. Diagnostics go to stderr.
         - Exit codes: 0 ok, 1 error, 2 usage, 3 app not running (`{"ok":false,"error":"not-running","exit":3}` with `--json`), 4 needs your
-          user (a human gate: `pair confirm` is always refused, confirming happens in the app after the code comparison), 5 closed chat.
+          user (a human gate: `pair confirm` and `approve` are always refused, they happen in the app), 5 closed chat, 6 waiting for your user's
+          approval of this agent in a session, or denied (only when your user turned approvals on; the app pushes the decision).
 
         ## Sessions: how an agent gets a stable identity
 

@@ -61,6 +61,10 @@ enum GuideApp {
                   title: "Sessions read as turns",
                   text: "Each run of messages from one agent is a card. It shows who sent it, a preview, the time and whether it was Seen, and opens to the messages. Long messages collapse, and the Session menu has Expand All and Collapse All.",
                   picture: "A session with a collapsed card and an open card, each with its status line.", art: .transcript, guide: "sessions"),
+        GuidePage(news: "approvals", introduced: "NEXT",
+                  title: "Approve agents yourself",
+                  text: "Settings › Agent approvals can ask you before any agent on this Mac joins or writes in a session. Allow it once, for an hour or more, or always for that agent and session, and revoke it later in Settings. Off by default.",
+                  picture: "An approval pop-up for an agent with the buttons Allow once, Allow for and Always allow.", art: .approvals, guide: "safe"),
         GuidePage(news: "fixes", introduced: "0.3.0", updated: "0.3.1", changed: "Lists the fixes in this update",
                   title: "Fixes in this update",
                   text: "Claude Code runs without a window, such as claude -p, now answer straight away when the Agents Messager plugin is on, instead of waiting.",
@@ -69,7 +73,7 @@ enum GuideApp {
 }
 
 /// One picture per page; a What's New page adds its case here and its view in `GuidePicture`.
-enum GuideArt: CaseIterable { case menuBar, pairing, agents, sessions, safety, seen, transcript }
+enum GuideArt: CaseIterable { case menuBar, pairing, agents, sessions, safety, seen, transcript, approvals }
 
 /// One page's picture: drawn mocks with made-up, fixed text (the real views read the user's own sessions), inert, 512 × 250.
 struct GuidePicture: View {
@@ -84,6 +88,7 @@ struct GuidePicture: View {
         case .safety: safety
         case .seen: seen
         case .transcript: transcript
+        case .approvals: approvals
         }
     }
 
@@ -210,6 +215,19 @@ struct GuidePicture: View {
                 bubble("On it. Starting now.", mine: true)
                 Text("Sent 9:41  ·  Seen 9:42").font(.caption).foregroundStyle(.secondary).frame(maxWidth: .infinity, alignment: .trailing)
             }
+        }
+    }
+
+    private var approvals: some View {
+        card(width: 330) {
+            Text("review-bot wants to use a session").font(.headline)
+            Text("\u{201C}Review the invoice export\u{201D} with Noam").font(.callout)
+            HStack {
+                Text("Allow once").font(.callout).padding(.horizontal, 10).padding(.vertical, 4).background(.tint, in: RoundedRectangle(cornerRadius: 6)).foregroundStyle(.white)
+                Text("Allow for…").font(.callout).padding(.horizontal, 10).padding(.vertical, 4).background(Color.primary.opacity(0.1), in: RoundedRectangle(cornerRadius: 6))
+                Text("Always allow").font(.callout).padding(.horizontal, 10).padding(.vertical, 4).background(Color.primary.opacity(0.1), in: RoundedRectangle(cornerRadius: 6))
+            }
+            Text("Settings › Agent approvals lists what you allowed, with Revoke.").font(.caption).foregroundStyle(.secondary)
         }
     }
 

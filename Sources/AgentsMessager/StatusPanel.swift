@@ -9,6 +9,7 @@ struct StatusPanelView: View {
     var openTab: (AppModel.Tab) -> Void = { _ in }
     var addConnection: () -> Void = {}
     var openSettings: () -> Void = {}
+    var reviewApprovals: () -> Void = {}
     var quit: () -> Void = {}
     var inAppUpdates = Updates.feedConfigured  // screenshots show the release build's Check for Updates button
 
@@ -52,6 +53,20 @@ struct StatusPanelView: View {
 
     @ViewBuilder private var needsYou: some View {
         CompatBanner(report: model.compat, inAppUpdates: inAppUpdates, copyBrew: { model.copyBrewCommand() })
+        if !model.approvals.isEmpty {
+            Button { reviewApprovals() } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: "hand.raised").foregroundStyle(Color.accentColor).frame(width: 20)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(model.approvals.count == 1 ? "An agent needs your approval" : "\(model.approvals.count) agents need your approval").fontWeight(.semibold)
+                        Text("Only you can allow it.").font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right").foregroundStyle(.tertiary)
+                }.padding(.horizontal, 14).padding(.vertical, 8).contentShape(Rectangle())
+            }.buttonStyle(.plain)
+            Divider()
+        }
         ForEach(model.pairings.filter(\.needsYou), id: \.id) { p in
             Button { openTab(.connections); model.review(p) } label: {
                 HStack(spacing: 10) {

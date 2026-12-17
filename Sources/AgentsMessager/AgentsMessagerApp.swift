@@ -25,6 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var nameWindow: NameWindow?
     private var popupPanel: PopupPanel?
     private var cardPanel: CardPanel?
+    private var approvalPanel: ApprovalPanel?
     private var pendingInvite: String?
     private var jumpKeyMonitor: Any?
 
@@ -78,12 +79,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         popup.onChange = { [weak model] in await model?.refresh() }
         popup.seconds = { AppSettings.load(home: home).popup }
         let cards = CardPanel(model: model)
-        model.objectWillChange.sink { _ in DispatchQueue.main.async { cards.update() } }.store(in: &bag)
+        let approvalCards = ApprovalPanel(model: model)
+        model.objectWillChange.sink { _ in DispatchQueue.main.async { cards.update(); approvalCards.update() } }.store(in: &bag)
         popup.objectWillChange.sink { _ in DispatchQueue.main.async { panel.update() } }.store(in: &bag)
         await runtime.engine.setObservers(
             onChange: { Task { @MainActor in await model.refresh() } },
             onRequest: { id in Task { @MainActor in await model.refresh(); await popup.show(chat: id) } })
-        self.model = model; self.popup = popup; self.popupPanel = panel; self.cardPanel = cards
+        self.model = model; self.popup = popup; self.popupPanel = panel; self.cardPanel = cards; self.approvalPanel = approvalCards
         configureKit(model: model, popup: popup, home: home)
         let main = MainWindow(model: model)
         // `pair show` from the CLI: the main window on Connections with that pairing open (approves nothing).
@@ -96,7 +98,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Task { await settingsModel.runAutoSetup(existingInstall: existingInstall) }
         }
         let item = StatusItem(model: model)
-        GuideApp.isBusyHook = { [weak self] in self?.nameWindow?.isShowing == true || self?.cardPanel?.isShowing == true || self?.popupPanel?.isShowing == true }
+        GuideApp.isBusyHook = { [weak self] in self?.nameWindow?.isShowing == true || self?.cardPanel?.isShowing == true || self?.approvalPanel?.isShowing == true || self?.popupPanel?.isShowing == true }
         item.open = { main.show(tab: $0) }
         item.openSettings = { settings.show() }
         AccessoryWindows.shared.willShow = { [weak item] in item?.closePopover() }

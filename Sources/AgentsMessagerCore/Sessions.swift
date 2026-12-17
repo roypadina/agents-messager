@@ -125,6 +125,9 @@ struct SessionState {
     var lastRing: Engine.Pending?  // the doorbell just handed to a socket reply: undone when the reply never reached the client (`undeliver`)
     var lastRead: (chat: String, prev: Int)?  // the read position before the messages just handed to a reply
     var joined: [String: Joined] = [:]
+    var allowedOnce = Set<String>()  // chats approved "until this agent disconnects" (Approvals.swift); memory only
+    var denied = Set<String>()  // approval tokens the user denied for this live session
+    var permits: [String: ApprovalChoice] = [:]  // approved `create_chat` requests, spent by the agent's retry
     var notices: [String] = []  // delivered once, by the same path as message doorbells
     var hookWaiter: Waiter<HookWaitResult>?
     var readWaiters: [String: Waiter<[ChatMsg]>] = [:]  // per chat
@@ -152,7 +155,7 @@ extension Engine {
     }
     public func joinedSessions(chat: String) -> [SessionInfo] {
         guard let id = Enc.parseChatId(chat).map(Enc.displayChatId) else { return [] }
-        return liveSessions().filter { sessions[$0.id]?.joined[id] != nil }
+        return liveSessions().filter { sessions[$0.id]?.joined[id] != nil && allowed($0.id, id) }
     }
 
     /// Settings change: sessions already connected are re-checked against the new list.
@@ -187,6 +190,7 @@ extension Engine {
     }
 
     func release(_ st: SessionState) {
+        forgetApprovals(of: st)
         st.hookWaiter?.cont.resume(returning: .replaced)
         for w in st.readWaiters.values { w.cont.resume(returning: []) }
     }
@@ -221,10 +225,11 @@ extension Engine {
                 st.joined = d.joined.filter { s.chats[$0.key].map { $0.state != .closed } ?? false }
                 forgetDormant(key)
             }
-            for id in st.joined.keys.sorted() { if let n = sessionNotice(id) { st.notices.append(n) } }  // a new process has not seen them
+            for id in st.joined.keys.sorted() where isAllowed(st, id) { if let n = sessionNotice(id) { st.notices.append(n) } }  // a new process has not seen them
             sessions[i.id] = st
             if !st.joined.isEmpty { saveSession(i.id) }
         }
+        requestHeld(i.id)
         return sessions[i.id]?.excluded == false
     }
 
@@ -264,6 +269,7 @@ extension Engine {
             for w in st.readWaiters.values { w.cont.resume(returning: []) }
             sessions[sid]?.readWaiters = [:]
             sessions[sid]?.mcp = false
+            sessions[sid]?.allowedOnce = []  // "until it disconnects": a reconnect needs the user again
             return
         }
         sessions[sid] = nil
@@ -363,7 +369,7 @@ extension Engine {
         guard var st = sessions[sid], !st.excluded else { return Pending() }
         var out = Pending(notices: st.notices)
         st.notices = []
-        for (id, j) in st.joined.sorted(by: { $0.key < $1.key }) {
+        for (id, j) in st.joined.sorted(by: { $0.key < $1.key }) where isAllowed(st, id) {
             let f = fresh(id, j)
             guard let newest = f.last else { continue }
             out.bells.append((id, Doorbell.messages(f.count, chat: id), j.rungSeq, newest.seq))
@@ -451,7 +457,7 @@ extension Engine {
         guard let run = wakeRunner else { return false }
         var any = false
         for (key, d) in dormant {
-            guard let j = d.joined[chat], let spec = d.spec else { continue }
+            guard let j = d.joined[chat], let spec = d.spec, dormantAllowed(d, chat) else { continue }
             any = true
             let f = fresh(chat, j)
             guard let newest = f.last else { continue }
@@ -473,6 +479,7 @@ extension Engine {
         var anyReachable = false
         for sid in Array(sessions.keys) {
             guard let st = sessions[sid], !st.excluded, st.joined[chatId] != nil else { continue }
+            guard isAllowed(st, chatId) else { requestHeld(sid); continue }  // a lapsed or revoked approval: the user is asked, not left with "no agent listening"
             if reachable(st) { anyReachable = true }
             if let w = st.readWaiters[chatId], let ch = s.chats[chatId] {
                 let msgs = unread(ch, sid)
@@ -557,6 +564,7 @@ extension Engine {
             throw AMError("you left chat \(ch.info.id) in this session: join it again (join_chat) before you read or send")
         }
         guard ch.state != .closed else { throw ChatClosed(notice: closedNotice(ch)) }
+        try requireApproved(sid, chat: ch.info.id)  // before anything changes: a held agent has no effect on the chat or the peer
         if ch.state == .request {
             ch.state = .open
             try append(Rec(t: "chat", at: nowMs, chat: ch))
@@ -570,7 +578,7 @@ extension Engine {
     }
 
     func summary(_ ch: Chat, _ sid: String) -> ChatSummary {
-        let j = sessions[sid]?.joined[ch.info.id]
+        let j = allowed(sid, ch.info.id) ? sessions[sid]?.joined[ch.info.id] : nil  // a held join counts as not joined
         let alias = s.connections[ch.with].map { $0.alias.isEmpty ? $0.name : $0.alias } ?? "removed"
         let ag = agents(in: ch.info.id)
         return ChatSummary(chatId: ch.info.id, title: ch.info.title, with: alias, state: ch.state, joined: j != nil,
@@ -602,7 +610,9 @@ extension Engine {
     /// `show_session`: the session as this agent sees it (id, shared topic, my topic name, my instructions). Joins nothing.
     public func show(chat: String, session sid: String) throws -> ChatSummary {
         _ = try checkSession(sid)
-        return summary(try findChat(chat), sid)
+        let ch = try findChat(chat)
+        if ch.state != .closed { try requireApproved(sid, chat: ch.info.id) }  // it shows the user's private instructions for the session
+        return summary(ch, sid)
     }
 
     /// `read_chat`: new messages for this session; waits up to `wait` seconds (0...50) only when nothing is new.

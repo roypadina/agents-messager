@@ -63,6 +63,9 @@ public actor Engine {
     var drainSleep: Task<Void, Never>?
     var scrub = Set<String>()  // unfinished posts of cleared chats: their log lines go as soon as they are finished
     var sessions: [String: SessionState] = [:]
+    var approvalOn = false  // Approvals.swift: the user approves every agent's access to a session; set by the app, never by an agent
+    var grants: [ApprovalGrant] = []  // timed and "always" approvals; `approvals.json`
+    var requests: [String: ApprovalRequest] = [:]  // waiting for the user; memory only
     var dormant: [String: Dormant] = [:]  // "adapter|target" -> joins of a session whose process died (item 8); persisted as `dorm` records
     var onChange: (@Sendable () -> Void)?
     var onRequest: (@Sendable (String) -> Void)?
@@ -89,6 +92,9 @@ public actor Engine {
         self.config = config
         excluded = config.excludedFolders.map(Self.canon)
         log = LogFile(url: home.url.appendingPathComponent("log.jsonl"))
+        let approvals = ApprovalFile.load(home: home)
+        approvalOn = approvals.enabled == true
+        grants = approvals.grants ?? []
     }
 
     /// `onChange`: any durable change (UI refresh). `onRequest`: an inbound message for a chat no session has joined.

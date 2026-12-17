@@ -25,7 +25,7 @@ public struct ActorTag: Equatable, Sendable {
 }
 
 /// What an op returns. `data` is JSON-able and every remote string in it is framed (one nonce per result); `text` is the human
-/// text (for the 7 original tools: exactly the MCP tool text). exit: 0 ok, 1 error, 2 usage, 4 needs the user, 5 closed chat
+/// text (for the 7 original tools: exactly the MCP tool text). exit: 0 ok, 1 error, 2 usage, 4 needs the user, 5 closed chat, 6 waiting for approval / denied
 /// (3, app not running, is the client's).
 public struct OpResult {
     public let data: [String: Any]
@@ -105,6 +105,8 @@ public enum Ops {
         op("pair.reject", nil, "Decline or cancel a pairing (the safe direction).", [OpArg("id", .string, "Pairing id (or invite id)", required: true, positional: true)], cancelPairing),
         op("pair.show", nil, "Ask the app to bring a pairing's card forward. Approves nothing.", [pairingId], pairShow),
         op("pair.confirm", nil, "Refused: only your user can confirm a pairing, in the app.", [pairingId], gate: true, { _ in ([:], "") }),
+        op("approve", nil, "Refused: only your user can approve an agent's access to a session, in the app (when the user turned approvals on).",
+           [OpArg("request_id", .string, "Request id", positional: true)], gate: true, { _ in ([:], "") }),
         op("connections.list", "list_connections", "List your user's connections with their state.", [], connectionsList),
         op("connections.block", "block_connection", "Block a connection (its messages stop)." + asked, [alias], { try await connAct($0, "block") }),
         op("connections.unblock", "unblock_connection", "Unblock a connection." + asked, [alias], { try await connAct($0, "unblock") }),
@@ -176,7 +178,9 @@ public enum Ops {
 
     public static func run(_ op: OpDef, args: [String: Any], session: SessionInfo, engine: Engine, by: ActorTag) async -> OpResult {
         if op.humanGate {
-            return OpResult(data: [:], text: "Only your user can confirm a pairing, in the Agents Messager app, after comparing the code. An agent cannot confirm it.", isError: true, exit: 4)
+            let text = op.id == "approve" ? "Only your user can approve an agent's access to a session, in the Agents Messager app. An agent cannot approve itself or another agent."
+                : "Only your user can confirm a pairing, in the Agents Messager app, after comparing the code. An agent cannot confirm it."
+            return OpResult(data: [:], text: text, isError: true, exit: 4)
         }
         func fail(_ text: String, _ exit: Int32) -> OpResult { OpResult(data: [:], text: text, isError: true, exit: exit) }
         let c = Ctx(args: args, session: session, engine: engine, by: by, nonce: TrustFrame.randomNonce())
@@ -196,6 +200,8 @@ public enum Ops {
             return fail("agents-messager: " + e.text, 2)
         } catch let e as ChatClosed {
             return fail(e.notice, 5)
+        } catch let e as ApprovalWait {
+            return fail(e.notice, 6)
         } catch let e as AMError {
             return fail("agents-messager: " + String(TrustFrame.clean(e.description).prefix(300)), 1)
         } catch {
@@ -526,6 +532,7 @@ public enum Ops {
     static func chatsSetTopic(_ c: Ctx) async throws -> Out {
         guard let raw = c.args["topic_name"] as? String else { throw OpUsage("missing or invalid argument: topic_name") }
         let id = canon(try c.str("chat_id"))
+        try await c.engine.requireApproval(chat: id, session: c.session.id)
         let n = try await c.engine.setTopicName(chat: id, to: raw, by: c.by.value)
         return (["chat_id": id, "topic_name": n ?? NSNull()], n.map { "Topic name of session \(id) is now \"\($0)\" (local, never sent to the other side)." } ?? "Topic name of session \(id) cleared.")
     }
@@ -533,6 +540,7 @@ public enum Ops {
     static func chatsSetInstructions(_ c: Ctx) async throws -> Out {
         guard let raw = c.args["instructions"] as? String else { throw OpUsage("missing or invalid argument: instructions") }
         let id = canon(try c.str("chat_id"))
+        try await c.engine.requireApproval(chat: id, session: c.session.id)
         let i = try await c.engine.setInstructions(chat: id, to: raw, by: c.by.value)
         return (["chat_id": id, "has_instructions": i != nil],
                 i == nil ? "Instructions of session \(id) cleared. Agents joined to it were told." : "Instructions of session \(id) saved (private to your side). Agents joined to it were told at once, later joins get them too.")
@@ -569,6 +577,7 @@ public enum Ops {
 
     static func chatsTerminate(_ c: Ctx) async throws -> Out {
         let id = canon(try c.str("chat_id"))
+        try await c.engine.requireApproval(chat: id, session: c.session.id)
         // Terminating ends the chat for good: unread incoming messages would never be read by anyone. Say so.
         let unread = await c.engine.unreadIncoming(chat: id, session: c.session.id)
         try await c.engine.terminate(chat: id)
@@ -581,6 +590,7 @@ public enum Ops {
 
     static func chatsContinue(_ c: Ctx) async throws -> Out {
         let id = canon(try c.str("chat_id"))
+        try await c.engine.requireApproval(chat: id, session: c.session.id)
         guard try await c.engine.findChat(id).state == .paused else { return (["chat_id": id, "continued": false], "Chat \(id) is not paused.") }
         try await c.engine.continueChat(id)
         await c.engine.noteAct("continue chat \(id)", by: c.by.value, chat: id)
@@ -590,6 +600,7 @@ public enum Ops {
     static func chatsClear(_ c: Ctx) async throws -> Out {
         let id = c.opt("chat_id"), all = c.flag("all")
         guard (id != nil) != all else { throw OpUsage("give a chat_id, or all: true; not both, not neither") }
+        if let id { try await c.engine.requireApproval(chat: canon(id), session: c.session.id) } else { try await c.engine.requireApprovalForAll(session: c.session.id) }
         let r = try await c.engine.clearHistory(chat: id, by: c.by.value)
         return (["messages_removed": r.messagesRemoved, "chats_deleted": r.chatsDeleted],
                 "Removed \(r.messagesRemoved) message(s)" + (r.chatsDeleted > 0 ? " and deleted \(r.chatsDeleted) closed chat(s)" : "") + ". The audit entry stays.")
@@ -597,6 +608,7 @@ public enum Ops {
 
     static func joinPrompt(_ c: Ctx) async throws -> Out {
         let id = canon(try c.str("chat_id"))
+        try await c.engine.requireApproval(chat: id, session: c.session.id)
         let p = try await c.engine.joinPrompt(chat: id)
         return (["chat_id": id, "prompt": p], p)
     }

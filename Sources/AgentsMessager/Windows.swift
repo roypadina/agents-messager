@@ -95,6 +95,7 @@ final class SettingsWindow {
             w.center()
             window = w
         }
+        Task { await model.reloadApprovals() }  // the window is kept: approvals changed while it was closed
         if let window { AccessoryWindows.shared.show(window) }
     }
 }
@@ -145,6 +146,39 @@ final class PopupPanel {
         p.hidesOnDeactivate = false
         p.isReleasedWhenClosed = false
         p.contentViewController = NSHostingController(rootView: PopupView(model: model, item: item))
+        if let f = NSScreen.main?.visibleFrame {
+            p.setFrameTopLeftPoint(NSPoint(x: f.maxX - p.frame.width - 16, y: f.maxY - 16))
+        }
+        p.orderFrontRegardless()
+        panel?.orderOut(nil)
+        panel = p
+    }
+}
+
+/// The agent approval pop-up: like the pairing card it has no timeout and never takes focus; Later hides it, the request stays pending.
+@MainActor
+final class ApprovalPanel {
+    private var panel: NSPanel?
+    private var shown: String?
+    private let model: AppModel
+
+    init(model: AppModel) { self.model = model }
+
+    var isShowing: Bool { panel != nil }
+
+    func update() {
+        guard let r = model.approvalCard else { panel?.orderOut(nil); panel = nil; shown = nil; return }
+        let signature = r.id + "/\(model.approvals.count)"
+        if panel != nil, shown == signature { return }
+        shown = signature
+        let p = NSPanel(contentRect: .zero, styleMask: [.titled, .nonactivatingPanel, .utilityWindow], backing: .buffered, defer: false)
+        p.title = "Agents Messager"
+        p.level = .floating
+        p.hidesOnDeactivate = false
+        p.isReleasedWhenClosed = false
+        p.contentViewController = NSHostingController(rootView: ApprovalCardView(
+            request: r, more: model.approvals.count - 1,
+            decide: { [model] c in Task { await model.decide(r, c) } }, later: { [model] in model.hideApproval(r.id) }))
         if let f = NSScreen.main?.visibleFrame {
             p.setFrameTopLeftPoint(NSPoint(x: f.maxX - p.frame.width - 16, y: f.maxY - 16))
         }

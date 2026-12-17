@@ -29,6 +29,26 @@ struct SettingsView: View {
                         value: Binding(get: { model.popupSeconds }, set: { model.setPopupSeconds($0) }), in: AppSettings.popupRange)
                 Text("A pairing request waits until you answer it.").font(.caption).foregroundStyle(.secondary)
             }
+            Section("Agent approvals") {
+                Toggle("Approve agent connections to sessions", isOn: Binding(get: { model.approveAgents }, set: { on in Task { await model.setApproveAgents(on) } }))
+                Text(model.approveAgents
+                     ? "A pop-up asks you before any agent on this Mac joins, reads or writes in a session, or starts one. Nothing is sent to the other person."
+                     : "Off: any agent on this Mac can use your sessions. Turn on to approve each agent yourself.")
+                    .font(.caption).foregroundStyle(.secondary)
+                if !model.saved.isEmpty {
+                    ForEach(model.saved) { a in
+                        HStack(alignment: .firstTextBaseline) {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text("\(plain(a.name)) in \u{201C}\(plain(a.topic))\u{201D}").lineLimit(2)
+                                Text("\(plain(a.agent)) · with \(plain(a.with)) · \(ApprovalText.until(a.until))" + (a.remembers ? "" : " · until the agent stops"))
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Button("Revoke") { Task { await model.revoke(a.id) } }
+                        }
+                    }
+                }
+            }
             Section("Relay") {
                 Text(model.relay).textSelection(.enabled)
             }
@@ -96,6 +116,7 @@ struct SettingsView: View {
         .frame(width: 480)
         .frame(maxHeight: maxHeight)  // the window is not resizable: past this the form scrolls instead of running off a small screen
         .onAppear { usageData = UsageData.enabled }
+        .task { await model.reloadApprovals() }
     }
 }
 

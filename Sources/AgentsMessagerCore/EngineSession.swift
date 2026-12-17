@@ -64,7 +64,7 @@ extension Engine {
     func pushSession(_ chat: String) {
         guard let text = sessionNotice(chat, changed: true) else { return }
         for sid in Array(sessions.keys) {
-            guard let st = sessions[sid], !st.excluded, st.joined[chat] != nil else { continue }
+            guard let st = sessions[sid], !st.excluded, st.joined[chat] != nil, isAllowed(st, chat) else { continue }
             sessions[sid]?.notices.removeAll { $0.hasPrefix(Doorbell.sessionPrefix(chat)) }
             sessions[sid]?.notices.append(text)
             deliver(sid)

@@ -101,6 +101,7 @@ final class StatusItem: NSObject, NSPopoverDelegate {
             openTab: { [weak self] t in self?.closePopover(); self?.open(t) },
             addConnection: { [weak self] in self?.closePopover(); self?.addConnection() },
             openSettings: { [weak self] in self?.closePopover(); self?.openSettings() },
+            reviewApprovals: { [weak self] in self?.closePopover(); self?.model.reviewApprovals() },
             quit: { NSApp.terminate(nil) })
         let host = NSHostingController(rootView: view)
         host.sizingOptions = .preferredContentSize

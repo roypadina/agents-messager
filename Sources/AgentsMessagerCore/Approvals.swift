@@ -1,0 +1,270 @@
+import Foundation
+
+// Optional gate (Settings, off by default): the user approves every local agent's access to a session in the app. Local only:
+// nothing here is sent to the peer, no wire or relay change. An agent can wait on it but never decide it: `decideApproval` and the
+// setting are engine calls for the app; no op, tool or socket verb reaches them (the `approve` op only refuses).
+
+/// The user's answer to an approval request.
+public enum ApprovalChoice: Equatable, Sendable {
+    case once  // until this agent disconnects (any disconnect asks again)
+    case until(TimeInterval)  // seconds from now
+    case always  // this agent identity, this session, until revoked
+    case deny
+}
+
+/// An agent waiting for the user. `chatId == nil`: the agent wants to start a new session (`topic` is its title).
+public struct ApprovalRequest: Equatable, Sendable, Identifiable {
+    public let id: String
+    public let sessionId: String
+    public let token: String  // chat id, or "new|alias|title"
+    public let agent: String  // the agent's label
+    public let name: String  // its local display name
+    public let cwd: String
+    public let chatId: String?
+    public let topic: String  // remote text unless the user named the session: clean it before showing
+    public let with: String  // local name of the other person
+    public let remembers: Bool  // "Always" and timed approvals survive an app restart (the agent has its own session id)
+    public let at: Date
+}
+
+/// A timed or "always" approval, for the Settings list.
+public struct SavedApproval: Equatable, Sendable, Identifiable {
+    public let id: String
+    public let agent: String
+    public let name: String
+    public let chatId: String
+    public let topic: String  // remote text unless the user named the session
+    public let with: String
+    public let until: Date?  // nil = always
+    public let remembers: Bool  // false: tied to a process, forgotten when it ends or the app quits
+}
+
+/// A tool named a session its agent may not use yet (or was refused). The reply is immediate; the app tells the agent when it is decided.
+public struct ApprovalWait: Error, Equatable, CustomStringConvertible {
+    public let notice: String
+    public let denied: Bool
+    public var description: String { notice }
+}
+
+struct ApprovalGrant: Codable, Equatable {
+    var id: String
+    var key: String  // "<agent label>|<the agent's own session id>"; "|pid:N" or "|sid:ID" when it has none (never saved to disk)
+    var chat: String
+    var agent: String
+    var name: String
+    var until: Int64?  // ms; nil = always
+    var at: Int64
+    var ephemeral: Bool?
+}
+
+/// `<home>/approvals.json`: its own file, so an older version's settings save can never drop it and an older version ignores it.
+struct ApprovalFile: Codable {
+    var enabled: Bool?
+    var grants: [ApprovalGrant]?
+
+    static func url(_ home: Home) -> URL { home.url.appendingPathComponent("approvals.json") }
+    static func load(home: Home) -> ApprovalFile {
+        (try? readIfExists(url(home))).flatMap { try? JSONDecoder().decode(ApprovalFile.self, from: $0) } ?? ApprovalFile()
+    }
+}
+
+extension Doorbell {
+    static func approved(chat: String) -> String { "agents-messager: your user approved this agent for session \(chat). Use join_chat, read_chat and send_message in it now." }
+    static let approvedNew = "agents-messager: your user approved starting that new session. Call create_chat again with the same user and title."
+    static func denied(_ subject: String) -> String { "agents-messager: your user denied this agent access to \(subject). You cannot read or send in it. Do not retry or work around it; tell your user." }
+    static func revoked(chat: String) -> String { "agents-messager: your user took back this agent's approval for session \(chat). Your next call in it waits for approval again." }
+    static let gateOff = "agents-messager: your user no longer asks to approve agents. Retry what you were doing."
+}
+
+extension Engine {
+    static let newPrefix = "new|"
+
+    // MARK: Identity and the check
+
+    /// The agent's identity for saved approvals: its own session id (a resume or restart keeps it), else the process.
+    static func agentKey(_ i: SessionInfo) -> (key: String, ephemeral: Bool) {
+        if let t = i.stable, !t.isEmpty { return ("\(i.wireLabel)|\(t)", false) }
+        if let p = i.pid, p > 1 { return ("\(i.wireLabel)|pid:\(p)", true) }
+        return ("\(i.wireLabel)|sid:\(i.id)", true)
+    }
+
+    func isAllowed(_ st: SessionState, _ chat: String) -> Bool {
+        guard approvalOn else { return true }
+        if st.allowedOnce.contains(chat) { return true }
+        let key = Self.agentKey(st.info).key, now = nowMs
+        return grants.contains { $0.key == key && $0.chat == chat && ($0.until.map { $0 > now } ?? true) }
+    }
+
+    func allowed(_ sid: String, _ chat: String) -> Bool { sessions[sid].map { isAllowed($0, chat) } ?? false }
+
+    /// A dormant session (its process is gone) can be woken for a chat only when a saved approval names its agent id.
+    func dormantAllowed(_ d: Dormant, _ chat: String) -> Bool {
+        guard approvalOn else { return true }
+        guard let t = d.stable else { return false }
+        let now = nowMs
+        return grants.contains { $0.chat == chat && $0.key.hasSuffix("|\(t)") && ($0.until.map { $0 > now } ?? true) }
+    }
+
+    // MARK: Holding an agent
+
+    /// Throws `ApprovalWait` unless the agent may use this session. One pending request per agent and session.
+    func requireApproved(_ sid: String, chat: String) throws {
+        guard approvalOn, let st = sessions[sid], !isAllowed(st, chat) else { return }
+        let alias = s.chats[chat].flatMap { s.connections[$0.with] }.map { $0.alias.isEmpty ? $0.name : $0.alias } ?? "removed"
+        try hold(st, token: chat, chat: chat, topic: s.chats[chat].map { $0.topicName ?? $0.info.title } ?? "", with: alias, subject: "session \(chat)")
+    }
+
+    /// `create_chat`: the agent starts a new session. The approved request leaves a permit the retry spends (one create per approval).
+    func spendCreatePermit(_ sid: String, alias: String, title: String) throws -> ApprovalChoice? {
+        guard approvalOn, let st = sessions[sid] else { return nil }
+        let token = "\(Self.newPrefix)\(alias.lowercased())|\(title)"
+        if let p = sessions[sid]?.permits.removeValue(forKey: token) { return p }
+        try hold(st, token: token, chat: nil, topic: title, with: alias, subject: "starting the new session \"\(Self.promptText(title, max: 60))\" with \(Self.promptText(alias, max: 40))")
+        return nil
+    }
+
+    private func hold(_ st: SessionState, token: String, chat: String?, topic: String, with: String, subject: String) throws {
+        if st.denied.contains(token) { throw ApprovalWait(notice: Doorbell.denied(subject), denied: true) }
+        _ = request(st, token: token, chat: chat, topic: topic, with: with)
+        throw ApprovalWait(notice: "Waiting for your user's approval: your user has to allow this agent to use \(subject) (a pop-up is open in the Agents Messager app). "
+            + "You cannot read or send in it until then. You will be told here when it is decided: do not poll or retry in a loop, and never try to approve it yourself.", denied: false)
+    }
+
+    @discardableResult
+    func request(_ st: SessionState, token: String, chat: String?, topic: String, with: String) -> ApprovalRequest {
+        if let r = requests.values.first(where: { $0.sessionId == st.info.id && $0.token == token }) { return r }
+        let r = ApprovalRequest(id: UUID().uuidString, sessionId: st.info.id, token: token, agent: st.info.wireLabel, name: displayName(st), cwd: st.info.cwd,
+                                chatId: chat, topic: topic, with: with, remembers: !Self.agentKey(st.info).ephemeral, at: clock())
+        requests[r.id] = r
+        onChange?()
+        return r
+    }
+
+    /// An agent that is live again (a new process taking over its joins, an app restart, the setting switched on) and holds joins nobody approved:
+    /// one request per session, so the user sees it without the agent having to try.
+    func requestHeld(_ sid: String) {
+        guard approvalOn, let st = sessions[sid], !st.excluded else { return }
+        for chat in st.joined.keys.sorted() where !isAllowed(st, chat) && !st.denied.contains(chat) {
+            guard let ch = s.chats[chat], ch.state != .closed else { continue }
+            let alias = s.connections[ch.with].map { $0.alias.isEmpty ? $0.name : $0.alias } ?? "removed"
+            request(st, token: chat, chat: chat, topic: ch.topicName ?? ch.info.title, with: alias)
+        }
+    }
+
+    /// A session is gone: its requests, its once-approvals (they lived on it) and the approvals tied to its process.
+    func forgetApprovals(of st: SessionState) {
+        let before = requests.count
+        requests = requests.filter { $0.value.sessionId != st.info.id }
+        let key = Self.agentKey(st.info)
+        if key.ephemeral, !sessions.values.contains(where: { $0.info.id != st.info.id && Self.agentKey($0.info).key == key.key }) {
+            grants.removeAll { $0.key == key.key && $0.ephemeral == true }
+        }
+        if requests.count != before { onChange?() }
+    }
+
+    /// Ops that name a chat without joining it (set topic / instructions, terminate, continue, clear, join prompt): a held agent may not use them.
+    public func requireApproval(chat: String, session sid: String) throws {
+        guard approvalOn, let ch = try? findChat(chat), ch.state != .closed else { return }
+        try requireApproved(sid, chat: ch.info.id)
+    }
+    /// `chats clear --all`: the agent must be approved for every open session first.
+    public func requireApprovalForAll(session sid: String) throws {
+        guard approvalOn else { return }
+        for ch in s.chats.values.sorted(by: { $0.info.id < $1.info.id }) where ch.state != .closed { try requireApproved(sid, chat: ch.info.id) }
+    }
+
+    // MARK: The app's side
+
+    public var approvalsEnabled: Bool { approvalOn }
+
+    /// Settings switch. On: every agent is held again from now (a fresh start); off: waiting agents are told to carry on.
+    public func setApprovalGate(_ on: Bool) throws {
+        guard on != approvalOn else { return }
+        approvalOn = on
+        do { try saveApprovals() } catch { approvalOn = !on; throw error }
+        for sid in Array(sessions.keys) {
+            if on {
+                sessions[sid]?.allowedOnce = []; sessions[sid]?.denied = []; sessions[sid]?.permits = [:]
+                requestHeld(sid)
+            } else if requests.values.contains(where: { $0.sessionId == sid }) {
+                sessions[sid]?.notices.append(Doorbell.gateOff)
+                deliver(sid)
+            }
+        }
+        if !on { requests = [:] }
+        onChange?()
+    }
+
+    public func approvalRequests() -> [ApprovalRequest] { requests.values.sorted { ($0.at, $0.id) < ($1.at, $1.id) } }
+
+    /// The user's answer (the app's buttons only). The agent is told by the same push as a message doorbell.
+    public func decideApproval(id: String, _ choice: ApprovalChoice) throws {
+        if case .until(let secs) = choice, !(secs > 0) { throw AMError("the time must be positive") }
+        guard let r = requests.removeValue(forKey: id) else { throw AMError("this request is gone (already answered, or the agent left)") }
+        defer { onChange?() }
+        guard let st = sessions[r.sessionId] else { return }
+        let sid = r.sessionId, subject = r.chatId.map { "session \($0)" } ?? "starting that new session"
+        if choice == .deny {
+            sessions[sid]?.denied.insert(r.token)
+            sessions[sid]?.notices.append(Doorbell.denied(subject))
+        } else {
+            sessions[sid]?.denied.remove(r.token)
+            if let chat = r.chatId {
+                apply(choice, sid, chat: chat)
+                sessions[sid]?.notices.append(Doorbell.approved(chat: chat))
+                if st.joined[chat] != nil, let n = sessionNotice(chat) { sessions[sid]?.notices.append(n) }  // a held join is live again: it gets the user's instructions
+            } else {
+                sessions[sid]?.permits[r.token] = choice
+                sessions[sid]?.notices.append(Doorbell.approvedNew)
+            }
+        }
+        deliver(sid)
+    }
+
+    func apply(_ choice: ApprovalChoice, _ sid: String, chat: String) {
+        guard let st = sessions[sid] else { return }
+        switch choice {
+        case .once: sessions[sid]?.allowedOnce.insert(chat)
+        case .until(let secs): addGrant(st, chat: chat, until: nowMs + Int64(secs * 1000))
+        case .always: addGrant(st, chat: chat, until: nil)
+        case .deny: break
+        }
+    }
+
+    private func addGrant(_ st: SessionState, chat: String, until: Int64?) {
+        let k = Self.agentKey(st.info)
+        grants.removeAll { $0.key == k.key && $0.chat == chat }
+        grants.append(ApprovalGrant(id: UUID().uuidString, key: k.key, chat: chat, agent: st.info.wireLabel, name: displayName(st), until: until, at: nowMs, ephemeral: k.ephemeral ? true : nil))
+        try? saveApprovals()
+    }
+
+    func saveApprovals() throws {
+        let now = nowMs
+        grants.removeAll { $0.until.map { $0 <= now } ?? false }
+        let file = ApprovalFile(enabled: approvalOn ? true : nil, grants: grants.filter { $0.ephemeral != true })
+        try writeAtomic(try JSONEncoder().encode(file), to: ApprovalFile.url(home))
+    }
+
+    /// Timed and "always" approvals still in force, newest first, for sessions that still exist.
+    public func savedApprovals() -> [SavedApproval] {
+        let now = nowMs
+        return grants.sorted { $0.at > $1.at }.compactMap { g in
+            guard g.until.map({ $0 > now }) ?? true, let ch = s.chats[g.chat] else { return nil }
+            let alias = s.connections[ch.with].map { $0.alias.isEmpty ? $0.name : $0.alias } ?? "removed"
+            return SavedApproval(id: g.id, agent: g.agent, name: g.name, chatId: g.chat, topic: ch.topicName ?? ch.info.title, with: alias,
+                                 until: g.until.map { Date(timeIntervalSince1970: Double($0) / 1000) }, remembers: g.ephemeral != true)
+        }
+    }
+
+    /// Takes a saved approval back. The agent is asked again the next time it uses the session.
+    public func revokeApproval(id: String) throws {
+        guard let g = grants.first(where: { $0.id == id }) else { throw AMError("no such saved approval") }
+        grants.removeAll { $0.id == id }
+        try saveApprovals()
+        for sid in Array(sessions.keys) where Self.agentKey(sessions[sid]!.info).key == g.key {
+            sessions[sid]?.notices.append(Doorbell.revoked(chat: g.chat)); deliver(sid)
+            if let w = sessions[sid]?.readWaiters.removeValue(forKey: g.chat) { w.cont.resume(returning: []) }
+        }
+        onChange?()
+    }
+}

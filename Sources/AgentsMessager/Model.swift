@@ -56,6 +56,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var counts: Counts?  // engine.counts(); nil before the first refresh
     @Published private(set) var chatOverviews: [ChatOverview] = []  // per chat: connected agents (presence), active, unreadUnattended
     @Published private(set) var sessionList: [SessionOverview] = []  // every session with its display name and connected flag
+    @Published private(set) var approvals: [ApprovalRequest] = []  // agents waiting for the user (the optional approval setting)
+    @Published private(set) var hiddenApprovals = Set<String>()  // pop-up closed with Later: still pending, still "needs you"
     @Published private(set) var alerts: [AlertInfo] = []  // warnings (conflict, late use, ...) until dismissed
     @Published private(set) var compat = CompatReport()  // version problems: this app must be updated, or a connection's app is out of date
     @Published private(set) var audit: [AuditEntry] = []  // text-free trail of history clears and agent actions, newest first
@@ -109,6 +111,8 @@ final class AppModel: ObservableObject {
         chatOverviews = await engine.chatList()
         sessionList = await engine.sessionList()
         alerts = await engine.alerts()
+        approvals = await engine.approvalRequests()
+        hiddenApprovals.formIntersection(approvals.map(\.id))
         compat = await engine.compat()
         audit = await engine.auditTrail()
         joined = selectedChat == nil ? [] : await engine.joinedSessions(chat: selectedChat!)
@@ -136,9 +140,9 @@ final class AppModel: ObservableObject {
 
     /// Chats waiting for the user: a request nobody answered, or messages not seen yet in a chat that is still going.
     var attention: [Chat] { chats.filter { $0.state != .closed && ($0.state == .request || unread($0) > 0) } }
-    var attentionCount: Int { attention.count + pairings.filter(\.needsYou).count + alerts.count }
+    var attentionCount: Int { attention.count + pairings.filter(\.needsYou).count + alerts.count + approvals.count }
     /// Something waits for the user: a code to compare or a warning to dismiss (the menu-bar "needs you" mark).
-    var needsYou: Bool { pairings.contains(where: \.needsYou) || !alerts.isEmpty || compat.updateRequired }
+    var needsYou: Bool { pairings.contains(where: \.needsYou) || !alerts.isEmpty || !approvals.isEmpty || compat.updateRequired }
 
     /// Nothing waits for the user, so a support card is not a bother: no code, alert, request, message no agent has seen, or version problem.
     var calmForSupport: Bool {
@@ -300,6 +304,18 @@ final class AppModel: ObservableObject {
     }
 
     func closeCard() { card = nil }
+
+    // MARK: Agent approvals
+
+    /// The request the pop-up shows: the oldest one the user has not sent away with Later.
+    var approvalCard: ApprovalRequest? { approvals.first { !hiddenApprovals.contains($0.id) } }
+    func hideApproval(_ id: String) { hiddenApprovals.insert(id) }
+    /// From the menu-bar popover: bring the pop-up back.
+    func reviewApprovals() { hiddenApprovals = [] }
+    func decide(_ r: ApprovalRequest, _ choice: ApprovalChoice) async {
+        do { try await engine.decideApproval(id: r.id, choice) } catch { self.error = errorText(error) }
+        await refresh()
+    }
 
     // MARK: Log
 
@@ -514,6 +530,8 @@ final class SettingsModel: ObservableObject {
     @Published var folders: [String]
     @Published var message: String?
     @Published var popupSeconds: Int
+    @Published var approveAgents = false
+    @Published var saved: [SavedApproval] = []
     @Published var setupOutput: String?
     @Published var settingUp = false
     /// First launch: what was set up by itself, shown in the first-run window.
@@ -532,6 +550,19 @@ final class SettingsModel: ObservableObject {
     func setPopupSeconds(_ n: Int) {
         popupSeconds = min(AppSettings.popupRange.upperBound, max(AppSettings.popupRange.lowerBound, n))
         save { $0.popupSeconds = popupSeconds }
+    }
+
+    func reloadApprovals() async {
+        approveAgents = await engine.approvalsEnabled
+        saved = await engine.savedApprovals()
+    }
+    func setApproveAgents(_ on: Bool) async {
+        do { try await engine.setApprovalGate(on) } catch { message = errorText(error) }
+        await reloadApprovals()
+    }
+    func revoke(_ id: String) async {
+        do { try await engine.revokeApproval(id: id) } catch { message = errorText(error) }
+        await reloadApprovals()
     }
 
     /// Load, change, save: one setting never wipes another.

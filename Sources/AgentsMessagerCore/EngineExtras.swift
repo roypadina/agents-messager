@@ -107,7 +107,7 @@ extension Engine {
     }
 
     func agents(in chat: String) -> [AgentPresence] {
-        sessions.values.filter { $0.joined[chat] != nil && connected($0) }.sorted { $0.info.id < $1.info.id }
+        sessions.values.filter { $0.joined[chat] != nil && isAllowed($0, chat) && connected($0) }.sorted { $0.info.id < $1.info.id }
             .map { AgentPresence(sessionId: $0.info.id, name: displayName($0), agent: $0.info.agent) }
     }
 
@@ -140,7 +140,7 @@ extension Engine {
 
     /// Inbound messages past the read mark while no joined agent can be woken (`reachable`); 0 when one can.
     func unreadUnattended(_ ch: Chat) -> Int {
-        guard !sessions.values.contains(where: { $0.joined[ch.info.id] != nil && reachable($0) }) else { return 0 }
+        guard !sessions.values.contains(where: { $0.joined[ch.info.id] != nil && isAllowed($0, ch.info.id) && reachable($0) }) else { return 0 }
         let m = s.readMarks[ch.info.id] ?? 0
         return ch.messages.filter { !$0.mine && $0.seq > m }.count
     }

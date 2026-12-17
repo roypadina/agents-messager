@@ -93,6 +93,7 @@ class CLITestCase: EngineTestCase {
         ("pair.reject", ["pair", "reject", "p1"], ["id": "p1"]),
         ("pair.show", ["pair", "show", "p1"], ["pairing_id": "p1"]),
         ("pair.confirm", ["pair", "confirm", "p1"], ["pairing_id": "p1"]),
+        ("approve", ["approve", "r1"], ["request_id": "r1"]),
         ("connections.list", ["connections", "list"], [:]),
         ("connections.block", ["connections", "block", "bob"], ["alias": "bob"]),
         ("connections.unblock", ["connections", "unblock", "bob"], ["alias": "bob"]),

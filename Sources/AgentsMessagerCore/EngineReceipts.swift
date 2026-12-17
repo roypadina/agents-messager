@@ -73,7 +73,7 @@ extension Engine {
             let sid = sessions[old] != nil ? old : x.stable.flatMap { t in sessions.first { $0.value.info.stable == t }?.key }
             if let sid { bySession[sid, default: []].append(x) }
         }
-        for (sid, ms) in bySession where sessions[sid]?.joined[ci.id] != nil {  // left or gone: stored only
+        for (sid, ms) in bySession where sessions[sid]?.joined[ci.id] != nil && allowed(sid, ci.id) {  // left or gone: stored only
             sessions[sid]?.notices.append(Doorbell.seen(chat: ci.id, ms))
             deliver(sid)
         }
