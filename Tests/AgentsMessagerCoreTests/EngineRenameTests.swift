@@ -193,4 +193,29 @@ final class EngineRenameTests: EngineTestCase {
         XCTAssertEqual(cb.topicName, "My private label"); XCTAssertNil(ca.topicName)
         XCTAssertEqual(cb.title, "Shared two")
     }
+
+    func testRenamesCountForTheBrakeHere() async throws {
+        let (a, b) = try await paired(config: config(brake: 4))
+        let id = try await session(a, b)
+        var err: String?
+        for n in 1...8 { do { try await a.e.renameChat(chat: id, to: "T\(n)", by: "app") } catch { err = "\(error)"; break } }
+        XCTAssertTrue(err?.contains("paused") == true, "\(String(describing: err))")
+        let st = await a.e.chats()[0].state
+        XCTAssertEqual(st, .paused)
+        do { try await a.e.renameChat(chat: id, to: "later", by: "app"); XCTFail("renamed a paused chat") } catch { XCTAssertTrue("\(error)".contains("paused")) }
+    }
+
+    func testAFloodOfIncomingRenamesPausesTheChatAndStopsTheNotices() async throws {
+        let (a, b) = try await paired(config: config(brake: 4))
+        let id = try await session(a, b)
+        let i = await a.e.chats()[0].info
+        for n in 1...8 {
+            await rawJSON(a, b, ["id": Enc.b64u(Enc.random(16)), "ts": clock.ms + Int64(n), "kind": "rename", "text": "Flood \(n)",
+                                 "chat": ["id": i.id, "salt": i.salt, "members": i.members, "title": i.title]])
+        }
+        await eventually("paused") { await b.e.chats()[0].state == .paused }
+        _ = await rings(b, claude("sb"))  // drain what was delivered before the brake
+        let after = await b.e.chats()[0]
+        XCTAssertEqual(after.state, .paused)
+    }
 }

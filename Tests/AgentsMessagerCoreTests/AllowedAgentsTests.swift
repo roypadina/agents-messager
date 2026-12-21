@@ -85,6 +85,21 @@ final class AllowedAgentsTests: EngineTestCase {
         do { _ = try await b.e.join(chat: chat, session: "sb"); XCTFail("one-time approval kept the door open") } catch is ApprovalWait {}
     }
 
+    func testRevokingAOneTimeApprovalAlsoClosesATwinSessionOfTheSameAgent() async throws {
+        let (b, chat) = try await setup()
+        try await allow(b, claude("s-first", stable: "twin-agent-1"), chat, .once)
+        await b.e.hello(claude("s-twin", stable: "twin-agent-1"))
+        await b.e.revokeOnceFixture(session: "s-twin", chat: chat)
+        let l = await b.e.allowedAgents()
+        XCTAssertEqual(l.count, 1, "one row per agent and session")
+        try await b.e.revokeAllowed(id: l[0].id)
+        for sid in ["s-first", "s-twin"] {
+            do { _ = try await b.e.join(chat: chat, session: sid); XCTFail("\(sid) still allowed") } catch is ApprovalWait {}
+        }
+        let after = await b.e.allowedAgents()
+        XCTAssertTrue(after.isEmpty)
+    }
+
     func testSavedApprovalKeepsFolderAcrossARestartAnd() async throws {
         let (b, chat) = try await setup()
         try await allow(b, claude("sb", stable: "keep-me-1", cwd: "/tmp/agents-messager-test/kept"), chat, .always)

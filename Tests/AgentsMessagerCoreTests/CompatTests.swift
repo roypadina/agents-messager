@@ -27,8 +27,8 @@ private struct Payload021: Decodable {
     var t: String?
 }
 
-/// `Payload` of releases 0.2.2 to 0.3.2: the 0.2.1 shape plus `receipt` and the version fields (`pv`, `av`, `mpv`, `rc`, `ids`, `ask`).
-/// Still a STRICT `Kind` enum: a `rename` (0.3.3) fails the decode, the engine drops it quietly (acked, one text-free `drop` line).
+/// `Payload` of releases 0.2.2 to 0.3.3: the 0.2.1 shape plus `receipt` and the version fields (`pv`, `av`, `mpv`, `rc`, `ids`, `ask`).
+/// Still a STRICT `Kind` enum: a `rename` (0.3.4) fails the decode, the engine drops it quietly (acked, one text-free `drop` line).
 /// Never edit this copy.
 private struct Payload032: Decodable {
     enum Kind: String, Decodable { case msg, left, pairRequest = "pair-request", pairAccept = "pair-accept", pairReveal = "pair-reveal", pairReject = "pair-reject", name, receipt }
@@ -156,7 +156,7 @@ final class CompatTests: EngineTestCase {
         _ = try await a.e.send(chat: i.id, text: "hi old app", agent: "claude", session: "s1")
     }
 
-    // MARK: Rename (0.3.3): an additive `rename` kind
+    // MARK: Rename (0.3.4): an additive `rename` kind
 
     func testRenameFrameIsUnknownToEveryOlderDecoderAndTheirPeerKeepsWorking() async throws {
         let (a, b) = try await paired()
@@ -166,7 +166,7 @@ final class CompatTests: EngineTestCase {
         try await a.e.renameChat(chat: made.chatId, to: "Plan 2", by: "app")
         let rename = try XCTUnwrap(postsJSON(a).first { (try? JSONDecoder().decode(Payload.self, from: $0))?.kind == .rename })
         XCTAssertNil(try? JSONDecoder().decode(Payload021.self, from: rename), "0.1.0 to 0.2.1 drop an unknown kind")
-        XCTAssertNil(try? JSONDecoder().decode(Payload032.self, from: rename), "0.2.2 to 0.3.2 drop an unknown kind")
+        XCTAssertNil(try? JSONDecoder().decode(Payload032.self, from: rename), "0.2.2 to 0.3.3 drop an unknown kind")
         // the frame still carries the chat exactly as created, and every frame a new peer sends later still decodes in the old shapes
         let new = try JSONDecoder().decode(Payload.self, from: rename)
         XCTAssertEqual(new.chat?.title, "Plan"); XCTAssertEqual(new.text, "Plan 2")

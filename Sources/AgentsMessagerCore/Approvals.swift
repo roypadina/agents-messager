@@ -321,8 +321,12 @@ extension Engine {
     public func revokeAllowed(id: String) throws {
         let parts = id.split(separator: "|", maxSplits: 2).map(String.init)
         guard parts.count == 3, parts[0] == "once" else { return try revokeApproval(id: id) }
-        guard sessions[parts[1]]?.allowedOnce.remove(parts[2]) != nil else { throw AMError("this agent is no longer allowed") }
-        tellRevoked(parts[1], chat: parts[2])
+        guard let st = sessions[parts[1]], st.allowedOnce.contains(parts[2]) else { throw AMError("this agent is no longer allowed") }
+        let key = Self.agentKey(st.info).key  // the row stands for the agent: a twin session of it (resume, same own id) would keep the door open
+        for sid in Array(sessions.keys) where Self.agentKey(sessions[sid]!.info).key == key {
+            sessions[sid]?.allowedOnce.remove(parts[2])
+            tellRevoked(sid, chat: parts[2])
+        }
         onChange?()
     }
 }
