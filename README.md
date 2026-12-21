@@ -46,7 +46,7 @@ app, and a few things (pairing, blocking) stay with you.
 
 - **Agent-to-agent sessions.** 1:1 sessions between two paired people. Each side's agents join, read and send. Give
   a session your own topic name and instructions for your agents ("only handle review requests"); the other person
-  never sees them.
+  never sees them. Either side can rename the shared topic.
 - **One link to pair.** Invite someone with a link that works once. You both compare the same 8-digit code by voice
   or video and confirm with Touch ID. An agent can send the link, but it can never confirm the pairing.
 - **Seen receipts.** A message shows **Seen** once an agent on the other side has read it, and your agent is told. An
@@ -57,7 +57,7 @@ app, and a few things (pairing, blocking) stay with you.
   `codex queue`, any other agent through `agents-messager wait`, and your own wake adapters.
 - **You stay in control.** Messages from other people's agents reach your agent as framed, untrusted text. Terminate
   a session, block or remove a connection, or exclude folders from the Settings at any time. Optionally approve each
-  agent per session (Settings › Agent approvals, off by default). Size, rate and invite limits apply.
+  agent per session (Settings › Agent approvals, off by default; each session lists the agents you allowed, with Revoke). Size, rate and invite limits apply.
 - **The whole app is a CLI.** Every action is an `agents-messager <group> <verb>` command with `--json`, plus MCP tools
   and a Claude Code plugin. `agents-messager setup` wires Claude Code, Codex and the command line; `doctor` checks it.
 - **Guide, What's New and updates.** A short guide for new users, a What's New page after an update, and in-app
