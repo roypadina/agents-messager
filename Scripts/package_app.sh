@@ -40,8 +40,9 @@ fi
 echo "FeedbackEndpoint: ${FEEDBACK_ENDPOINT:-none (reports open GitHub in the browser, no usage data)}"
 
 # App icon: Icon Composer file -> Assets.car + AppIcon.icns (CFBundleIconName/File are in Info.plist).
+# Absolute paths only: Xcode 27 actool resolves relative ones in its shared daemon's cwd (another build's folder).
 ICON_OUT="$(mktemp -d)"
-xcrun actool Resources/AppIcon.icon --compile "$ICON_OUT" --platform macosx --minimum-deployment-target 14.0 --app-icon AppIcon \
+xcrun actool "$ROOT_DIR/Resources/AppIcon.icon" --compile "$ICON_OUT" --platform macosx --minimum-deployment-target 14.0 --app-icon AppIcon \
     --output-partial-info-plist "$ICON_OUT/partial.plist" --output-format human-readable-text >/dev/null
 cp "$ICON_OUT/Assets.car" "$ICON_OUT/AppIcon.icns" "$RESOURCES_DIR/"
 rm -rf "$ICON_OUT"
