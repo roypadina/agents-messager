@@ -5,6 +5,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- If Agents Messager quits or your Mac shuts down while the Ko-fi card is open, the card waits two weeks before it can come back. It could return after your agents' next message.
+
 ## [0.3.4] - 2026-12-21
 
 Rename a session's topic, and see which agents you allowed. Works with every earlier version, on both sides: nothing needs updating (an older app on the other side keeps the old topic).
