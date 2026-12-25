@@ -9,7 +9,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 
-- If Agents Messager quits or your Mac shuts down while the Ko-fi card is open, the card waits two weeks before it can come back. It could return after the next message from the other side.
+- Maintenance release: small internal fixes, nothing changes in how you use the app.
 
 ## [0.3.4] - 2026-12-21
 

@@ -71,7 +71,7 @@ enum GuideApp {
                   picture: "An approval pop-up for an agent with the buttons Allow once, Allow for and Always allow.", art: .approvals, guide: "safe"),
         GuidePage(news: "fixes", introduced: "0.3.0", updated: "0.3.5", changed: "Lists the fixes in this update",
                   title: "Fixes in this update",
-                  text: "If Agents Messager quits or your Mac shuts down while the Ko-fi card is open, the card now waits two weeks before it comes back.",
+                  text: "Maintenance release: small internal fixes, nothing changes in how you use the app.",
                   picture: "Settings with the Set up agents and Remove agent setup buttons.", art: .agents)
     ]
 }
