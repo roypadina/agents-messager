@@ -69,9 +69,9 @@ enum GuideApp {
                   title: "Approve agents yourself",
                   text: "Settings › Agent approvals can ask you before an agent on this Mac joins a session. The pop-up names the session and its id. Each session and the menu-bar list show who is allowed, with Revoke. Off by default.",
                   picture: "An approval pop-up for an agent with the buttons Allow once, Allow for and Always allow.", art: .approvals, guide: "safe"),
-        GuidePage(news: "fixes", introduced: "0.3.0", updated: "0.3.3", changed: "Lists the fixes in this update",
+        GuidePage(news: "fixes", introduced: "0.3.0", updated: "0.3.5", changed: "Lists the fixes in this update",
                   title: "Fixes in this update",
-                  text: "After an agent resumes, Claude Code no longer shows a \"blocking error\" turn holding your topic name and instructions. They now reach the agent quietly at session start.",
+                  text: "If Agents Messager quits or your Mac shuts down while the Ko-fi card is open, the card now waits two weeks before it comes back.",
                   picture: "Settings with the Set up agents and Remove agent setup buttons.", art: .agents)
     ]
 }
