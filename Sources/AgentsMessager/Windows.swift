@@ -1,4 +1,5 @@
 import AppKit
+import PadinaDesignSystem
 import SwiftUI
 
 /// Windows from a menu-bar-only app: Dock icon and menu bar while one is open, back to `.accessory` when the last closes.
@@ -124,67 +125,86 @@ final class NameWindow {
     }
 }
 
-/// The request pop-up: a small floating panel in the top right corner that never takes focus away from what the user is typing.
+/// The window of a notification at the top right: it never takes focus from what the user is typing. Only a click into it does, and then Escape closes it
+/// (`onEscape`). The card draws its own shape and shadow, the rest of the window is transparent and lets clicks through.
+@MainActor
+private final class NoticeWindow {
+    private final class Panel: NSPanel {
+        var onEscape: (() -> Void)?
+        override var canBecomeKey: Bool { true }
+        override func cancelOperation(_ sender: Any?) { onEscape?() }
+    }
+
+    private let floats = PDFloatPanels()  // tooltips and the menu
+    private let panel: Panel
+
+    init(_ view: some View, spoken: String, onEscape: (() -> Void)? = nil) {
+        let style = PDNoticeStyle.island, screen = NSScreen.main?.visibleFrame ?? .zero
+        let size = CGSize(width: style.windowSize.width, height: min(style.windowSize.height, max(screen.height - 24, 100)))
+        panel = Panel(contentRect: NSRect(x: screen.maxX - size.width + 12, y: screen.maxY - size.height - 12, width: size.width, height: size.height),
+                      styleMask: [.nonactivatingPanel, .borderless], backing: .buffered, defer: false)
+        panel.onEscape = onEscape
+        panel.title = "Agents Messager"
+        panel.level = .floating
+        panel.hidesOnDeactivate = false
+        panel.isReleasedWhenClosed = false
+        (panel.backgroundColor, panel.isOpaque, panel.hasShadow) = (.clear, false, false)
+        let host = PDFirstMouseHostingView(rootView: view.environment(\.pdFloats, floats.floats))
+        host.sizingOptions = []  // the window keeps its size
+        panel.contentView = host
+        panel.orderFrontRegardless()
+        floats.attach(panel)
+        AccessibilityNotification.Announcement(spoken).post()  // VoiceOver does not notice such a window by itself
+    }
+
+    func close() {
+        floats.detach(panel)
+        panel.contentView = nil
+        panel.close()
+    }
+}
+
+/// The request notification, one at a time.
 @MainActor
 final class PopupPanel {
-    private var panel: NSPanel?
+    private var window: NoticeWindow?
     private var shown: String?
     private let model: PopupModel
 
     init(model: PopupModel) { self.model = model }
 
-    var isShowing: Bool { panel != nil }
+    var isShowing: Bool { window != nil }
 
     func update() {
-        guard let item = model.current else { panel?.orderOut(nil); panel = nil; shown = nil; return }
-        // The hosted view observes the model, so only a different chat needs a new panel.
-        if panel != nil, shown == item.chatId { return }
+        guard let item = model.current else { window?.close(); window = nil; shown = nil; return }
+        // The hosted view observes the model, so only a different chat needs a new window.
+        if window != nil, shown == item.chatId { return }
         shown = item.chatId
-        let p = NSPanel(contentRect: .zero, styleMask: [.titled, .nonactivatingPanel, .utilityWindow], backing: .buffered, defer: false)
-        p.title = "Agents Messager"
-        p.level = .floating
-        p.hidesOnDeactivate = false
-        p.isReleasedWhenClosed = false
-        p.contentViewController = NSHostingController(rootView: PopupView(model: model, item: item))
-        if let f = NSScreen.main?.visibleFrame {
-            p.setFrameTopLeftPoint(NSPoint(x: f.maxX - p.frame.width - 16, y: f.maxY - 16))
-        }
-        p.orderFrontRegardless()
-        panel?.orderOut(nil)
-        panel = p
+        window?.close()
+        window = NoticeWindow(PopupView(model: model, item: item), spoken: PopupView.notice(item, model).spoken, onEscape: { [model] in model.dismiss() })
     }
 }
 
-/// The agent approval pop-up: like the pairing card it has no timeout and never takes focus; Later hides it, the request stays pending.
+/// The agent approval notification: like the pairing card it has no timeout; Later hides it, the request stays pending.
 @MainActor
 final class ApprovalPanel {
-    private var panel: NSPanel?
+    private var window: NoticeWindow?
     private var shown: String?
     private let model: AppModel
 
     init(model: AppModel) { self.model = model }
 
-    var isShowing: Bool { panel != nil }
+    var isShowing: Bool { window != nil }
 
     func update() {
-        guard let r = model.approvalCard else { panel?.orderOut(nil); panel = nil; shown = nil; return }
+        guard let r = model.approvalCard else { window?.close(); window = nil; shown = nil; return }
         let signature = r.id + "/\(model.approvals.count)"
-        if panel != nil, shown == signature { return }
+        if window != nil, shown == signature { return }
         shown = signature
-        let p = NSPanel(contentRect: .zero, styleMask: [.titled, .nonactivatingPanel, .utilityWindow], backing: .buffered, defer: false)
-        p.title = "Agents Messager"
-        p.level = .floating
-        p.hidesOnDeactivate = false
-        p.isReleasedWhenClosed = false
-        p.contentViewController = NSHostingController(rootView: ApprovalCardView(
-            request: r, more: model.approvals.count - 1,
-            decide: { [model] c in Task { await model.decide(r, c) } }, later: { [model] in model.hideApproval(r.id) }))
-        if let f = NSScreen.main?.visibleFrame {
-            p.setFrameTopLeftPoint(NSPoint(x: f.maxX - p.frame.width - 16, y: f.maxY - 16))
-        }
-        p.orderFrontRegardless()
-        panel?.orderOut(nil)
-        panel = p
+        let card = ApprovalCardView(request: r, more: model.approvals.count - 1,
+                                    decide: { [model] c in Task { await model.decide(r, c) } }, later: { [model] in model.hideApproval(r.id) })
+        window?.close()
+        window = NoticeWindow(card, spoken: card.notice.spoken)
     }
 }
 

@@ -1,5 +1,6 @@
 import AgentsMessagerCore
 import AppKit
+import PadinaDesignSystem
 import SwiftUI
 import XCTest
 @testable import AgentsMessager
@@ -95,7 +96,7 @@ final class ScreenshotTests: XCTestCase {
         await m.refresh()
         try render("session-card-topic-name", MainView(model: m), NSSize(width: 860, height: 560))
         let chat = try XCTUnwrap(m.chat(open))
-        try render("session-settings-sheet", SessionSettingsSheet(model: m, chat: chat, close: {}), NSSize(width: 500, height: 430))
+        try render("session-settings-sheet", SessionSettingsSheet(model: m, chat: chat, close: {}), NSSize(width: 500, height: 450))
     }
 
     func test_renderClearLog() async throws {
@@ -135,12 +136,12 @@ final class ScreenshotTests: XCTestCase {
         let (dana, _, requestId) = try await fixture()
         let popup = PopupModel(engine: dana.engine, copy: { _ in })
         await popup.show(chat: requestId)
-        try render("popup-request", PopupView(model: popup, item: try XCTUnwrap(popup.current)), NSSize(width: 440, height: 170))
+        try render("popup-request", PopupView(model: popup, item: try XCTUnwrap(popup.current)), NSSize(width: 468, height: 220))
         popup.dismiss()
         // "no agent is listening": a chat that is open but whose agents left
         let open = try XCTUnwrap(dana.model.chats.first { $0.state == .open })
         await popup.show(chat: open.info.id)
-        try render("popup-no-agent-listening", PopupView(model: popup, item: try XCTUnwrap(popup.current)), NSSize(width: 440, height: 170))
+        try render("popup-no-agent-listening", PopupView(model: popup, item: try XCTUnwrap(popup.current)), NSSize(width: 468, height: 220))
         let settings = SettingsModel(engine: dana.engine, home: dana.home)
         settings.message = "Saved. Your connections see this name for you."
         settings.setupOutput = "claude: plugin installed. Restart open Claude Code sessions (or /reload-plugins).\ncodex: managed block written to ~/.codex/config.toml. Restart open Codex sessions to load it.\ncli: linked ~/.local/bin/agents-messager"
@@ -195,9 +196,9 @@ final class ScreenshotTests: XCTestCase {
         _ = try await dana.engine.openInvite(link: link)
         await w.eventually("code") { await dana.model.refresh(); return dana.model.pairings.contains { $0.needsYou } }
         dana.model.say("Copied. Paste it into the agent that should join this chat.")
-        try render("status-panel", StatusPanelView(model: dana.model), NSSize(width: 360, height: 470))
+        try render("status-panel", StatusPanelView(model: dana.model), NSSize(width: 400, height: 600))
         let empty = try await w.peer("Empty")
-        try render("status-panel-empty", StatusPanelView(model: empty.model), NSSize(width: 360, height: 230))
+        try render("status-panel-empty", StatusPanelView(model: empty.model), NSSize(width: 400, height: 390))
         // the icon itself: four states, drawn like the bar draws them (symbol + title; the real item is never created in tests)
         func counts(_ n: Int, _ w: Int) -> Counts { Counts(connections: n, openChats: n, activeChats: n, unreadUnattended: 0, pairingsNeedingYou: 0, waiting: w) }
         let states: [(String, Counts?, Bool)] = [("No connections", counts(0, 0), false), ("2 active connections", counts(2, 0), false),
@@ -227,8 +228,8 @@ final class ScreenshotTests: XCTestCase {
         }
         XCTAssertTrue(dana.model.needsYou)  // the bar icon shows it
         XCTAssertFalse(maya.model.compat.updateRequired)
-        try render("compat-update-required-by-peer", StatusPanelView(model: dana.model, inAppUpdates: true), NSSize(width: 360, height: 330))
-        try render("compat-peer-out-of-date", StatusPanelView(model: maya.model), NSSize(width: 360, height: 260))
+        try render("compat-update-required-by-peer", StatusPanelView(model: dana.model, inAppUpdates: true), NSSize(width: 400, height: 420))
+        try render("compat-peer-out-of-date", StatusPanelView(model: maya.model), NSSize(width: 400, height: 380))
         maya.model.tab = .connections
         try render("compat-connections-peer-out-of-date", MainView(model: maya.model), NSSize(width: 860, height: 300))
         dana.model.tab = .connections
@@ -241,8 +242,8 @@ final class ScreenshotTests: XCTestCase {
         await ruth.engine.stop()
         let ruth2 = try await w.reopen(ruth)
         await w.eventually("relay gate") { await ruth2.model.refresh(); return ruth2.model.compat.relay != nil }
-        try render("compat-update-required-by-relay", StatusPanelView(model: ruth2.model, inAppUpdates: true), NSSize(width: 360, height: 300))
-        try render("compat-update-required-no-feed", StatusPanelView(model: ruth2.model, inAppUpdates: false), NSSize(width: 360, height: 300))
+        try render("compat-update-required-by-relay", StatusPanelView(model: ruth2.model, inAppUpdates: true), NSSize(width: 400, height: 480))
+        try render("compat-update-required-no-feed", StatusPanelView(model: ruth2.model, inAppUpdates: false), NSSize(width: 400, height: 480))
 
         let menu = StatusItem.makeMenu(open: { _ in }, addConnection: {}, openSettings: {}, updateRequired: true)
         XCTAssertEqual(menu.items.prefix(2).map(\.title), ["Update Required", "Update Agents Messager…"])
@@ -272,6 +273,8 @@ final class ScreenshotTests: XCTestCase {
 
     func render(_ name: String, _ view: some View, _ size: NSSize) throws {
         try FileManager.default.createDirectory(at: Self.dir, withIntermediateDirectories: true)
+        PDApp.name = "Agents Messager"  // the test runner's own icon is a folder
+        PDApp.icon = NSImage(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("docs/AppIcon-1024.png"))
         for dark in [false, true] {
             let host = NSHostingView(rootView: view.frame(width: size.width, height: size.height, alignment: .top)
                 .background(Color(nsColor: .windowBackgroundColor)).environment(\.controlActiveState, .key))

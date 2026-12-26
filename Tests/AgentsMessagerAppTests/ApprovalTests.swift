@@ -59,11 +59,11 @@ extension ScreenshotTests {
         do { _ = try await dana.engine.create(alias: "Noam", title: "Weekly sync notes", text: "hi", session: "d1") } catch is ApprovalWait {}
         await dana.model.refresh()
         let first = try XCTUnwrap(dana.model.approvals.first { $0.chatId != nil })
-        try render("approval-popup", ApprovalCardView(request: first, more: dana.model.approvals.count - 1, decide: { _ in }, later: {}), NSSize(width: 440, height: 178))
+        try render("approval-popup", ApprovalCardView(request: first, more: dana.model.approvals.count - 1, decide: { _ in }, later: {}), NSSize(width: 468, height: 300))
         if let n = dana.model.approvals.first(where: { $0.chatId == nil }) {
-            try render("approval-popup-new-session", ApprovalCardView(request: n, decide: { _ in }, later: {}), NSSize(width: 440, height: 178))
+            try render("approval-popup-new-session", ApprovalCardView(request: n, decide: { _ in }, later: {}), NSSize(width: 468, height: 300))
         }
-        try render("approval-status-popover", StatusPanelView(model: dana.model), NSSize(width: 360, height: 300))
+        try render("approval-status-popover", StatusPanelView(model: dana.model), NSSize(width: 400, height: 560))
         await dana.model.decide(first, .always)
         let settings = SettingsModel(engine: dana.engine, home: dana.home)
         await settings.reloadApprovals()

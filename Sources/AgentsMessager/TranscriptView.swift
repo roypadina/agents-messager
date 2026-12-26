@@ -1,9 +1,9 @@
 import AgentsMessagerCore
+import PadinaDesignSystem
 import SwiftUI
 
 /// The session transcript as turns: each run of messages from one agent is a card with a one-line header (who, preview, time,
-/// status) that opens to the messages. Text colours are semantic (primary / secondary), never the accent: a yellow or graphite
-/// accent stays readable. The accent only tints graphics.
+/// status) that opens to the messages. Cards, type and colours are the design system's; the badge says whose message it is by its shape.
 extension Notification.Name {
     static let transcriptExpandAll = Notification.Name("AgentsMessager.transcriptExpandAll")
     static let transcriptCollapseAll = Notification.Name("AgentsMessager.transcriptCollapseAll")
@@ -38,7 +38,7 @@ struct TranscriptView: View {
     }
 
     private func isOpen(_ id: String, auto: Set<String>) -> Bool { overrides[id] ?? auto.contains(id) }
-    private func animate(_ f: () -> Void) { if reduceMotion { f() } else { withAnimation(.easeOut(duration: 0.15), f) } }
+    private func animate(_ f: () -> Void) { withAnimation(PDMotion.open(reduceMotion), f) }
     private func setAll(_ open: Bool, _ rows: [TranscriptRow]) {
         animate { for case .card(let c) in rows { overrides[c.id] = open } }
     }
@@ -47,17 +47,17 @@ struct TranscriptView: View {
         let rows = self.rows, auto = Transcript.autoOpen(rows, dividerSeq: dividerSeq)
         VStack(alignment: .leading, spacing: 6) {
             if rows.contains(where: { if case .card = $0 { return true } else { return false } }) {
-                HStack(spacing: 12) {
+                HStack(spacing: PDSpace.gap) {
                     Spacer()
-                    Button("Expand All") { setAll(true, rows) }
-                    Button("Collapse All") { setAll(false, rows) }
-                }.buttonStyle(.borderless).font(.callout).foregroundStyle(.secondary)
+                    Button("Expand All") { setAll(true, rows) }.pdButton(small: true, tip: "Open every message")
+                    Button("Collapse All") { setAll(false, rows) }.pdButton(small: true, tip: "Close every message")
+                }
             }
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: 0) {
                         ForEach(rows) { row in rowView(row, auto: auto).id(row.id) }
-                        if chat.messages.isEmpty { Text("No messages yet.").foregroundStyle(.secondary) }
+                        if chat.messages.isEmpty { Hint("No messages yet.") }
                         Color.clear.frame(height: 1).id("end")
                             .onAppear { atBottom = true }.onDisappear { atBottom = false }
                     }.frame(maxWidth: .infinity, alignment: .leading)
@@ -66,10 +66,7 @@ struct TranscriptView: View {
                     if !atBottom {
                         Button { animate { proxy.scrollTo("end", anchor: .bottom) } } label: {
                             Label("Latest" + (newCount > 0 ? " · \(newCount) new" : ""), systemImage: "arrow.down")
-                                .font(.subheadline.weight(.semibold)).foregroundStyle(.primary)
-                                .padding(.horizontal, 12).padding(.vertical, 6)
-                                .background(.regularMaterial, in: Capsule()).overlay(Capsule().stroke(Color.primary.opacity(0.12)))
-                        }.buttonStyle(.plain).padding(12).accessibilityLabel("Jump to the latest message")
+                        }.pdButton(.tinted, tip: "Jump to the latest message (⌘↓)").padding(12).accessibilityLabel("Jump to the latest message")
                     }
                 }
                 .onAppear {  // open at the first new message, else at the end
@@ -90,8 +87,8 @@ struct TranscriptView: View {
 
     @ViewBuilder private func rowView(_ row: TranscriptRow, auto: Set<String>) -> some View {
         switch row {
-        case .day(let t, _): TranscriptSeparator(text: t, tint: .primary.opacity(0.12), strong: false)
-        case .newMessages(let n): TranscriptSeparator(text: "\(n) new message\(n == 1 ? "" : "s")", tint: .accentColor.opacity(0.7), strong: true)
+        case .day(let t, _): TranscriptSeparator(text: t, strong: false)
+        case .newMessages(let n): TranscriptSeparator(text: "\(n) new message\(n == 1 ? "" : "s")", strong: true)
         case .firstFrom(let agent, let mine): TranscriptEvent(symbol: "person.badge.plus", text: "Messages from \(agent) start here", leading: mine ? 40 : 0)
         case .ended(let t): TranscriptEvent(symbol: "xmark.circle", text: t, leading: 0)
         case .card(let c):
@@ -105,68 +102,59 @@ struct TranscriptView: View {
 /// Day separator and "new messages" divider: text between two hairlines.
 struct TranscriptSeparator: View {
     let text: String
-    let tint: Color
     let strong: Bool
+    @Environment(\.pdTheme) private var theme
     var body: some View {
         HStack(spacing: 10) {
-            Rectangle().fill(tint).frame(height: 1)
-            Text(text).font(.subheadline.weight(strong ? .semibold : .medium)).foregroundStyle(strong ? Color.primary : Color.secondary).fixedSize()
-            Rectangle().fill(tint).frame(height: 1)
-        }.padding(.vertical, strong ? 12 : 16).accessibilityElement(children: .combine)
+            line
+            Text(text).font(PDType.font(12, strong ? .bold : .medium)).foregroundStyle(strong ? theme.accent : theme.secondaryInk).fixedSize()
+            line
+        }.padding(.vertical, strong ? 10 : 12).accessibilityElement(children: .combine)
     }
+    private var line: some View { Rectangle().fill(strong ? theme.accent : theme.stroke).frame(height: 1) }
 }
 
 struct TranscriptEvent: View {
     let symbol: String
     let text: String
     let leading: CGFloat
+    @Environment(\.pdTheme) private var theme
     var body: some View {
-        Label(text, systemImage: symbol).font(.subheadline).foregroundStyle(.secondary)
+        Label(text, systemImage: symbol).font(PDType.meta).foregroundStyle(theme.secondaryInk)
             .padding(.vertical, 6).padding(.leading, leading + 4)
     }
 }
 
-/// Letter badge of an agent: a rounded square (people are circles elsewhere), colour from a fixed set by a stable hash.
+/// Letters of an agent on its side's mark: a circle for yours, a speech bubble for theirs.
 struct AgentBadge: View {
     let agent: String
     let mine: Bool
     let who: String
-    var size: CGFloat = 20
-    @Environment(\.colorScheme) private var scheme
+    var size: CGFloat = 24
 
     private var letters: String {
         let a = plain(agent)
-        if a.isEmpty { return String((mine ? "Y" : plain(who).prefix(1))).uppercased() }
+        if a.isEmpty { return String(mine ? "Y" : plain(who).prefix(1)) }
         let parts = a.split { "-_ ".contains($0) }
-        return (parts.count > 1 ? String(parts[0].prefix(1) + parts[1].prefix(1)) : String(a.prefix(2))).uppercased()
+        return parts.count > 1 ? String(parts[0].prefix(1) + parts[1].prefix(1)) : String(a.prefix(2))
     }
 
-    private var color: Color {
-        let all: [Color] = [.blue, .purple, .pink, .orange, .teal, .indigo]
-        let h = (agent + (mine ? "m" : "t")).unicodeScalars.reduce(0) { ($0 &* 31 &+ Int($1.value)) & 0xFFFF }
-        return all[h % all.count]
-    }
-
-    var body: some View {
-        Text(letters).font(.system(size: size * 0.46, weight: .semibold, design: .rounded)).foregroundStyle(.primary)
-            .frame(width: size, height: size)
-            .background(color.opacity(scheme == .dark ? 0.30 : 0.18), in: RoundedRectangle(cornerRadius: size * 0.3, style: .continuous))
-            .accessibilityHidden(true)
-    }
+    var body: some View { PDTile(mine ? .circle : .bubble, icon: .letters(letters), size: size) }
 }
 
 struct ReceiptLabel: View {
     let receipt: Receipt
     var reference: Int64?
+    @Environment(\.pdTheme) private var theme
     var body: some View {
-        let tint: Color = {
-            switch receipt { case .seenMine: return .green; case .failed: return .red; case .waiting: return .orange; default: return .secondary }
+        let role: PDRole = {
+            switch receipt { case .seenMine: return .ready; case .failed: return .fix; case .waiting: return .turn; default: return .quiet }
         }()
-        HStack(spacing: 3) {
-            Image(systemName: receipt.symbol).foregroundStyle(tint).imageScale(.medium)
-            Text(Transcript.receiptText(receipt, reference: reference))
-                .foregroundStyle(receipt.needsAttention ? Color.primary : Color.secondary).fontWeight(receipt.needsAttention ? .semibold : .regular)
-        }.font(.subheadline).monospacedDigit().lineLimit(1)
+        HStack(spacing: 4) {
+            Image(systemName: receipt.symbol).font(.system(size: 11, weight: .bold)).foregroundStyle(theme.tone(role).ink)
+            Text(Transcript.receiptText(receipt, reference: reference)).font(PDType.font(12, receipt.needsAttention ? .bold : .medium))
+                .foregroundStyle(receipt.needsAttention ? theme.ink : theme.secondaryInk)
+        }.monospacedDigit().lineLimit(1)
     }
 }
 
@@ -178,6 +166,7 @@ struct CardView: View {
     @Binding var longOpen: Set<String>
     let toggle: () -> Void
     let copy: (String) -> Void
+    @Environment(\.pdTheme) private var theme
 
     private var first: ChatMsg { card.msgs[0] }
     private var last: ChatMsg { card.msgs[card.msgs.count - 1] }
@@ -203,33 +192,31 @@ struct CardView: View {
         VStack(alignment: .leading, spacing: 0) {
             Button(action: toggle) {
                 HStack(spacing: 8) {
-                    Image(systemName: open ? "chevron.down" : "chevron.right").imageScale(.small).foregroundStyle(.secondary).frame(width: 12)
                     AgentBadge(agent: card.agent, mine: card.mine, who: who)
-                    (Text(name).fontWeight(.semibold) + (card.agent.isEmpty ? Text("") : Text("  ·  " + plain(card.agent)).foregroundStyle(.secondary)))
-                        .font(.subheadline).lineLimit(1).layoutPriority(0.5)
-                    if !open { Text(Transcript.preview(first.text) + (card.msgs.count > 1 ? "  (+\(card.msgs.count - 1) more)" : "")).font(.subheadline).foregroundStyle(.secondary).lineLimit(1) }
+                    (Text(name).font(PDType.heading).foregroundStyle(theme.ink) + (card.agent.isEmpty ? Text("") : Text("  ·  " + plain(card.agent))))
+                        .lineLimit(1).layoutPriority(0.5)
+                    if !open { Text(Transcript.preview(first.text) + (card.msgs.count > 1 ? "  (+\(card.msgs.count - 1) more)" : "")).lineLimit(1) }
                     Spacer(minLength: 8)
-                    if card.msgs.contains(where: { $0.failed == true }) { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red) }
+                    if card.msgs.contains(where: { $0.failed == true }) { Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(theme.tone(.fix).ink) }
                     if card.msgs.count == 1 || !open {
-                        Text(Transcript.clock(last.ts)).font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
+                        Text(Transcript.clock(last.ts)).monospacedDigit()
                         if card.msgs.count == 1 { if !open { ReceiptLabel(receipt: receipts[0]).layoutPriority(1) } }  // an open card shows it under the text
-                        else { Text(summary).font(.subheadline).foregroundStyle(.secondary).lineLimit(1).layoutPriority(1) }
+                        else { Text(summary).lineLimit(1).layoutPriority(1) }
                     } else {
-                        Text("\(card.msgs.count) messages").font(.subheadline).foregroundStyle(.secondary)
+                        Text("\(card.msgs.count) messages")
                     }
-                }.padding(.horizontal, 10).frame(height: 32).contentShape(Rectangle())
+                    Image(systemName: open ? "chevron.up" : "chevron.down").font(.system(size: 11, weight: .bold))
+                }.font(PDType.meta).foregroundStyle(theme.secondaryInk).padding(.horizontal, PDSpace.inner).frame(height: 38).contentShape(Rectangle())
             }.buttonStyle(.plain).accessibilityLabel(spoken).accessibilityHint(open ? "Collapses the messages" : "Shows the messages")
             if open {
                 ForEach(Array(card.msgs.enumerated()), id: \.element.id) { i, m in
-                    Divider().padding(.horizontal, i == 0 ? 0 : 10)
+                    Rectangle().fill(theme.stroke).frame(height: 1).padding(.horizontal, i == 0 ? 0 : PDSpace.inner)
                     MessageView(msg: m, receipt: receipts[i], longOpen: $longOpen, copy: copy)
                         .padding(12).frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
         }
-        .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(Color(nsColor: .separatorColor), lineWidth: 1))
-        .overlay(alignment: .leading) { if !card.mine { RoundedRectangle(cornerRadius: 1.5).fill(Color.accentColor).frame(width: 3).padding(.vertical, 6) } }
+        .pdCard()
         .padding(.leading, card.mine ? 40 : 0).padding(.trailing, card.mine ? 0 : 40)
     }
 }
@@ -240,6 +227,7 @@ struct MessageView: View {
     let receipt: Receipt
     @Binding var longOpen: Set<String>
     let copy: (String) -> Void
+    @Environment(\.pdTheme) private var theme
 
     private var text: String { plain(msg.text, multiline: true) }
     private var expanded: Bool { longOpen.contains(msg.id) }
@@ -252,7 +240,7 @@ struct MessageView: View {
                 ForEach(Array(Transcript.blocks(shown).enumerated()), id: \.offset) { _, b in
                     switch b {
                     case .prose(let p):
-                        Text(Transcript.prose(p)).font(.body).fixedSize(horizontal: false, vertical: true)
+                        Text(Transcript.prose(p)).font(PDType.font(13)).foregroundStyle(theme.ink).lineSpacing(1).fixedSize(horizontal: false, vertical: true)
                     case .code(let c, let lang): CodeBlock(code: c, lang: lang, copy: copy)
                     }
                 }
@@ -262,8 +250,7 @@ struct MessageView: View {
                     if expanded { longOpen.remove(msg.id) } else { longOpen.insert(msg.id) }
                 } label: {
                     Label(expanded ? "Show less" : (Transcript.lineCount(text) > 1 ? "Show all \(Transcript.lineCount(text)) lines" : "Show all"), systemImage: expanded ? "chevron.up" : "chevron.down")
-                        .font(.subheadline.weight(.medium)).foregroundStyle(.primary)
-                }.buttonStyle(.borderless)
+                }.pdButton(small: true, tip: expanded ? "Show the first lines only" : "Show the whole message")
             }
             times
         }
@@ -281,7 +268,7 @@ struct MessageView: View {
             if let r = msg.rts, !msg.mine { Text("·"); Text("Received " + Transcript.clock(r, reference: msg.ts)) }
             Text("·")
             ReceiptLabel(receipt: receipt, reference: msg.ts)
-        }.font(.subheadline).foregroundStyle(.secondary).monospacedDigit().lineLimit(1)
+        }.font(PDType.meta).foregroundStyle(theme.secondaryInk).monospacedDigit().lineLimit(1)
     }
 }
 
@@ -289,17 +276,18 @@ struct CodeBlock: View {
     let code: String
     let lang: String
     let copy: (String) -> Void
+    @Environment(\.pdTheme) private var theme
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text(lang.isEmpty ? "code" : lang).font(.subheadline).foregroundStyle(.secondary)
+                Text(lang.isEmpty ? "code" : lang).font(PDType.meta).foregroundStyle(theme.secondaryInk)
                 Spacer()
-                Button { copy(code) } label: { Label("Copy Code", systemImage: "doc.on.doc").font(.subheadline) }.buttonStyle(.borderless).foregroundStyle(.secondary)
+                Button("Copy Code", systemImage: "doc.on.doc") { copy(code) }.pdButton(small: true, tip: "Copy this code")
             }
             ScrollView(.horizontal, showsIndicators: false) {
-                Text(code).font(.system(.callout, design: .monospaced)).fixedSize()
+                Text(code).font(.system(size: 12, design: .monospaced)).foregroundStyle(theme.ink).fixedSize()
             }
         }
-        .padding(8).background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+        .padding(PDSpace.inner).background(RoundedRectangle(cornerRadius: PDRadius.quote, style: .continuous).fill(theme.soft))
     }
 }

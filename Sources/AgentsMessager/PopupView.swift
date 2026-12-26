@@ -1,34 +1,28 @@
 import AgentsMessagerCore
+import PadinaDesignSystem
 import SwiftUI
 
-/// Content of the floating new-chat panel. It closes itself after the time set in Settings.
+/// The notification for a new session, or a message no agent can read. It closes itself after the time set in Settings.
 struct PopupView: View {
     @ObservedObject var model: PopupModel
     let item: PopupModel.Item
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top, spacing: 12) {
-                Image(systemName: item.isRequest ? "bubble.left.and.bubble.right.fill" : "ear.trianglebadge.exclamationmark")
-                    .font(.title).foregroundStyle(Color.accentColor).frame(width: 34).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(item.isRequest ? "\(item.who) wants to start a session" : "No agent is listening").font(.headline)
-                    Text(item.isRequest ? item.title : "\(item.who) wrote in \u{201C}\(item.title)\u{201D}").lineLimit(3)
-                    Text(item.chatId).font(.system(.caption, design: .monospaced)).foregroundStyle(.secondary).textSelection(.enabled)
-                }
-            }
-            if let e = model.error { Text(e).foregroundStyle(.red).lineLimit(3).textSelection(.enabled) }
-            if model.copied { NoticeLine(text: "Copied. Paste it into the agent that should join.") }
-            HStack {
-                Button { Task { await model.sendToAgent() } } label: { Label("Send to agent", systemImage: "doc.on.clipboard") }
-                    .buttonStyle(.borderedProminent)
-                Button("Open session") { model.openChat() }
-                if item.isRequest { Button("Decline") { Task { await model.decline() } } }
-                Spacer()
-                Button("Dismiss") { model.dismiss() }.keyboardShortcut(.cancelAction)
-            }
-        }
-        .padding(16)
-        .frame(width: 440)
+    var body: some View { PDNoticeView(Self.notice(item, model), style: .island, onDismiss: { model.dismiss() }) }
+
+    static func notice(_ item: PopupModel.Item, _ model: PopupModel) -> PDNotice {
+        var n = PDNotice(item.isRequest ? "Needs an agent" : "Nobody reads it", role: .turn, symbol: item.isRequest ? "bell.badge" : "ear.trianglebadge.exclamationmark")
+        n.kind = Look.session
+        n.headline = item.isRequest ? "\(item.who) wants to start a session" : "No agent is listening"
+        n.title = item.isRequest ? item.title : "\(item.who) wrote in \u{201C}\(item.title)\u{201D}"
+        n.place = item.who
+        n.code = .init(item.chatId, symbol: "number")
+        n.codeLabel = "Session ID"
+        if model.copied { (n.state, n.role, n.symbol, n.next) = ("Copied", .ready, "checkmark", "Paste it into the agent that should join.") }
+        if let e = model.error { (n.state, n.role, n.symbol, n.quote) = ("It did not work", .fix, "exclamationmark.triangle", e) }
+        n.primary = PDNoticeAction("Send to agent", symbol: "doc.on.clipboard", prominent: true, tip: "Copy the join prompt, to paste into the agent that should join") { Task { await model.sendToAgent() } }
+        n.actions = [PDNoticeAction("Open session", tip: "Open it in the window") { model.openChat() }]
+        if item.isRequest { n.actions.append(PDNoticeAction("Decline", tip: "Say no: the other person is told") { Task { await model.decline() } }) }
+        n.actions.append(PDNoticeAction("Dismiss", tip: "Close this; the session stays in the list (Esc)") { model.dismiss() })
+        return n
     }
 }

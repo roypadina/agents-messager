@@ -1,5 +1,6 @@
 import AgentsMessagerCore
 import AppKit
+import PadinaDesignSystem
 import SwiftUI
 
 enum ApprovalText {
@@ -20,59 +21,31 @@ enum ApprovalText {
     static let durations: [(label: String, seconds: TimeInterval)] = [("1 hour", 3600), ("4 hours", 4 * 3600), ("24 hours", 86_400), ("7 days", 7 * 86_400)]
 }
 
-/// Small pop-up, source tag first (app icon and name), neutral hairline border, no coloured ring. No keyboard shortcuts: you click into it.
+/// An agent asks to use a session. No keyboard shortcuts: you click into it. ✕ is Later.
 struct ApprovalCardView: View {
     let request: ApprovalRequest
     var more = 0
     let decide: (ApprovalChoice) -> Void
     let later: () -> Void
 
-    private var isNew: Bool { request.chatId == nil }
+    var body: some View { PDNoticeView(notice, style: .island, onDismiss: later) }
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 6) {
-                Image(nsImage: NSApp?.applicationIconImage ?? NSImage()).resizable().frame(width: 15, height: 15).accessibilityHidden(true)
-                Text("Agents Messager").font(.system(size: 11, weight: .semibold)).foregroundStyle(Color(nsColor: .secondaryLabelColor))
-                Text("·").foregroundStyle(Color(nsColor: .secondaryLabelColor))
-                Text("Needs you").font(.system(size: 11)).foregroundStyle(Color(nsColor: .secondaryLabelColor))
-                Spacer()
-                if more > 0 { Text("+\(more) more waiting").font(.caption).foregroundStyle(.secondary) }
-            }
-            VStack(alignment: .leading, spacing: 3) {
-                Text(isNew ? "\(plain(request.name)) wants to start a session" : "\(plain(request.name)) wants to use a session").font(.headline)
-                Text("\u{201C}\(plain(request.topic))\u{201D} with \(plain(request.with))").lineLimit(2)
-                Text("\(plain(request.agent)) · \(ApprovalText.folder(request.cwd))").font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.head)
-                HStack(spacing: 6) {
-                    if let id = request.stable {
-                        Text("Session ID \(ApprovalText.shortId(id))").font(.caption.monospaced()).foregroundStyle(.secondary).help(plain(id))
-                        Button("Copy ID") { ApprovalText.copy(id) }.buttonStyle(.link).font(.caption)
-                    } else {
-                        Text("This agent has no session id of its own.").font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-            }
-            HStack {
-                Button("Allow once") { decide(.once) }.buttonStyle(.borderedProminent).tint(Theme.accentFill)
-                    .help("Until this agent disconnects. Any disconnect asks again.")
-                Menu("Allow for…") {
-                    ForEach(ApprovalText.durations, id: \.label) { d in Button(d.label) { decide(.until(d.seconds)) } }
-                }.menuStyle(.button).fixedSize()
-                if !isNew { Button("Always allow") { decide(.always) }.help("This agent, this session only. Revoke it in Settings.") }
-                Spacer()
-                Button("Deny") { decide(.deny) }
-            }
-            HStack {
-                Text(isNew ? "Allow once covers this one new session." : request.remembers ? "Allow once lasts until the agent disconnects." : "This agent has no session id of its own: allowed only while it runs.")
-                    .font(.caption).foregroundStyle(.secondary)
-                Spacer()
-                Button("Later", action: later).buttonStyle(.plain).font(.caption).foregroundStyle(.secondary)
-            }
-        }
-        .padding(16)
-        .frame(width: 440)
-        .background(.regularMaterial)
-        .overlay(RoundedRectangle(cornerRadius: 0).strokeBorder(Color(nsColor: .separatorColor)))
-        .accessibilityElement(children: .contain)
+    var notice: PDNotice {
+        let isNew = request.chatId == nil
+        var n = PDNotice("Needs you", role: .turn, symbol: "hand.raised")
+        n.kind = Look.approval
+        n.headline = isNew ? "\(plain(request.name)) wants to start a session" : "\(plain(request.name)) wants to use a session"
+        n.title = "\u{201C}\(plain(request.topic))\u{201D} with \(plain(request.with))"
+        n.place = "\(plain(request.agent)) · \(ApprovalText.folder(request.cwd))"
+        if more > 0 { n.who = "+\(more) more waiting" }
+        if let id = request.stable { (n.code, n.codeLabel) = (.init(plain(id), symbol: "number"), "Session ID") } else { n.subtitle = "This agent has no session id of its own." }
+        n.quote = isNew ? "Allow once covers this one new session." : request.remembers ? "Allow once lasts until the agent disconnects." : "This agent has no session id of its own: allowed only while it runs."
+        n.primary = PDNoticeAction("Allow once", prominent: true, tip: "Until this agent disconnects. Any disconnect asks again.") { decide(.once) }
+        n.actions = [PDNoticeAction("Allow for…", tip: "Allow it for a time you pick", menu: ApprovalText.durations.map { d in PDMenuItem(d.label) { decide(.until(d.seconds)) } })]
+        if !isNew { n.actions.append(PDNoticeAction("Always allow", tip: "This agent, this session only. Revoke it in Settings.") { decide(.always) }) }
+        n.actions.append(PDNoticeAction("Deny", tip: "Do not let it in") { decide(.deny) })
+        if let id = request.stable { n.actions.append(PDNoticeAction("Copy ID", symbol: "doc.on.doc", tip: "Copy the agent's session ID") { ApprovalText.copy(id) }) }
+        n.actions.append(PDNoticeAction("Later", tip: "Hide this; the agent keeps waiting, and it stays in the menu-bar panel", run: later))
+        return n
     }
 }

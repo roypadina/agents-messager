@@ -1,40 +1,45 @@
 import AgentsMessagerCore
 import AppKit
+import PadinaDesignSystem
 import SwiftUI
 
 struct PairingSheet: View {
     @ObservedObject var model: PairingModel
     let close: () -> Void
+    @Environment(\.pdTheme) private var theme
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            HStack(spacing: 10) {
-                Image(systemName: icon).font(.title).foregroundStyle(Color.accentColor).frame(width: 34).accessibilityHidden(true)
-                Text(title).font(.title2.bold())
-            }
+        PDSheet(title, icon: PDIcon(icon), role: role) {
             content
-            if let e = model.error { Text(e).foregroundStyle(.red).textSelection(.enabled) }
-            HStack {
-                Spacer()
-                if model.busy { ProgressView().controlSize(.small) }
-                if case .done = model.step {} else { Button("Close", action: close).keyboardShortcut(.cancelAction) }
-                primary
-            }
+            if let e = model.error { Hint(e, problem: true).textSelection(.enabled) }
+        } buttons: {
+            if model.busy { ProgressView().controlSize(.small) }
+            if case .done = model.step {} else { Button("Close", action: close).keyboardShortcut(.cancelAction).pdButton(tip: "Close this; a pairing goes on without it (Esc)") }
+            primary
         }
-        .padding(22)
-        .frame(width: 520)
+        .frame(width: 520).windowLook()
+    }
+
+    private var role: PDRole {
+        switch model.step {
+        case .choose: return .news
+        case .invite: return .ready
+        case .pairing: return model.info?.needsYou == true ? .turn : model.info?.state == "ended" ? .fix : .waiting
+        case .done: return .ready
+        }
     }
 
     /// A visible label, not a placeholder: the field is prefilled and the label must stay readable.
     private var aliasField: some View {
-        LabeledContent("Name for this person") { TextField("", text: $model.alias).textFieldStyle(.roundedBorder) }
+        LabeledContent { TextField("", text: $model.alias).textFieldStyle(.roundedBorder).accessibilityLabel("Name for this person") } label: { Text("Name for this person").font(PDType.heading) }
     }
 
     private var icon: String {
         switch model.step {
-        case .choose, .invite: return "person.badge.plus"
-        case .pairing: return model.info?.needsCode == true ? "checkmark.shield" : "link"
-        case .done: return "checkmark.circle.fill"
+        case .choose: return "person.badge.plus"
+        case .invite: return "link"
+        case .pairing: return model.info?.needsCode == true ? "checkmark.shield.fill" : "link"
+        case .done: return "checkmark"
         }
     }
 
@@ -69,30 +74,29 @@ struct PairingSheet: View {
     @ViewBuilder private func pairingContent(_ i: PairingInfo) -> some View {
         let n = plain(i.peerName)
         if i.state != "ended" {
-            if let by = i.byLine { Label(by, systemImage: "terminal").foregroundStyle(.secondary) }  // an agent started this step: never shown as "you"
-            if let r = i.replaces { Text("This is already your connection \(plain(r)).").foregroundStyle(Color.orange) }
+            if let by = i.byLine { PDPill(by, symbol: "terminal", role: .quiet) }  // an agent started this step: never shown as "you"
+            if let r = i.replaces { PDPill("This is already your connection \(plain(r)).", symbol: "exclamationmark.triangle", role: .turn) }
         }
         switch i.state {
         case "needsContinue":
             Text("\(n) (name not verified) uses a different relay server. Continue only if you expect this invite: it tells that server your address.")
         case "requested":
             Text("\(n) (name not verified) invites you to connect your agents.")
-            Label("Waiting for \(n)'s app…", systemImage: "hourglass").foregroundStyle(.secondary)
+            PDPill("Waiting for \(n)'s app…", symbol: "hourglass", role: .waiting)
             if model.noAnswerYet {
                 Text("No answer yet. If \(n) says you are already connected, someone else used this invite, and \(n) must remove that connection.")
             }
         case "revealed", "confirmedByPeer":
             if i.role == "inviter" { Text(whoLine(i, n)) } else { Text("\(n) (name not verified) invites you to connect your agents.") }
             VStack(alignment: .leading, spacing: 8) {
-                Text("Check that \(n) sees this same code.").fontWeight(.semibold)
+                Text("Check that \(n) sees this same code.").font(PDType.title)
                 CodeView(code: i.code)
-                Text("Ask by voice, video or another app, not in the chat or mail that carried the invite. Only you can check this; an agent cannot check it for you.")
-                    .font(.callout).foregroundStyle(.secondary)
+                Hint("Ask by voice, video or another app, not in the chat or mail that carried the invite. Only you can check this; an agent cannot check it for you.")
             }
             aliasField
-            Label("Connecting asks for Touch ID or your Mac password.", systemImage: "touchid").font(.callout).foregroundStyle(.secondary)
+            Label("Connecting asks for Touch ID or your Mac password.", systemImage: "touchid").font(PDType.meta).foregroundStyle(theme.secondaryInk)
         case "confirmedByMe":
-            Label("You confirmed. Waiting for \(n) to confirm.", systemImage: "hourglass")
+            PDPill("You confirmed. Waiting for \(n) to confirm.", symbol: "hourglass", role: .waiting)
         default:
             Text(reasonText(i.reason, n))
         }
@@ -101,37 +105,32 @@ struct PairingSheet: View {
     @ViewBuilder private var content: some View {
         switch model.step {
         case .choose:
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Invite someone").font(.headline)
-                Text("You get one link that works once. Send it to the person; you both compare an 8-digit code and confirm.").font(.callout).foregroundStyle(.secondary)
-                HStack {
+            PDSection("Invite someone", symbol: "paperplane") {
+                Hint("You get one link that works once. Send it to the person; you both compare an 8-digit code and confirm.")
+                HStack(spacing: PDSpace.gap) {
                     TextField("Who is it for? (only a note for you)", text: $model.name).textFieldStyle(.roundedBorder)
-                    Button("Create invite") { Task { await model.createInvite() } }.disabled(model.busy)
+                    Button("Create invite") { Task { await model.createInvite() } }.pdButton(.tinted, tip: "Make a link for one person").disabled(model.busy)
                 }
             }
-            Divider()
-            VStack(alignment: .leading, spacing: 6) {
-                Text("Got an invite?").font(.headline)
+            PDSection("Got an invite?", symbol: "envelope.open") {
                 TextField("Paste the link here (agents-messager://pair#…)", text: $model.inviteText).textFieldStyle(.roundedBorder)
             }
         case .invite(let link, let appLink, let message):
             Text("Send this to the person. The link works once and expires in 3 days.")
-            Text(link).font(.system(.caption, design: .monospaced)).lineLimit(3).textSelection(.enabled)
-                .padding(10).frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            HStack {
-                Button { if let u = message.mailto { NSWorkspace.shared.open(u) } } label: { Label("Email…", systemImage: "envelope") }.buttonStyle(.borderedProminent)
-                Button("Copy message") { model.copy(message.subject + "\n\n" + message.text) }
-                Button("Copy formatted email") { model.copyHTML(message.html, message.text) }
-                Button("Copy link") { model.copy(link) }
+            CopyBox(text: link)
+            PDFlow(spacing: PDSpace.gap) {
+                Button("Email…", systemImage: "envelope") { if let u = message.mailto { NSWorkspace.shared.open(u) } }.pdButton(.filled, tip: "Write a mail with the link in it")
+                Button("Copy message") { model.copy(message.subject + "\n\n" + message.text) }.pdButton(tip: "Copy the whole message, link included")
+                Button("Copy formatted email") { model.copyHTML(message.html, message.text) }.pdButton(tip: "Copy it with its layout, to paste into a mail")
+                Button("Copy link") { model.copy(link) }.pdButton(tip: "Copy only the link")
             }
             DisclosureGroup("For someone who already has the app") {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text(appLink).font(.system(.caption, design: .monospaced)).lineLimit(3).textSelection(.enabled)
-                    Button("Copy app link") { model.copy(appLink) }
+                VStack(alignment: .leading, spacing: PDSpace.gap) {
+                    CopyBox(text: appLink)
+                    Button("Copy app link") { model.copy(appLink) }.pdButton(tip: "Copy the link that opens the app")
                 }.frame(maxWidth: .infinity, alignment: .leading).padding(.top, 4)
             }
-            Text("When they open it, the code to compare appears here and under Connections.").font(.callout).foregroundStyle(.secondary)
+            Hint("When they open it, the code to compare appears here and under Connections.")
         case .pairing:
             if let i = model.info { pairingContent(i) }
         case .done(let m):
@@ -143,21 +142,21 @@ struct PairingSheet: View {
         switch model.step {
         case .choose:
             Button("Connect") { Task { await model.connect() } }
-                .disabled(model.busy || model.inviteText.trimmingCharacters(in: .whitespaces).isEmpty).keyboardShortcut(.defaultAction)
+                .pdButton(.filled, tip: "Open the invite (↩)").disabled(model.busy || model.inviteText.trimmingCharacters(in: .whitespaces).isEmpty).keyboardShortcut(.defaultAction)
         case .pairing:
             switch model.info?.state {
-            case "needsContinue": Button("Continue") { Task { await model.continuePairing() } }.disabled(model.busy)  // no default key: a stray Return must never agree to talk to another relay
+            case "needsContinue": Button("Continue") { Task { await model.continuePairing() } }.pdButton(.filled, tip: "Go on through their relay server").disabled(model.busy)  // no default key: a stray Return must never agree to talk to another relay
             case "revealed", "confirmedByPeer":
-                Button("Don't match") { Task { await model.reject() } }.disabled(model.busy)
+                Button("Don't match") { Task { await model.reject() } }.pdButton(tip: "Stop: nobody is connected").disabled(model.busy)
                 if let i = model.info {  // what is rendered is what the gate and the engine check
                     Button("Same code: connect") { Task { await model.confirm(pairingId: i.id, code: i.code, alias: model.alias) } }
-                        .buttonStyle(.borderedProminent).disabled(model.busy || model.alias.isEmpty)  // no default key: Touch ID is never one stray Return away
+                        .pdButton(.filled, tip: "Connect; asks for Touch ID or your password").disabled(model.busy || model.alias.isEmpty)  // no default key: Touch ID is never one stray Return away
                 }
-            case "requested", "confirmedByMe": Button("Cancel pairing") { Task { await model.reject() } }.disabled(model.busy)
-            default: Button("Done", action: close).keyboardShortcut(.defaultAction)
+            case "requested", "confirmedByMe": Button("Cancel pairing") { Task { await model.reject() } }.pdButton(tip: "Stop this pairing").disabled(model.busy)
+            default: Button("Done", action: close).keyboardShortcut(.defaultAction).pdButton(.filled, tip: "Close this (↩)")
             }
         case .done:
-            Button("Done", action: close).keyboardShortcut(.defaultAction)
+            Button("Done", action: close).keyboardShortcut(.defaultAction).pdButton(.filled, tip: "Close this (↩)")
         default:
             EmptyView()
         }

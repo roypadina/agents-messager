@@ -1,10 +1,12 @@
 import AgentsMessagerCore
 import AppKit
+import PadinaDesignSystem
 import ServiceManagement
 import SwiftUI
 
 struct SettingsView: View {
     @ObservedObject var model: SettingsModel
+    @Environment(\.pdTheme) private var theme
     @State private var login = SMAppService.mainApp.status == .enabled
     @State private var selection: String?
     // Sparkle's own key; read here so opening Settings never starts the updater (renders, tests).
@@ -22,27 +24,27 @@ struct SettingsView: View {
                     Button("Save") { Task { await model.saveName() } }
                 }
                 Text("Other people see this name for you by default, on your invitations and in their list of connections. When you change it, your connections get the new name.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(PDType.meta).foregroundStyle(theme.secondaryInk)
             }
             Section("Pop-ups") {
                 Stepper("Close pop-ups after (seconds): \(model.popupSeconds)",
                         value: Binding(get: { model.popupSeconds }, set: { model.setPopupSeconds($0) }), in: AppSettings.popupRange)
-                Text("A pairing request waits until you answer it.").font(.caption).foregroundStyle(.secondary)
+                Text("A pairing request waits until you answer it.").font(PDType.meta).foregroundStyle(theme.secondaryInk)
             }
             Section("Agent approvals") {
                 Toggle("Approve agent connections to sessions", isOn: Binding(get: { model.approveAgents }, set: { on in Task { await model.setApproveAgents(on) } }))
                 Text(model.approveAgents
                      ? "A pop-up asks you before any agent on this Mac joins, reads or writes in a session, or starts one. Nothing is sent to the other person."
                      : "Off: any agent on this Mac can use your sessions. Turn on to approve each agent yourself.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(PDType.meta).foregroundStyle(theme.secondaryInk)
                 if !model.saved.isEmpty {
                     ForEach(model.saved) { a in
                         HStack(alignment: .firstTextBaseline) {
                             VStack(alignment: .leading, spacing: 1) {
                                 Text("\(plain(a.name)) in \u{201C}\(plain(a.topic))\u{201D}").lineLimit(2)
                                 Text("\(plain(a.agent)) · with \(plain(a.with)) · \(ApprovalText.until(a.until))" + (a.remembers ? "" : " · until the agent stops"))
-                                    .font(.caption).foregroundStyle(.secondary)
-                                if let id = a.stable { Text("Session ID \(plain(id))").font(.caption.monospaced()).foregroundStyle(.secondary).textSelection(.enabled).lineLimit(1) }
+                                    .font(PDType.meta).foregroundStyle(theme.secondaryInk)
+                                if let id = a.stable { Text("Session ID \(plain(id))").font(PDType.code).foregroundStyle(theme.secondaryInk).textSelection(.enabled).lineLimit(1) }
                             }
                             Spacer()
                             if let id = a.stable { Button("Copy ID") { ApprovalText.copy(id) } }
@@ -56,7 +58,7 @@ struct SettingsView: View {
             }
             Section("Excluded folders") {
                 List(model.folders, id: \.self, selection: $selection) { Text($0) }.frame(height: 90)
-                Text("Agents running inside these folders cannot use Agents Messager.").font(.caption).foregroundStyle(.secondary)
+                Text("Agents running inside these folders cannot use Agents Messager.").font(PDType.meta).foregroundStyle(theme.secondaryInk)
                 HStack {
                     Button("Add…") {
                         let p = NSOpenPanel()
@@ -73,7 +75,7 @@ struct SettingsView: View {
                     if model.settingUp { ProgressView().controlSize(.small) }
                 }
                 Text("Adds the agents-messager command (any agent can use it, or its MCP server) and wires the agent hosts it knows on this Mac (Claude Code plugin, Codex tool entry). Restart open agent sessions afterwards.")
-                    .font(.caption).foregroundStyle(.secondary)
+                    .font(PDType.meta).foregroundStyle(theme.secondaryInk)
                 if let o = model.setupOutput {
                     ScrollView { Text(o).font(.system(.caption, design: .monospaced)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
                         .frame(height: 110)
@@ -92,7 +94,7 @@ struct SettingsView: View {
                     Text("Usage Data")
                 } footer: {
                     Text("Once a day: app version, macOS version and CPU type, language, how long ago you installed, which of the author's other Mac apps are installed, which settings are on and counts such as messages exchanged, with a random ID that isn't tied to you or your Mac. Never names, messages, session topics, instructions, folders or relay addresses. Turning this off deletes the ID.")
-                        .font(.caption).foregroundStyle(.secondary)
+                        .font(PDType.meta).foregroundStyle(theme.secondaryInk)
                 }
             }
             Section("Help") {
@@ -115,6 +117,7 @@ struct SettingsView: View {
             if let m = model.message { Text(m).foregroundStyle(.secondary) }
         }
         .formStyle(.grouped)
+        .windowLook()
         .frame(width: 480)
         .frame(maxHeight: maxHeight)  // the window is not resizable: past this the form scrolls instead of running off a small screen
         .onAppear { usageData = UsageData.enabled }
@@ -126,27 +129,24 @@ struct SettingsView: View {
 struct NamePromptView: View {
     @ObservedObject var model: SettingsModel
     let done: () -> Void
+    @Environment(\.pdTheme) private var theme
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("What should other people call you?").font(.title2.bold())
-            Text("This is the name your connections see for you, on your invitations and in their list. You can change it later in Settings, and they get the new name.")
-                .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        PDSheet("What should other people call you?", text: "This is the name your connections see for you, on your invitations and in their list. You can change it later in Settings, and they get the new name.",
+                icon: "person.fill") {
             TextField("Your name", text: $model.name).textFieldStyle(.roundedBorder).onSubmit(save)
-            if let m = model.message { Text(m).font(.caption).foregroundStyle(.red) }
-            if model.settingUp { HStack { ProgressView().controlSize(.small); Text("Setting up your agents…").font(.caption) } }
+            if let m = model.message { Hint(m, problem: true) }
+            if model.settingUp { HStack { ProgressView().controlSize(.small); Hint("Setting up your agents…") } }
             if let s = model.firstRunSetup {
-                Text(s).font(.caption).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
+                Text(s).font(PDType.meta).foregroundStyle(theme.ink).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                     .padding(10).frame(maxWidth: .infinity, alignment: .leading)
-                    .background(RoundedRectangle(cornerRadius: 6).fill(.quaternary))
+                    .background(RoundedRectangle(cornerRadius: PDRadius.quote, style: .continuous).fill(theme.soft))
             }
-            HStack {
-                Spacer()
-                Button("Continue", action: save).buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
-                    .disabled(model.name.trimmingCharacters(in: .whitespaces).isEmpty)
-            }
+        } buttons: {
+            Button("Continue", action: save).keyboardShortcut(.defaultAction).pdButton(.filled, tip: "Save the name (↩)")
+                .disabled(model.name.trimmingCharacters(in: .whitespaces).isEmpty)
         }
-        .padding(24).frame(width: 440)
+        .frame(width: 440).windowLook()
     }
 
     private func save() { Task { if await model.saveName() { done() } } }

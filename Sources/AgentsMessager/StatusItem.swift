@@ -55,16 +55,13 @@ final class StatusItem: NSObject, NSPopoverDelegate {
     static func symbol(_ c: Counts?, needsYou: Bool) -> String {
         needsYou || numbers(c).waiting > 0 ? "bubble.left.and.bubble.right.fill" : "bubble.left.and.bubble.right"
     }
-    /// What the numbers in the bar mean, one fact per line.
-    static func summaryLines(_ c: Counts?, needsYou: Bool) -> [String] {
+    /// What the numbers in the bar mean, in words, for the popover's header.
+    static func summary(_ c: Counts?) -> String {
         let (n, w) = numbers(c)
-        var parts: [String] = []
-        if needsYou { parts.append("Something needs you") }
-        parts.append(n == 0 ? "No active connections" : "\(n) active connection\(n == 1 ? "" : "s")")
-        if w > 0 { parts.append("\(w) message\(w == 1 ? "" : "s") waiting for an agent to read \(w == 1 ? "it" : "them")") }
-        return parts
+        return [n == 0 ? "No active connections" : "\(n) active connection\(n == 1 ? "" : "s")", waitingText(w)].compactMap { $0 }.joined(separator: " · ")
     }
-    static func summary(_ c: Counts?, needsYou: Bool) -> String { summaryLines(c, needsYou: needsYou).joined(separator: " · ") }
+    /// Messages no agent has read; nil for none.
+    static func waitingText(_ n: Int) -> String? { n == 0 ? nil : "\(n) message\(n == 1 ? "" : "s") waiting" }
     static func label(_ c: Counts?, needsYou: Bool) -> String {
         let (n, w) = numbers(c)
         var s = "Agents Messager, \(n) active connection\(n == 1 ? "" : "s")"

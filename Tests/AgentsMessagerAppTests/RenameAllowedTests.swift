@@ -69,6 +69,6 @@ extension ScreenshotTests {
         let c = try XCTUnwrap(dana.model.chat(chat))
         try render("rename-sheet", RenameTopicSheet(model: dana.model, chat: c, close: {}), NSSize(width: 460, height: 190))
         try render("rename-private-name-sheet", SessionSettingsSheet(model: dana.model, chat: c, close: {}), NSSize(width: 460, height: 470))
-        try render("allowed-status-popover", StatusPanelView(model: dana.model, startExpanded: [chat]), NSSize(width: 360, height: 420))
+        try render("allowed-status-popover", StatusPanelView(model: dana.model, startExpanded: [chat]), NSSize(width: 400, height: 580))
     }
 }

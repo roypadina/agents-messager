@@ -601,8 +601,8 @@ final class ModelTests: XCTestCase {
         XCTAssertEqual(StatusItem.label(c(2, 5), needsYou: true), "Agents Messager, 2 active connections, 5 messages waiting, not seen by any agent, needs your attention")
         XCTAssertNotEqual(StatusItem.symbol(c(2, 0), needsYou: false), StatusItem.symbol(c(2, 5), needsYou: false), "shape carries waiting")
         XCTAssertNotEqual(StatusItem.symbol(c(2, 0), needsYou: false), StatusItem.symbol(c(2, 0), needsYou: true), "shape carries needs-you")
-        XCTAssertEqual(StatusItem.summary(c(2, 5), needsYou: false), "2 active connections · 5 messages waiting for an agent to read them")
-        XCTAssertEqual(StatusItem.summary(c(0, 1), needsYou: false), "No active connections · 1 message waiting for an agent to read it")
+        XCTAssertEqual(StatusItem.summary(c(2, 5)), "2 active connections · 5 messages waiting")
+        XCTAssertEqual(StatusItem.summary(c(0, 1)), "No active connections · 1 message waiting")
     }
 
     func test_countsInTheStatusItemFollowTheEngineNotTheLocalViewedMarks() async throws {
