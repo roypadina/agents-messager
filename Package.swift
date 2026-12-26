@@ -14,7 +14,7 @@ let package = Package(
     dependencies: [
         .package(url: "https://github.com/sparkle-project/Sparkle", from: "2.10.0"),
         // The look. An exact version: a new one may change how the app looks.
-        .package(url: "https://github.com/roypadina/PadinaDesignSystem", exact: "0.1.0")
+        .package(url: "https://github.com/roypadina/PadinaDesignSystem", exact: "0.1.1")
     ],
     targets: [
         .target(name: "AgentsMessagerCore"),
