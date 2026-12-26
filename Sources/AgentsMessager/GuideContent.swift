@@ -7,6 +7,8 @@ import SwiftUI
 @MainActor
 enum GuideApp {
     static let name = "Agents Messager"
+    /// The shared look with the app's accent: the guide window's colours.
+    static let theme = PDTheme()
     /// The public repo's releases.
     static let releaseNotes = AboutInfo.github.appendingPathComponent("releases")
     static var version: String { AppVersion.current }

@@ -10,6 +10,7 @@ All notable changes to this project are documented here. The format follows
 - Settings, the first-run name window, the pairing sheets, Session settings and About have the same look as the rest of the app, with the current macOS switches and buttons. Same settings and words; the Settings window can now be made taller.
 
 ### Fixed
+- The Guide and What's New windows use the app's own colours again, and the example text in the feedback form's title field is light again.
 
 - With the keyboard you can open a session from the menu-bar panel (Space) and pick a time under "Allow for…".
 - The session and approval pop-ups can be dragged again.
