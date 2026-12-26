@@ -285,7 +285,7 @@ struct CodeBlock: View {
                 Button("Copy Code", systemImage: "doc.on.doc") { copy(code) }.pdButton(small: true, tip: "Copy this code")
             }
             ScrollView(.horizontal, showsIndicators: false) {
-                Text(code).font(.system(size: 12, design: .monospaced)).foregroundStyle(theme.ink).fixedSize()
+                Text(code).font(.system(size: 12, design: .monospaced)).fontDesign(.monospaced).foregroundStyle(theme.ink).fixedSize()
             }
         }
         .padding(PDSpace.inner).background(RoundedRectangle(cornerRadius: PDRadius.quote, style: .continuous).fill(theme.soft))

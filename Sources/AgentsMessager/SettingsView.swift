@@ -44,7 +44,7 @@ struct SettingsView: View {
                                 Text("\(plain(a.name)) in \u{201C}\(plain(a.topic))\u{201D}").lineLimit(2)
                                 Text("\(plain(a.agent)) · with \(plain(a.with)) · \(ApprovalText.until(a.until))" + (a.remembers ? "" : " · until the agent stops"))
                                     .font(PDType.meta).foregroundStyle(theme.secondaryInk)
-                                if let id = a.stable { Text("Session ID \(plain(id))").font(PDType.code).foregroundStyle(theme.secondaryInk).textSelection(.enabled).lineLimit(1) }
+                                if let id = a.stable { Text("Session ID \(plain(id))").font(PDType.code).fontDesign(.monospaced).foregroundStyle(theme.secondaryInk).textSelection(.enabled).lineLimit(1) }
                             }
                             Spacer()
                             if let id = a.stable { Button("Copy ID") { ApprovalText.copy(id) } }
@@ -77,7 +77,7 @@ struct SettingsView: View {
                 Text("Adds the agents-messager command (any agent can use it, or its MCP server) and wires the agent hosts it knows on this Mac (Claude Code plugin, Codex tool entry). Restart open agent sessions afterwards.")
                     .font(PDType.meta).foregroundStyle(theme.secondaryInk)
                 if let o = model.setupOutput {
-                    ScrollView { Text(o).font(.system(.caption, design: .monospaced)).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
+                    ScrollView { Text(o).font(PDType.code).fontDesign(.monospaced).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
                         .frame(height: 110)
                 }
             }

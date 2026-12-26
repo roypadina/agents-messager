@@ -190,7 +190,7 @@ struct ChatDetail: View {
             if let n = model.notice { PDDone(n) }
             HStack(spacing: PDSpace.gap) {
                 Hint("Session ID")
-                Text(chat.info.id).font(PDType.code).foregroundStyle(theme.ink).textSelection(.enabled)
+                Text(chat.info.id).font(PDType.code).fontDesign(.monospaced).foregroundStyle(theme.ink).textSelection(.enabled)
                 Button { model.copy(chat.info.id) } label: { Image(systemName: "doc.on.doc") }.pdButton(small: true, tip: "Copy session ID").accessibilityLabel("Copy session ID")
                 Spacer()
             }
@@ -357,7 +357,7 @@ struct AllowedAgentRow: View {
                     .font(PDType.meta).foregroundStyle(theme.secondaryInk).lineLimit(1).truncationMode(.head)
                 HStack(spacing: PDSpace.gap) {
                     if let id = agent.stable {
-                        Text("Session ID \(ApprovalText.shortId(id))").font(PDType.code).foregroundStyle(theme.secondaryInk).pdTip(plain(id))
+                        Text("Session ID \(ApprovalText.shortId(id))").font(PDType.code).fontDesign(.monospaced).foregroundStyle(theme.secondaryInk).pdTip(plain(id))
                     } else {
                         Hint("No session id of its own")
                     }
@@ -548,7 +548,7 @@ struct LogView: View {
                         Text(Date(timeIntervalSince1970: Double(e.ts) / 1000).formatted(date: .numeric, time: .standard)).foregroundStyle(theme.secondaryInk).lineLimit(1).frame(width: 150, alignment: .leading)
                         Text(e.kind).fontWeight(.bold).foregroundStyle(theme.ink).frame(width: 74, alignment: .leading)
                         Text(e.text).foregroundStyle(theme.ink).lineLimit(2).textSelection(.enabled)
-                    }.font(.system(size: 12, design: .monospaced)).listRowSeparatorTint(theme.stroke)
+                    }.font(.system(size: 12, design: .monospaced)).fontDesign(.monospaced).listRowSeparatorTint(theme.stroke)
                 }
                 .listStyle(.plain).scrollContentBackground(.hidden)
                 .clipShape(RoundedRectangle(cornerRadius: PDRadius.card, style: .continuous)).pdCard()

@@ -58,7 +58,7 @@ struct Standing: Equatable {
 
 /// The sizes and words around the package's parts that every window of the app shares.
 extension View {
-    /// The root of a window or a sheet: rounded type for the system's own controls, the accent, and the system's tooltips.
+    /// The root of a window or a sheet: rounded type for the system's own controls (it wins over a font's own design: code and ids say `.fontDesign(.monospaced)`), the accent, and the system's tooltips.
     func windowLook() -> some View { modifier(WindowLook()) }
 }
 

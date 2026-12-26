@@ -8,7 +8,7 @@ struct CodeView: View {
     @Environment(\.pdTheme) private var theme
     var body: some View {
         Text(PairingCode.display(code))
-            .font(.system(size: 34, weight: .semibold, design: .monospaced)).kerning(2).foregroundStyle(theme.ink)
+            .font(.system(size: 34, weight: .semibold, design: .monospaced)).kerning(2).fontDesign(.monospaced).foregroundStyle(theme.ink)
             .frame(maxWidth: .infinity).padding(.vertical, 12)
             .background(RoundedRectangle(cornerRadius: PDRadius.inner, style: .continuous).fill(theme.soft))
             .overlay(RoundedRectangle(cornerRadius: PDRadius.inner, style: .continuous).strokeBorder(theme.stroke))
@@ -47,7 +47,7 @@ struct CopyBox: View {
     let text: String
     @Environment(\.pdTheme) private var theme
     var body: some View {
-        Text(text).font(PDType.code).foregroundStyle(theme.ink).lineLimit(3).textSelection(.enabled)
+        Text(text).font(PDType.code).fontDesign(.monospaced).foregroundStyle(theme.ink).lineLimit(3).textSelection(.enabled)
             .padding(10).frame(maxWidth: .infinity, alignment: .leading)
             .background(RoundedRectangle(cornerRadius: PDRadius.quote, style: .continuous).fill(theme.soft))
     }
