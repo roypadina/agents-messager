@@ -1,6 +1,7 @@
 import AppKit
 import CoreAudio
 import AgentsMessagerCore
+import PadinaDesignSystem
 import SwiftUI
 
 /// When the Ko-fi card shows. The moment: a message from the other side's agent arrives (the exchange works), then you open
@@ -132,7 +133,7 @@ final class SupportPrompt {
     func presentFeedback(record: Bool = true) {
         guard !feedbackShowing, !showing else { return }
         feedbackShowing = true
-        FeedbackCardPanel.show(appName: "Agents Messager", accent: Theme.accentFill, onAccent: .white,
+        FeedbackCardPanel.show(appName: "Agents Messager", accent: PDTheme().accent, onAccent: PDTheme().onAccent,
                                hasRelay: !FeedbackWindow.app.endpoint.isEmpty,
                                giveUp: { Self.idleSeconds() > 120 || Self.micInUse() },
                                onAnswer: { [weak self] answer in self?.answerFeedback(answer, record: record) },
@@ -452,6 +453,7 @@ struct SupportPromptView: View {
                 .padding(.top, 3)
         }
         .padding(.top, 4)
+        .fontDesign(.rounded)
         .disabled(answered)
     }
 
@@ -472,6 +474,7 @@ struct SupportPromptView: View {
             Text("Thank you!").font(.system(size: 16, weight: .semibold))
             Text("Opening Ko-fi…").font(.system(size: 12.5)).foregroundStyle(.secondary)
         }
+        .fontDesign(.rounded)
         .transition(.opacity)
         .accessibilityElement(children: .combine)
     }

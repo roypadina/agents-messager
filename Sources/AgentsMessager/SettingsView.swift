@@ -114,7 +114,7 @@ struct SettingsView: View {
                     catch { model.message = "Could not change launch at login: \(error.localizedDescription)" }
                 }))
             }
-            if let m = model.message { Text(m).foregroundStyle(.secondary) }
+            if let m = model.message { Text(m).foregroundStyle(theme.secondaryInk) }
         }
         .formStyle(.grouped)
         .windowLook()

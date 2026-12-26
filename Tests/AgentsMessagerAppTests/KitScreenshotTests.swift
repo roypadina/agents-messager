@@ -1,5 +1,6 @@
 import AgentsMessagerCore
 import AppKit
+import PadinaDesignSystem
 import SwiftUI
 import XCTest
 @testable import AgentsMessager
@@ -19,7 +20,7 @@ extension ScreenshotTests {
         let previousIcon = app.applicationIconImage  // the cards draw the app's icon: the test runner's is a folder
         if let appIcon { app.applicationIconImage = appIcon }
         defer { app.applicationIconImage = previousIcon }
-        try render("kit-about", AboutView(icon: appIcon ?? NSApp.applicationIconImage, version: "0.1.3 (0.1.3)"), NSSize(width: 380, height: 590))
+        try render("kit-about", AboutView(icon: appIcon ?? NSApp.applicationIconImage, version: "0.1.3 (0.1.3)"), NSSize(width: 404, height: 590))
 
         let guideSize = NSSize(width: 560, height: 520)
         for (i, page) in GuideApp.tour.enumerated() {
@@ -36,7 +37,7 @@ extension ScreenshotTests {
 
         let since = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-12-02T09:00:00Z"))
         try render("kit-kofi-card", SupportPromptView(messages: 34, since: since, settled: true), NSSize(width: 400, height: 450))
-        try render("kit-feedback-card", FeedbackCardView(appName: "Agents Messager", accent: Theme.accentFill, onAccent: .white, hasRelay: true),
+        try render("kit-feedback-card", FeedbackCardView(appName: "Agents Messager", accent: PDTheme().accent, onAccent: PDTheme().onAccent, hasRelay: true),
                    NSSize(width: 420, height: 290))
         func feedbackApp(relay: Bool) -> FeedbackApp {
             FeedbackApp(name: "Agents Messager", slug: "agentsmessager", repo: "roypadina/agents-messager",

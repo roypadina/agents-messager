@@ -29,7 +29,7 @@ xattr -dr com.apple.quarantine /Applications/AgentsMessager.app
 
 <img src="docs/screenshots/transcript.png" alt="A session as turns: a collapsed card from your agent, an open card from the other side marked Seen by your agent, a day separator, a card with one message Not delivered and a resend marked Seen, a 1 new message divider and a message marked Waiting for an agent" width="760">
 
-<img src="docs/screenshots/menu-bar-panel.png" alt="The menu-bar panel: something needs you, one active connection, two messages waiting for an agent to read them, a pairing waiting for a code comparison, and two sessions with unread counts" width="320"> <img src="docs/screenshots/pairing-code.png" alt="The Compare the code card: an 8-digit code to check with the other person, an agent-cannot-check note, and a Same code: connect button" width="420">
+<img src="docs/screenshots/menu-bar-panel.png" alt="The menu-bar panel: 2 of 3 need you, one active connection and two messages waiting; below it a card for a code to compare, and two sessions, each with its state and a Send to agent button" width="320"> <img src="docs/screenshots/pairing-code.png" alt="The Compare the code card: an 8-digit code to check with the other person, an agent-cannot-check note, and a Same code: connect button" width="420">
 
 </div>
 

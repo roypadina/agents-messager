@@ -1,4 +1,5 @@
 import AppKit
+import PadinaDesignSystem
 import SwiftUI
 
 enum AboutInfo {
@@ -28,6 +29,7 @@ enum AboutWindow {
 }
 
 struct AboutView: View {
+    @Environment(\.pdTheme) private var theme
     /// The app's own; renders pass the repo's icon and a fixed version (under XCTest both are the test runner's).
     var icon: NSImage = NSApp.applicationIconImage
     var version = "\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""))"
@@ -43,7 +45,7 @@ struct AboutView: View {
                 Text("Agents Messager").font(.title.bold())
                 Text("Version \(version)")
                     .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(theme.secondaryInk)
                 Button("Check for Updates…") { Updates.check() }.padding(.top, 4)
             }
 
@@ -70,6 +72,7 @@ struct AboutView: View {
 
             Button("Agents Messager Guide") { GuideWindow.showTour() }
                 .buttonStyle(.link)
+                .foregroundStyle(theme.accent)
                 .font(.callout)
                 .help(AboutInfo.guideHelp)
 
@@ -79,7 +82,7 @@ struct AboutView: View {
                 Text("Found a bug, have an idea, or want to help build it?").font(.headline)
                 Text("Reports, feature requests and pull requests are welcome. Ko-fi supporters go to the front of the queue.")
                     .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(theme.secondaryInk)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
 
@@ -97,9 +100,9 @@ struct AboutView: View {
                 Text("© Roy Padina · MIT")
             }
             .font(.caption)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(theme.secondaryInk)
         }
         .padding(24)
-        .frame(width: 380)
+        .frame(width: 404).windowLook()
     }
 }

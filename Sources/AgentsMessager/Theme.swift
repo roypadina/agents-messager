@@ -17,10 +17,8 @@ private func rgb(_ hex: UInt32) -> NSColor {
     NSColor(srgbRed: CGFloat(hex >> 16 & 0xFF) / 255, green: CGFloat(hex >> 8 & 0xFF) / 255, blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
 }
 
-/// Colours of the two cards (feedback, Ko-fi); the rest of the app uses the system accent.
+/// Colours of the Ko-fi card; everything else takes the design system's (Look.swift).
 enum Theme {
-    /// Fill of a prominent button, the icon's coral: always under white text (5.9:1).
-    static let accentFill = Color(nsColor: rgb(0xB23A2B))
     /// Text on the Ko-fi fill: white on the deep light fill, ink on the bright dark fill.
     static let onSignal = dyn(light: .white, dark: rgb(0x0D1117))
     /// Ko-fi red, the support card's Tip button.
