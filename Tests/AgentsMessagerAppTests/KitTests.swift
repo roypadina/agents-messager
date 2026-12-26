@@ -169,20 +169,19 @@ final class RanBeforeTests: XCTestCase {
     }
 }
 
-/// Settings is a fixed-size window: with the kit's sections it must stay within a laptop screen and scroll past that.
+/// Settings opens low enough for a laptop screen, whatever it holds, and scrolls past that.
 @MainActor
 final class SettingsHeightTests: XCTestCase {
     func testSettingsWindowStaysShort() async throws {
         let w = World(); defer { w.tearDown() }
         let dana = try await w.peer("Dana")
-        UsageData.endpoint = { "https://feedback.example.invalid" }  // the longest form: with the Usage Data section
+        UsageData.endpoint = { "https://feedback.example.invalid" }  // the longest page: with the Usage Data group
         defer { UsageData.endpoint = { "" } }
-        let host = NSHostingController(rootView: SettingsView(model: SettingsModel(engine: dana.engine, home: dana.home)))
-        host.sizingOptions = .preferredContentSize
-        host.view.layoutSubtreeIfNeeded()
-        XCTAssertGreaterThan(host.preferredContentSize.height, 300, "the form was measured")
-        XCTAssertLessThanOrEqual(host.preferredContentSize.height, SettingsView.maxHeight)
-        XCTAssertLessThanOrEqual(SettingsView.maxHeight, 720)
+        UserDefaults.standard.removeObject(forKey: "NSWindow Frame SettingsWindow")  // a height kept from an earlier run is the user's, not the default
+        let window = SettingsWindow.makeWindow(model: SettingsModel(engine: dana.engine, home: dana.home))
+        XCTAssertEqual(window.contentLayoutRect.width, SettingsView.width)
+        XCTAssertLessThanOrEqual(window.contentView?.frame.height ?? .infinity, 720)
+        XCTAssertTrue(window.styleMask.contains(.resizable))
     }
 }
 

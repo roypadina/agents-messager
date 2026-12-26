@@ -9,38 +9,21 @@ struct PairingSheet: View {
     @Environment(\.pdTheme) private var theme
 
     var body: some View {
-        PDSheet(title, icon: PDIcon(icon), role: role) {
+        PDSetupSheet(title) {
             content
             if let e = model.error { Hint(e, problem: true).textSelection(.enabled) }
-        } buttons: {
+        } leading: {
             if model.busy { ProgressView().controlSize(.small) }
+        } buttons: {
             if case .done = model.step {} else { Button("Close", action: close).keyboardShortcut(.cancelAction).pdButton(tip: "Close this; a pairing goes on without it (Esc)") }
             primary
         }
         .frame(width: 520).windowLook()
     }
 
-    private var role: PDRole {
-        switch model.step {
-        case .choose: return .news
-        case .invite: return .ready
-        case .pairing: return model.info?.needsYou == true ? .turn : model.info?.state == "ended" ? .fix : .waiting
-        case .done: return .ready
-        }
-    }
-
     /// A visible label, not a placeholder: the field is prefilled and the label must stay readable.
     private var aliasField: some View {
-        LabeledContent { TextField("", text: $model.alias).textFieldStyle(.roundedBorder).accessibilityLabel("Name for this person") } label: { Text("Name for this person").font(PDType.heading) }
-    }
-
-    private var icon: String {
-        switch model.step {
-        case .choose: return "person.badge.plus"
-        case .invite: return "link"
-        case .pairing: return model.info?.needsCode == true ? "checkmark.shield.fill" : "link"
-        case .done: return "checkmark"
-        }
+        LabeledContent { TextField("", text: $model.alias).pdField().accessibilityLabel("Name for this person") } label: { Text("Name for this person").font(PDType.heading) }
     }
 
     private var title: String {
@@ -105,15 +88,18 @@ struct PairingSheet: View {
     @ViewBuilder private var content: some View {
         switch model.step {
         case .choose:
-            PDSection("Invite someone", symbol: "paperplane") {
-                Hint("You get one link that works once. Send it to the person; you both compare an 8-digit code and confirm.")
-                HStack(spacing: PDSpace.gap) {
-                    TextField("Who is it for? (only a note for you)", text: $model.name).textFieldStyle(.roundedBorder)
-                    Button("Create invite") { Task { await model.createInvite() } }.pdButton(.tinted, tip: "Make a link for one person").disabled(model.busy)
+            PDGroup("Invite someone", caption: "You get one link that works once. Send it to the person; you both compare an 8-digit code and confirm.") {
+                PDBlock {
+                    HStack(spacing: PDSpace.gap) {
+                        TextField("Who is it for? (only a note for you)", text: $model.name, prompt: theme.example("Who is it for? (only a note for you)")).pdField()
+                        Button("Create invite") { Task { await model.createInvite() } }.pdButton(.tinted, tip: "Make a link for one person").disabled(model.busy)
+                    }
                 }
             }
-            PDSection("Got an invite?", symbol: "envelope.open") {
-                TextField("Paste the link here (agents-messager://pair#…)", text: $model.inviteText).textFieldStyle(.roundedBorder)
+            PDGroup("Got an invite?") {
+                PDBlock {
+                    TextField("Paste the link here (agents-messager://pair#…)", text: $model.inviteText, prompt: theme.example("Paste the link here (agents-messager://pair#…)")).pdField()
+                }
             }
         case .invite(let link, let appLink, let message):
             Text("Send this to the person. The link works once and expires in 3 days.")

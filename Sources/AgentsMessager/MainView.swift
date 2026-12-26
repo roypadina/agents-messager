@@ -263,21 +263,26 @@ struct SessionSettingsSheet: View {
     }
 
     var body: some View {
-        PDSheet("Session settings", icon: "list.bullet.clipboard") {
+        PDSetupSheet("Session settings") {
             Hint("Shared topic: \(plain(chat.title))").textSelection(.enabled)
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Your private name for this topic").font(PDType.heading)
-                TextField("Optional, shown to you instead of the shared topic", text: $topic).textFieldStyle(.roundedBorder)
-                Hint("Private to you: the other person never sees it. To change the topic for both sides, use Rename Topic.")
+            PDGroup("Your private name for this topic") {
+                PDBlock {
+                    VStack(alignment: .leading, spacing: 4) {
+                        TextField("Optional, shown to you instead of the shared topic", text: $topic, prompt: theme.example("Optional, shown to you instead of the shared topic"))
+                            .pdField().accessibilityLabel("Your private name for this topic")
+                        Hint("Private to you: the other person never sees it. To change the topic for both sides, use Rename Topic.")
+                    }
+                }
             }
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Instructions for your agents").font(PDType.heading)
-                TextEditor(text: $instructions).font(PDType.font(13)).scrollContentBackground(.hidden).padding(6).frame(minHeight: 120)
-                    .background(RoundedRectangle(cornerRadius: PDRadius.quote, style: .continuous).fill(theme.soft))
-                    .overlay(RoundedRectangle(cornerRadius: PDRadius.quote, style: .continuous).strokeBorder(theme.stroke))
-                    .accessibilityLabel("Instructions for your agents")
-                Hint("For example: only handle pull request review requests for us, decline everything else. Every agent of yours in this session gets the text at once, and every agent that joins later.\nPrivate to you: the other person never sees the name or the instructions.")
-                Hint("\(instructions.count) of \(Engine.maxInstructions)", problem: instructions.count > Engine.maxInstructions)
+            // The words stay under their fields, not in the group's caption, which folds after two lines and would hide who can see them.
+            PDGroup("Instructions for your agents") {
+                PDBlock {
+                    VStack(alignment: .leading, spacing: 4) {
+                        TextEditor(text: $instructions).pdField(height: 120).accessibilityLabel("Instructions for your agents")
+                        Hint("For example: only handle pull request review requests for us, decline everything else. Every agent of yours in this session gets the text at once, and every agent that joins later.\nPrivate to you: the other person never sees the name or the instructions.")
+                        Hint("\(instructions.count) of \(Engine.maxInstructions)", problem: instructions.count > Engine.maxInstructions)
+                    }
+                }
             }
         } buttons: {
             Button("Cancel", action: close).keyboardShortcut(.cancelAction).pdButton(tip: "Change nothing (Esc)")
@@ -548,7 +553,8 @@ struct LogView: View {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         Text(Date(timeIntervalSince1970: Double(e.ts) / 1000).formatted(date: .numeric, time: .standard)).foregroundStyle(theme.secondaryInk).lineLimit(1).frame(width: 150, alignment: .leading)
                         Text(e.kind).fontWeight(.bold).foregroundStyle(theme.ink).frame(width: 74, alignment: .leading)
-                        Text(e.text).foregroundStyle(theme.ink).lineLimit(2).textSelection(.enabled)
+                        // No empty selectable text: with the macOS 27 SDK it is two lines high.
+                        if !e.text.isEmpty { Text(e.text).foregroundStyle(theme.ink).lineLimit(2).textSelection(.enabled) }
                     }.font(.system(size: 12, design: .monospaced)).fontDesign(.monospaced).listRowSeparatorTint(theme.stroke)
                 }
                 .listStyle(.plain).scrollContentBackground(.hidden)

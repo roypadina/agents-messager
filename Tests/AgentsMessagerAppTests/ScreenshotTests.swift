@@ -145,7 +145,7 @@ final class ScreenshotTests: XCTestCase {
         let settings = SettingsModel(engine: dana.engine, home: dana.home)
         settings.message = "Saved. Your connections see this name for you."
         settings.setupOutput = "claude: plugin installed. Restart open Claude Code sessions (or /reload-plugins).\ncodex: managed block written to ~/.codex/config.toml. Restart open Codex sessions to load it.\ncli: linked ~/.local/bin/agents-messager"
-        try render("settings", SettingsView(model: settings), NSSize(width: 480, height: 740))
+        try render("settings", SettingsView(model: settings), NSSize(width: 520, height: 660))
     }
 
     /// First run name prompt, a connection the user renamed (their own name shown next to it), the pairing sheet prefilled with their name.

@@ -13,32 +13,33 @@ struct SettingsView: View {
     @State private var autoChecks = UserDefaults.standard.object(forKey: "SUEnableAutomaticChecks") as? Bool ?? true
     @State private var usageData = UsageData.enabled
 
-    static let maxHeight: CGFloat = 720
-    var maxHeight = SettingsView.maxHeight  // renders lift it to show every section
+    static let width: CGFloat = 520
 
+    /// One page, so no sidebar: the page's name is the window's.
     var body: some View {
-        Form {
-            Section("Your name") {
-                HStack {
-                    TextField("Display name", text: $model.name)
-                    Button("Save") { Task { await model.saveName() } }
+        PDSettings([PDSettingsPage("Settings", symbol: "gearshape") { page }], selection: .constant("Settings"))
+            .windowLook()
+            .onAppear { usageData = UsageData.enabled }
+            .task { await model.reloadApprovals() }
+    }
+
+    private var page: some View {
+        PDPane {
+            PDGroup("Your name", caption: "Other people see this name for you by default, on your invitations and in their list of connections. When you change it, your connections get the new name.") {
+                PDField("Display name", text: $model.name) {
+                    Button("Save") { Task { await model.saveName() } }.pdButton(small: true, tip: "Save the name")
                 }
-                Text("Other people see this name for you by default, on your invitations and in their list of connections. When you change it, your connections get the new name.")
-                    .font(PDType.meta).foregroundStyle(theme.secondaryInk)
             }
-            Section("Pop-ups") {
-                Stepper("Close pop-ups after (seconds): \(model.popupSeconds)",
-                        value: Binding(get: { model.popupSeconds }, set: { model.setPopupSeconds($0) }), in: AppSettings.popupRange)
-                Text("A pairing request waits until you answer it.").font(PDType.meta).foregroundStyle(theme.secondaryInk)
+            PDGroup("Pop-ups", caption: "A pairing request waits until you answer it.") {
+                PDStepper("Close pop-ups after (seconds)", "\(model.popupSeconds)",
+                          value: Binding(get: { model.popupSeconds }, set: { model.setPopupSeconds($0) }), in: AppSettings.popupRange)
             }
-            Section("Agent approvals") {
-                Toggle("Approve agent connections to sessions", isOn: Binding(get: { model.approveAgents }, set: { on in Task { await model.setApproveAgents(on) } }))
-                Text(model.approveAgents
-                     ? "A pop-up asks you before any agent on this Mac joins, reads or writes in a session, or starts one. Nothing is sent to the other person."
-                     : "Off: any agent on this Mac can use your sessions. Turn on to approve each agent yourself.")
-                    .font(PDType.meta).foregroundStyle(theme.secondaryInk)
-                if !model.saved.isEmpty {
-                    ForEach(model.saved) { a in
+            PDGroup("Agent approvals", caption: model.approveAgents
+                    ? "A pop-up asks you before any agent on this Mac joins, reads or writes in a session, or starts one. Nothing is sent to the other person."
+                    : "Off: any agent on this Mac can use your sessions. Turn on to approve each agent yourself.") {
+                PDToggle("Approve agent connections to sessions", isOn: Binding(get: { model.approveAgents }, set: { on in Task { await model.setApproveAgents(on) } }))
+                ForEach(model.saved) { a in
+                    PDBlock {
                         HStack(alignment: .firstTextBaseline) {
                             VStack(alignment: .leading, spacing: 1) {
                                 Text("\(plain(a.name)) in \u{201C}\(plain(a.topic))\u{201D}").lineLimit(2)
@@ -47,81 +48,81 @@ struct SettingsView: View {
                                 if let id = a.stable { Text("Session ID \(plain(id))").font(PDType.code).fontDesign(.monospaced).foregroundStyle(theme.secondaryInk).textSelection(.enabled).lineLimit(1) }
                             }
                             Spacer()
-                            if let id = a.stable { Button("Copy ID") { ApprovalText.copy(id) } }
-                            Button("Revoke") { Task { await model.revoke(a.id) } }
+                            if let id = a.stable { Button("Copy ID") { ApprovalText.copy(id) }.pdButton(small: true, tip: "Copy the session ID") }
+                            Button("Revoke") { Task { await model.revoke(a.id) } }.pdButton(small: true, tip: "Ask again before this agent uses the session")
                         }
                     }
                 }
             }
-            Section("Relay") {
-                Text(model.relay).textSelection(.enabled)
+            PDGroup("Relay") {
+                PDBlock { Text(model.relay).textSelection(.enabled) }
             }
-            Section("Excluded folders") {
-                List(model.folders, id: \.self, selection: $selection) { Text($0) }.frame(height: 90)
-                Text("Agents running inside these folders cannot use Agents Messager.").font(PDType.meta).foregroundStyle(theme.secondaryInk)
-                HStack {
-                    Button("Add…") {
-                        let p = NSOpenPanel()
-                        p.canChooseDirectories = true; p.canChooseFiles = false
-                        if p.runModal() == .OK, let u = p.url { Task { await model.add(folder: u.path) } }
+            PDGroup("Excluded folders", caption: "Agents running inside these folders cannot use Agents Messager.") {
+                List(model.folders, id: \.self, selection: $selection) { folder in
+                    Text(folder).lineLimit(2).truncationMode(.middle).help(folder).pdItem(selected: selection == folder)
+                }
+                .pdItems(count: model.folders.count).accessibilityLabel("Excluded folders")
+                PDBlock {
+                    HStack {
+                        Button("Add…") {
+                            let p = NSOpenPanel()
+                            p.canChooseDirectories = true; p.canChooseFiles = false
+                            if p.runModal() == .OK, let u = p.url { Task { await model.add(folder: u.path) } }
+                        }.pdButton(small: true, tip: "Choose a folder to exclude")
+                        Button("Remove") { if let s = selection { Task { await model.remove(folder: s) } } }
+                            .pdButton(small: true, tip: "Let agents in the selected folder use the app again").disabled(selection == nil)
                     }
-                    Button("Remove") { if let s = selection { Task { await model.remove(folder: s) } } }.disabled(selection == nil)
                 }
             }
-            Section("Agents") {
-                HStack {
-                    Button("Set up agents…") { Task { await model.setUpAgents() } }.disabled(model.settingUp)
-                    Button("Remove agent setup") { Task { await model.removeAgents() } }.disabled(model.settingUp)
-                    if model.settingUp { ProgressView().controlSize(.small) }
+            PDGroup("Agents", caption: "Adds the agents-messager command (any agent can use it, or its MCP server) and wires the agent hosts it knows on this Mac (Claude Code plugin, Codex tool entry). Restart open agent sessions afterwards.") {
+                PDBlock {
+                    HStack {
+                        Button("Set up agents…") { Task { await model.setUpAgents() } }.pdButton(small: true, tip: "Wire the agents found on this Mac").disabled(model.settingUp)
+                        Button("Remove agent setup") { Task { await model.removeAgents() } }.pdButton(small: true, tip: "Undo the setup").disabled(model.settingUp)
+                        if model.settingUp { ProgressView().controlSize(.small) }
+                    }
                 }
-                Text("Adds the agents-messager command (any agent can use it, or its MCP server) and wires the agent hosts it knows on this Mac (Claude Code plugin, Codex tool entry). Restart open agent sessions afterwards.")
-                    .font(PDType.meta).foregroundStyle(theme.secondaryInk)
                 if let o = model.setupOutput {
-                    ScrollView { Text(o).font(PDType.code).fontDesign(.monospaced).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
-                        .frame(height: 110)
+                    PDBlock {
+                        ScrollView { Text(o).font(PDType.code).fontDesign(.monospaced).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
+                            .frame(height: 110)
+                    }
                 }
             }
-            Section("Updates") {
-                Toggle("Check for updates automatically", isOn: $autoChecks)
+            PDGroup("Updates") {
+                PDToggle("Check for updates automatically", isOn: $autoChecks)
                     .onChange(of: autoChecks) { Updates.controller.updater.automaticallyChecksForUpdates = autoChecks }
-                Button("Check for Updates…") { Updates.check() }
+                PDBlock { Button("Check for Updates…") { Updates.check() }.pdButton(small: true, tip: "Look for a newer version") }
             }
             if !UsageData.endpoint().isEmpty {  // builds without a relay send nothing, so no switch either
-                Section {
-                    Toggle("Share anonymous usage data", isOn: $usageData)
+                PDGroup("Usage Data", caption: "Once a day: app version, macOS version and CPU type, language, how long ago you installed, which of the author's other Mac apps are installed, which settings are on and counts such as messages exchanged, with a random ID that isn't tied to you or your Mac. Never names, messages, session topics, instructions, folders or relay addresses. Turning this off deletes the ID.") {
+                    PDToggle("Share anonymous usage data", isOn: $usageData)
                         .onChange(of: usageData) { UsageData.enabled = usageData }
-                } header: {
-                    Text("Usage Data")
-                } footer: {
-                    Text("Once a day: app version, macOS version and CPU type, language, how long ago you installed, which of the author's other Mac apps are installed, which settings are on and counts such as messages exchanged, with a random ID that isn't tied to you or your Mac. Never names, messages, session topics, instructions, folders or relay addresses. Turning this off deletes the ID.")
-                        .font(PDType.meta).foregroundStyle(theme.secondaryInk)
                 }
             }
-            Section("Help") {
-                HStack {
-                    Button("Agents Messager Guide") { GuideWindow.showTour() }.help(AboutInfo.guideHelp)
-                    Button("About Agents Messager…") { AboutWindow.show() }
+            PDGroup("Help") {
+                PDBlock {
+                    HStack {
+                        Button("Agents Messager Guide") { GuideWindow.showTour() }.pdButton(small: true, tip: AboutInfo.guideHelp)
+                        Button("About Agents Messager…") { AboutWindow.show() }.pdButton(small: true, tip: "Version, source and credits")
+                    }
                 }
-                HStack {
-                    Button("Report a Bug…") { FeedbackWindow.show(.bug) }
-                    Button("Request a Feature…") { FeedbackWindow.show(.feature) }
-                    Button("Support on Ko-fi ☕") { SupportPrompt.shared.openKofi() }
+                PDBlock {
+                    PDFlow(spacing: PDSpace.gap) {
+                        Button("Report a Bug…") { FeedbackWindow.show(.bug) }.pdButton(small: true, tip: "Tell the author what went wrong")
+                        Button("Request a Feature…") { FeedbackWindow.show(.feature) }.pdButton(small: true, tip: "Tell the author what you miss")
+                        Button("Support on Ko-fi ☕") { SupportPrompt.shared.openKofi() }.pdButton(small: true, tip: "Open ko-fi.com in the browser")
+                    }
                 }
             }
-            Section {
-                Toggle("Launch at login", isOn: Binding(get: { login }, set: { on in
+            PDGroup {
+                PDToggle("Launch at login", isOn: Binding(get: { login }, set: { on in
                     do { if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }; login = on }
                     catch { model.message = "Could not change launch at login: \(error.localizedDescription)" }
                 }))
             }
-            if let m = model.message { Text(m).foregroundStyle(theme.secondaryInk) }
+            if let m = model.message { Hint(m) }
         }
-        .formStyle(.grouped)
-        .windowLook()
-        .frame(width: 480)
-        .frame(maxHeight: maxHeight)  // the window is not resizable: past this the form scrolls instead of running off a small screen
-        .onAppear { usageData = UsageData.enabled }
-        .task { await model.reloadApprovals() }
     }
 }
 
@@ -132,9 +133,11 @@ struct NamePromptView: View {
     @Environment(\.pdTheme) private var theme
 
     var body: some View {
-        PDSheet("What should other people call you?", text: "This is the name your connections see for you, on your invitations and in their list. You can change it later in Settings, and they get the new name.",
-                icon: "person.fill") {
-            TextField("Your name", text: $model.name).textFieldStyle(.roundedBorder).onSubmit(save)
+        PDSetupSheet("What should other people call you?") {
+            // Not the sheet's own `text:`, which folds after two lines.
+            Text("This is the name your connections see for you, on your invitations and in their list. You can change it later in Settings, and they get the new name.")
+                .foregroundStyle(theme.secondaryInk).fixedSize(horizontal: false, vertical: true)
+            TextField("Your name", text: $model.name, prompt: theme.example("Your name")).pdField().onSubmit(save)
             if let m = model.message { Hint(m, problem: true) }
             if model.settingUp { HStack { ProgressView().controlSize(.small); Hint("Setting up your agents…") } }
             if let s = model.firstRunSetup {

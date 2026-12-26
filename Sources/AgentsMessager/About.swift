@@ -35,74 +35,66 @@ struct AboutView: View {
     var version = "\(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "") (\(Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? ""))"
 
     var body: some View {
-        VStack(spacing: 12) {
-            Image(nsImage: icon)
-                .resizable()
-                .frame(width: 96, height: 96)
-                .accessibilityHidden(true)  // decorative; the title below names the app
-
-            VStack(spacing: 2) {
-                Text("Agents Messager").font(.title.bold())
-                Text("Version \(version)")
-                    .font(.callout)
-                    .foregroundStyle(theme.secondaryInk)
-                Button("Check for Updates…") { Updates.check() }.padding(.top, 4)
-            }
-
-            VStack(spacing: 8) {
-                Text("Made by Roy Padina").font(.headline)
-                Text("I'm a software engineer from Israel who builds small, focused Mac tools to fix the little annoyances in my own day — then shares them free and open source. If this app saves you time, a coffee on Ko-fi keeps the next one coming. ☕")
-            }
-            .multilineTextAlignment(.center)
-            .fixedSize(horizontal: false, vertical: true)
-
-            HStack {
-                Link(destination: AboutInfo.kofi) {
-                    Text("Support on Ko-fi ☕").frame(minWidth: 140)
+        VStack(spacing: 14) {
+            VStack(spacing: 6) {
+                Image(nsImage: icon)
+                    .resizable()
+                    .frame(width: 96, height: 96)
+                    .accessibilityHidden(true)  // decorative; the title below names the app
+                VStack(spacing: 2) {
+                    Text("Agents Messager").font(PDType.sentence).accessibilityAddTraits(.isHeader)
+                    Text("Version \(version)")
+                        .font(PDType.meta)
+                        .foregroundStyle(theme.secondaryInk)
                 }
-                .buttonStyle(.borderedProminent)
-                .controlSize(.large)
-
-                Link(destination: AboutInfo.github) {
-                    Text("GitHub").frame(minWidth: 70)
-                }
-                .buttonStyle(.bordered)
-                .controlSize(.large)
+                Button("Check for Updates…") { Updates.check() }.pdButton(tip: "Look for a newer version")
             }
 
-            Button("Agents Messager Guide") { GuideWindow.showTour() }
-                .buttonStyle(.link)
-                .foregroundStyle(theme.accent)
-                .font(.callout)
-                .help(AboutInfo.guideHelp)
-
-            Divider()
-
-            VStack(spacing: 8) {
-                Text("Found a bug, have an idea, or want to help build it?").font(.headline)
-                Text("Reports, feature requests and pull requests are welcome. Ko-fi supporters go to the front of the queue.")
-                    .font(.callout)
-                    .foregroundStyle(theme.secondaryInk)
-                    .multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                HStack {
-                    Button("Report a Bug…") { FeedbackWindow.show(.bug) }
-                    Button("Request a Feature…") { FeedbackWindow.show(.feature) }
-                    Link("Contribute", destination: AboutInfo.contributing).buttonStyle(.bordered).help("Read how to contribute, on GitHub")
+            PDGroup {
+                PDBlock {
+                    VStack(spacing: 8) {
+                        Text("Made by Roy Padina").font(PDType.title)
+                        Text("I'm a software engineer from Israel who builds small, focused Mac tools to fix the little annoyances in my own day — then shares them free and open source. If this app saves you time, a coffee on Ko-fi keeps the next one coming. ☕")
+                            .fixedSize(horizontal: false, vertical: true)
+                        HStack(spacing: PDSpace.gap) {
+                            Link("Support on Ko-fi ☕", destination: AboutInfo.kofi).pdButton(.filled, tip: "Open ko-fi.com in the browser")
+                            Link("GitHub", destination: AboutInfo.github).pdButton(tip: "The source, releases and issues")
+                        }
+                        Button("Agents Messager Guide") { GuideWindow.showTour() }
+                            .buttonStyle(.link)
+                            .foregroundStyle(theme.accent)
+                            .help(AboutInfo.guideHelp)
+                    }
+                    .multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.vertical, 6)
                 }
             }
 
-            Divider()
+            PDGroup {
+                PDBlock {
+                    VStack(spacing: 8) {
+                        Text("Found a bug, have an idea, or want to help build it?").font(PDType.title)
+                        Text("Reports, feature requests and pull requests are welcome. Ko-fi supporters go to the front of the queue.")
+                            .foregroundStyle(theme.secondaryInk)
+                            .fixedSize(horizontal: false, vertical: true)
+                        HStack(spacing: PDSpace.gap) {
+                            Button("Report a Bug…") { FeedbackWindow.show(.bug) }.pdButton(small: true, tip: "Tell the author what went wrong")
+                            Button("Request a Feature…") { FeedbackWindow.show(.feature) }.pdButton(small: true, tip: "Tell the author what you miss")
+                            Link("Contribute", destination: AboutInfo.contributing).pdButton(small: true, tip: "Read how to contribute, on GitHub")
+                        }
+                    }
+                    .multilineTextAlignment(.center).frame(maxWidth: .infinity).padding(.vertical, 6)
+                }
+            }
 
             VStack(spacing: 2) {
                 Text("Updates by Sparkle (MIT).")
                 Text("© Roy Padina · MIT")
             }
-            .font(.caption)
+            .font(PDType.meta)
             .foregroundStyle(theme.secondaryInk)
         }
-        .padding(24)
-        .frame(width: 404).windowLook()
+        .font(PDType.font(13))
+        .padding(20)
+        .frame(width: 404).background(theme.window).windowLook()
     }
 }

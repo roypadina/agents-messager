@@ -67,6 +67,6 @@ extension ScreenshotTests {
         await dana.model.decide(first, .always)
         let settings = SettingsModel(engine: dana.engine, home: dana.home)
         await settings.reloadApprovals()
-        try render("approval-settings", SettingsView(model: settings, maxHeight: 1300), NSSize(width: 480, height: 640))
+        try render("approval-settings", SettingsView(model: settings), NSSize(width: 520, height: 900))
     }
 }

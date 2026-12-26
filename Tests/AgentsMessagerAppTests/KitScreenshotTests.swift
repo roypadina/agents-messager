@@ -57,7 +57,7 @@ extension ScreenshotTests {
         UsageData.endpoint = { "https://feedback.example.invalid" }  // shows the Usage Data section; nothing is sent
         defer { UsageData.endpoint = { "" } }
         let settings = SettingsModel(engine: dana.engine, home: dana.home)
-        try render("kit-settings", SettingsView(model: settings, maxHeight: 1300), NSSize(width: 480, height: 1260))
+        try render("kit-settings", SettingsView(model: settings), NSSize(width: 520, height: 1400))
     }
 }
 

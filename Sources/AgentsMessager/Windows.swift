@@ -85,17 +85,12 @@ final class SettingsWindow {
 
     init(model: SettingsModel) { self.model = model }
 
+    static func makeWindow(model: SettingsModel) -> NSWindow {
+        PDSettingsWindow.make(SettingsView(model: model), width: SettingsView.width, autosave: "SettingsWindow")
+    }
+
     func show() {
-        if window == nil {
-            let host = NSHostingController(rootView: SettingsView(model: model))
-            host.sizingOptions = .preferredContentSize
-            let w = NSWindow(contentViewController: host)
-            w.styleMask = [.titled, .closable]
-            w.title = "Settings"
-            w.isReleasedWhenClosed = false
-            w.center()
-            window = w
-        }
+        if window == nil { window = Self.makeWindow(model: model) }
         Task { await model.reloadApprovals() }  // the window is kept: approvals changed while it was closed
         if let window { AccessoryWindows.shared.show(window) }
     }
