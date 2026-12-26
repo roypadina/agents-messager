@@ -31,17 +31,33 @@ extension ScreenshotTests {
     /// Every answer of the two notifications is still there, and says how it went.
     func test_notificationsKeepEveryAction() async throws {
         let (dana, _, request) = try await fixture()
-        let popup = PopupModel(engine: dana.engine, copy: { _ in })
+        var pasted: [String] = []
+        let popup = PopupModel(engine: dana.engine, copy: { pasted.append($0) })
         await popup.show(chat: request)
         let item = try XCTUnwrap(popup.current)
         let asked = PopupView.notice(item, popup)
         XCTAssertEqual([asked.primary?.title] + asked.actions.map(\.title), ["Send to agent", "Open session", "Decline", "Dismiss"])
+        asked.copy?(request)
+        XCTAssertEqual(pasted, [request], "a click on the ID copies it")
         XCTAssertEqual(asked.headline, "Noam wants to start a session")
         await popup.sendToAgent()
         let copied = PopupView.notice(item, popup)
         XCTAssertEqual(copied.next, "Paste it into the agent that should join."); XCTAssertEqual(copied.state, "Copied")
         popup.error = "The relay did not answer."
-        XCTAssertEqual(PopupView.notice(item, popup).quote, "The relay did not answer.")
+        let failed = PopupView.notice(item, popup)
+        XCTAssertEqual(failed.quote, "The relay did not answer.")
+        XCTAssertNotNil(failed.copy, "and a click on the error copies it")
+
+        // The pop-up has no title bar: a press on its card that is no button moves it.
+        let host = PDFirstMouseHostingView(rootView: PopupView(model: popup, item: item))
+        host.frame = NSRect(x: 0, y: 0, width: 468, height: 260)
+        let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
+        let hit = try XCTUnwrap(host.hitTest(NSPoint(x: 234, y: 60)))
+        XCTAssertTrue(hit.mouseDownCanMoveWindow, "\(type(of: hit))")
         let open = PopupView.notice(.init(chatId: "c", who: "Noam", title: "t", isRequest: false), popup)
         XCTAssertFalse(open.actions.contains { $0.title == "Decline" })
 

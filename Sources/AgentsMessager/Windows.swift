@@ -149,6 +149,7 @@ private final class NoticeWindow {
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
         (panel.backgroundColor, panel.isOpaque, panel.hasShadow) = (.clear, false, false)
+        panel.isMovableByWindowBackground = true  // no title bar, and it can cover what the user wants to see
         let host = PDFirstMouseHostingView(rootView: view.environment(\.pdFloats, floats.floats))
         host.sizingOptions = []  // the window keeps its size
         panel.contentView = host

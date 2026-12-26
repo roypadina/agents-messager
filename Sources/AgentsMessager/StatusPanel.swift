@@ -111,6 +111,8 @@ struct StatusPanelView: View {
         let send = PDAction("Send to agent", symbol: "doc.on.clipboard", tip: "Copy the join prompt, to paste into the agent that should join") { Task { await model.copyJoinPrompt(c.chatId) } }
         VStack(alignment: .leading, spacing: 0) {
             PDRow(content(c), step: next == .chat(c.chatId) ? "Hand it to one of your agents" : nil, action: send, expands: false) { openChat(c.chatId) }
+                // The row opens on a click only: keyboard navigation reaches it here. Space, never Return: that is Open Messager's.
+                .focusable(interactions: .activate).onKeyPress(.space) { openChat(c.chatId); return .handled }
             if !allowed.isEmpty {
                 let open = expanded.contains(c.chatId)
                 PDHairline()

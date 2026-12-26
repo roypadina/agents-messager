@@ -263,7 +263,8 @@ struct SessionSettingsSheet: View {
     }
 
     var body: some View {
-        PDSheet("Session settings", text: "Shared topic: \(plain(chat.title))", icon: "list.bullet.clipboard") {
+        PDSheet("Session settings", icon: "list.bullet.clipboard") {
+            Hint("Shared topic: \(plain(chat.title))").textSelection(.enabled)
             VStack(alignment: .leading, spacing: 4) {
                 Text("Your private name for this topic").font(PDType.heading)
                 TextField("Optional, shown to you instead of the shared topic", text: $topic).textFieldStyle(.roundedBorder)

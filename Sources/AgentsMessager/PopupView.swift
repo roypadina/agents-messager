@@ -17,6 +17,7 @@ struct PopupView: View {
         n.place = item.who
         n.code = .init(item.chatId, symbol: "number")
         n.codeLabel = "Session ID"
+        n.copy = { model.copy($0) }  // a click on the ID or the error: nothing in a notification can be selected
         if model.copied { (n.state, n.role, n.symbol, n.next) = ("Copied", .ready, "checkmark", "Paste it into the agent that should join.") }
         if let e = model.error { (n.state, n.role, n.symbol, n.quote) = ("It did not work", .fix, "exclamationmark.triangle", e) }
         n.primary = PDNoticeAction("Send to agent", symbol: "doc.on.clipboard", prominent: true, tip: "Copy the join prompt, to paste into the agent that should join") { Task { await model.sendToAgent() } }

@@ -5,6 +5,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- With the keyboard you can open a session from the menu-bar panel (Space) and pick a time under "Allow for…".
+- The session and approval pop-ups can be dragged again.
+- Click the session ID or an error in the new-session pop-up to copy it, and "Shared topic" in Session settings can be selected.
+- VoiceOver says "Warning" on invite alerts again.
+
 ## [0.4.0] - 2026-12-26
 
 ### Changed
