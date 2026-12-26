@@ -18,7 +18,7 @@ enum GuideApp {
     static func present(_ window: NSWindow) { AccessoryWindows.shared.show(window) }
 
     /// A release with Added/Changed entries that deliberately gets no What's New page: set to that version.
-    static let reviewedFor = "0.2.1"
+    static let reviewedFor = "0.3.6"
 
     static let tour: [GuidePage] = [
         GuidePage(tour: "menu-bar", introduced: "0.1.0", updated: "0.3.0", changed: "The icon now counts your active connections",
@@ -69,10 +69,10 @@ enum GuideApp {
                   title: "Approve agents yourself",
                   text: "Settings › Agent approvals can ask you before an agent on this Mac joins a session. The pop-up names the session and its id. Each session and the menu-bar list show who is allowed, with Revoke. Off by default.",
                   picture: "An approval pop-up for an agent with the buttons Allow once, Allow for and Always allow.", art: .approvals, guide: "safe"),
-        GuidePage(news: "fixes", introduced: "0.3.0", updated: "0.3.5", changed: "Lists the fixes in this update",
+        GuidePage(news: "fixes", introduced: "0.3.0", updated: "0.3.6", changed: "Terminate, Clear history and Remove connection work again",
                   title: "Fixes in this update",
-                  text: "Maintenance release: small internal fixes, nothing changes in how you use the app.",
-                  picture: "Settings with the Set up agents and Remove agent setup buttons.", art: .agents)
+                  text: "Confirming Terminate, Clear history or Remove connection did nothing. It works now: if you did one, check it and do it again. A rename now shows the new topic everywhere.",
+                  picture: "The session menu with Terminate session and Remove connection, and an Excluded folders list.", art: .safety)
     ]
 }
 
