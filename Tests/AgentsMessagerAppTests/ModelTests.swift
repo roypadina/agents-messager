@@ -241,6 +241,48 @@ final class ModelTests: XCTestCase {
         await a.model.performConfirmed()  // nothing pending: nothing happens
     }
 
+    func test_removeTopicAsksOnceAndMovesTheSelectionToItsNeighbour() async throws {
+        let a = try await w.peer("Alice"), b = try await w.peer("Bob")
+        try await w.pair(a, b, aliasOfB: "bob", aliasOfA: "alice")
+        for (n, t) in ["One", "Two", "Three"].enumerated() { _ = try await w.openChat(from: b, to: a, alias: "alice", title: t, text: "hi", session: "b\(n)") }
+        await a.model.refresh()
+        let order = a.model.sortedChats.map(\.info.id)
+        a.model.selectedChat = order[1]
+        a.model.confirming = .removeTopic(chat: order[1])
+        let open = MainView.confirmMessage(.removeTopic(chat: order[1]), a.model)
+        XCTAssertTrue(open.contains("ends the session for both sides") && open.contains("for good") && open.contains("keeps their own copy"), open)
+        XCTAssertEqual(a.model.chats.count, 3, "asking is not doing")
+        await a.model.performConfirmed()
+        XCTAssertNil(a.model.error)
+        XCTAssertEqual(a.model.chats.count, 2)
+        XCTAssertEqual(a.model.selectedChat, order[2], "the row that took its place")
+        await a.model.removeTopic(order[0])  // another row: the selection stays
+        XCTAssertEqual(a.model.selectedChat, order[2])
+        try await a.engine.terminate(chat: order[2])
+        await a.model.refresh()
+        let closed = MainView.confirmMessage(.removeTopic(chat: order[2]), a.model)
+        XCTAssertFalse(closed.contains("ends the session"), closed)
+        await a.model.removeTopic(order[2])
+        XCTAssertNil(a.model.selectedChat)
+        XCTAssertEqual(a.model.connections.count, 1)
+    }
+
+    func test_aRenameShowsTheNewTopicEvenWhenAPrivateNameHidTheOldOne() async throws {
+        let a = try await w.peer("Alice"), b = try await w.peer("Bob")
+        try await w.pair(a, b, aliasOfB: "bob", aliasOfA: "alice")
+        let id = try await w.openChat(from: b, to: a, alias: "alice", title: "Shared", text: "hi")
+        try await a.engine.setTopicName(chat: id, to: "Private", by: "app")
+        await a.model.refresh()
+        var chat = try XCTUnwrap(a.model.chat(id))
+        XCTAssertEqual(topicTitle(chat.topicName, chat.title), "Private")
+        XCTAssertTrue(RenameTopicSheet(model: a.model, chat: chat, close: {}).valid, "the unchanged text drops the private name")
+        let renamed = await a.model.renameShared(chat: id, to: "Shared")
+        XCTAssertTrue(renamed)
+        chat = try XCTUnwrap(a.model.chat(id))
+        XCTAssertEqual(topicTitle(chat.topicName, chat.title), "Shared")
+        XCTAssertFalse(RenameTopicSheet(model: a.model, chat: chat, close: {}).valid, "nothing to change now")
+    }
+
     func test_openSheetIsNeverReplaced() async throws {
         let a = try await w.peer("Alice")
         a.model.addConnection()

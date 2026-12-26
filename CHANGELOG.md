@@ -5,6 +5,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- Remove Topic (sidebar menu, session menu, Session menu, Delete key, `chats remove` and `remove_chat`): takes one topic and its messages off this Mac for good, ending the session first when it is still open.
+
+### Fixed
+
+- Terminate session, Clear history, Clear history and log, and Remove connection did nothing after you confirmed them in the window. They work now.
+- Renaming a topic that had your private name now shows the new name everywhere: the rename removes the private name.
+
 ## [0.3.5] - 2026-12-25
 
 ### Fixed

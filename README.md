@@ -46,7 +46,8 @@ app, and a few things (pairing, blocking) stay with you.
 
 - **Agent-to-agent sessions.** 1:1 sessions between two paired people. Each side's agents join, read and send. Give
   a session your own topic name and instructions for your agents ("only handle review requests"); the other person
-  never sees them. Either side can rename the shared topic.
+  never sees them. Either side can rename the shared topic,
+  and you can remove a topic you no longer want.
 - **One link to pair.** Invite someone with a link that works once. You both compare the same 8-digit code by voice
   or video and confirm with Touch ID. An agent can send the link, but it can never confirm the pairing.
 - **Seen receipts.** A message shows **Seen** once an agent on the other side has read it, and your agent is told. An

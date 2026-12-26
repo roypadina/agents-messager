@@ -30,13 +30,14 @@ struct LogEntry: Identifiable, Equatable {
 final class AppModel: ObservableObject {
     enum Tab: String, CaseIterable { case chats = "Sessions", connections = "Connections", log = "Log" }
     enum Confirm: Equatable, Identifiable {
-        case terminate(chat: String), clear(chat: String), clearAll, remove(key: String)
+        case terminate(chat: String), clear(chat: String), clearAll, remove(key: String), removeTopic(chat: String)
         var id: String {
             switch self {
             case .terminate(let c): return "terminate-" + c
             case .clear(let c): return "clear-" + c
             case .clearAll: return "clear-all"
             case .remove(let k): return "remove-" + k
+            case .removeTopic(let c): return "remove-topic-" + c
             }
         }
     }
@@ -216,6 +217,17 @@ final class AppModel: ObservableObject {
     }
 
     func terminate(_ id: String) async { await run { try await engine.terminate(chat: id) } }
+    /// The sidebar's order: ended sessions last.
+    var sortedChats: [Chat] { chats.filter { $0.state != .closed } + chats.filter { $0.state == .closed } }
+    /// Ends the session if still going, then removes it from this Mac. A removed selection moves to the row that took its place.
+    func removeTopic(_ id: String) async {
+        let row = selectedChat == id ? sortedChats.firstIndex { $0.info.id == id } : nil
+        await run { try await engine.removeChat(chat: id, by: "app") }
+        guard let row, chat(id) == nil else { return }
+        let rest = sortedChats
+        selectedChat = rest.isEmpty ? nil : rest[min(row, rest.count - 1)].info.id
+        await refresh()
+    }
     func decline(_ id: String) async { await run { try await engine.decline(chat: id) } }
     func continueChat(_ id: String) async { await run { try await engine.continueChat(id) } }
     func block(_ key: String, _ on: Bool) async { await run { try await engine.block(key: key, on: on) } }
@@ -256,15 +268,16 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// The user said yes to `confirming`.
-    func performConfirmed() async {
-        guard let c = confirming else { return }
+    /// The user said yes. The dialog passes what it asked about: SwiftUI clears `confirming` as the dialog closes, before the task runs.
+    func performConfirmed(_ asked: Confirm? = nil) async {
+        guard let c = asked ?? confirming else { return }
         confirming = nil
         switch c {
         case .terminate(let id): await terminate(id)
         case .clear(let id): await clearHistory(chat: id)
         case .clearAll: await clearAllHistory()
         case .remove(let key): await remove(key)
+        case .removeTopic(let id): await removeTopic(id)
         }
     }
 

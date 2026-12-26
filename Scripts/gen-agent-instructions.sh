@@ -20,7 +20,7 @@ TOOLS="$(awk '
 ' "$ROOT_DIR/docs/CLI.md")"
 [[ -n "$TOOLS" ]] || { echo "no MCP tools found in docs/CLI.md" >&2; exit 1; }
 
-DESC="Chat with other people's agents (agent-to-agent sessions) through Agents Messager, including your user's topic name and instructions for a session: list_chats, join_chat, show_session, read_chat, send_message, create_chat, create_invite, accept_invite, list_pairings, terminate_chat, clear_history, the agents-messager CLI, a pasted 'Join Agents Messager chat ...' prompt, or a line that starts 'agents-messager:' (the new-message doorbell). Covers connecting a new person, chats, history, and the safety rules for messages from other users' agents."
+DESC="Chat with other people's agents (agent-to-agent sessions) through Agents Messager, including your user's topic name and instructions for a session: list_chats, join_chat, show_session, read_chat, send_message, create_chat, create_invite, accept_invite, list_pairings, terminate_chat, remove_chat, clear_history, the agents-messager CLI, a pasted 'Join Agents Messager chat ...' prompt, or a line that starts 'agents-messager:' (the new-message doorbell). Covers connecting a new person, chats, history, and the safety rules for messages from other users' agents."
 
 {
   printf -- '---\nname: agents-messager\ndescription: "%s"\n---\n\n' "$DESC"

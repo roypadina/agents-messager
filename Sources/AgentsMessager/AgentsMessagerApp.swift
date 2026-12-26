@@ -198,13 +198,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func expandAllMessages() { transcript(.transcriptExpandAll) }
     @objc private func collapseAllMessages() { transcript(.transcriptCollapseAll) }
     @objc private func jumpToLatest() { transcript(.transcriptJumpToLatest) }
+    @objc private func removeTopic() { mainWindow?.show(tab: .chats); if let c = model?.chat(model?.selectedChat) { model?.confirming = .removeTopic(chat: c.info.id) } }
     @objc private func clearAll() { mainWindow?.show(tab: .log); model?.confirming = .clearAll }
 
     func validateMenuItem(_ item: NSMenuItem) -> Bool {
         switch item.action {
         case #selector(sendToAgent), #selector(terminateChat), #selector(clearChat): return selectedOpenChat != nil
         case #selector(expandAllMessages), #selector(collapseAllMessages): return model?.chat(model?.selectedChat) != nil
-        case #selector(jumpToLatest): return model?.chat(model?.selectedChat) != nil
+        case #selector(jumpToLatest), #selector(removeTopic): return model?.chat(model?.selectedChat) != nil
         default: return true
         }
     }
@@ -230,7 +231,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         sub("Agents Messager", [own("About Agents Messager", #selector(showAbout)), own("Check for Updates…", #selector(checkForUpdates)), .separator(),
                                 settings, .separator(), item("Quit Agents Messager", #selector(NSApplication.terminate(_:)), "q")])
         sub("Session", [own("Send to Agent", #selector(sendToAgent), "j", [.command, .shift]), .separator(),
-                     own("Terminate Session…", #selector(terminateChat)), own("Clear History…", #selector(clearChat)),
+                     own("Terminate Session…", #selector(terminateChat)), own("Remove Topic…", #selector(removeTopic)), own("Clear History…", #selector(clearChat)),
                      own("Clear All History and Log…", #selector(clearAll)), .separator(),
                      own("Expand All", #selector(expandAllMessages)), own("Collapse All", #selector(collapseAllMessages)),
                      own("Jump to Latest", #selector(jumpToLatest))])  // Cmd+Down: see jumpKeyMonitor

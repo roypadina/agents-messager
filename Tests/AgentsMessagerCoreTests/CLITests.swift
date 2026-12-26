@@ -109,6 +109,7 @@ class CLITestCase: EngineTestCase {
         ("chats.set-instructions", ["chats", "set-instructions", "C1", "Only PR reviews."], ["chat_id": "C1", "instructions": "Only PR reviews."]),
         ("chats.leave", ["chats", "leave", "C1"], ["chat_id": "C1"]),
         ("chats.terminate", ["chats", "terminate", "C1"], ["chat_id": "C1"]),
+        ("chats.remove", ["chats", "remove", "C1"], ["chat_id": "C1"]),
         ("chats.continue", ["chats", "continue", "C1"], ["chat_id": "C1"]),
         ("chats.clear", ["chats", "clear", "--all"], ["all": true]),
         ("send", ["send", "C1", "hello"], ["chat_id": "C1", "text": "hello"]),

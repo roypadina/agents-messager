@@ -99,7 +99,7 @@ Full design: PAIRING-V2.md (private). Essentials:
 4. Unknown chat: at most 10 new chats per hour per connection -> store as `request`. Known chat: fields byte-equal to the stored ones, chat not `closed`.
 5. Brake: more than 60 messages per chat per hour (both directions) -> chat `paused`; inbound still logged + acked, pushed after the user presses Continue.
 6. Append to the log (fsync), then ack, then push to joined sessions.
-`left` closes the chat (reason kept) and pushes the "ended" notice to joined sessions.
+`left` closes the chat (reason kept) and pushes the "ended" notice to joined sessions. A `msg` for a chat this side removed or cleared after it closed is dropped and answered with `left` (reason `terminated`), so a peer that never got the first one does not keep the session open; every version understands it.
 
 ## 6. Local socket API (engine <-> `agents-messager mcp` / `hook`)
 
@@ -151,6 +151,7 @@ chats.show            -> show_session            (chat_id)  id, state, shared to
 chats.set-topic       -> set_session_topic       (chat_id, topic_name; empty clears; 1..80)  local only; audited
 chats.set-instructions -> set_session_instructions (chat_id, instructions; empty clears; 1..2000)  local only; audited; pushed to every joined agent
 chats.terminate       -> terminate_chat          (chat_id)  audited
+chats.remove          -> remove_chat             (chat_id)  ends it first when still open; messages and session removed from this side; audit entry stays
 chats.continue        -> continue_chat           (chat_id)  releases the message-rate brake; audited
 chats.clear           -> clear_history           (chat_id? | all? [--all], exactly one)  messages removed, audit entry stays
 send                  -> send_message            (chat_id, text)  {id, status: queued|retrying}

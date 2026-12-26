@@ -18,7 +18,8 @@ extension Engine {
     public static let maxSharedTitle = 200
 
     /// Renames the shared topic of an open session and tells the other side. `session`: the agent that asked (it gets no notice,
-    /// it has the result); every other agent joined to the session, here and there, is told once.
+    /// it has the result); every other agent joined to the session, here and there, is told once. A rename from this side also drops
+    /// my private name (`topicName`), so the new title is what shows everywhere; the unchanged title drops just that, locally.
     @discardableResult
     public func renameChat(chat: String, to raw: String, by: String, session: String? = nil) throws -> String {
         let ch = try findChat(chat)
@@ -26,7 +27,10 @@ extension Engine {
         guard ch.state != .paused else { throw AMError(pausedText) }
         let t = Self.cleanLine(raw)
         guard (1...Self.maxSharedTitle).contains(t.count) else { throw AMError("the topic must be 1 to \(Self.maxSharedTitle) characters") }
-        guard t != ch.title else { return t }
+        guard t != ch.title else {
+            try updateSettings(ch.info.id, what: "cleared the topic name", by: by) { $0.topicName = nil }
+            return t
+        }
         guard let c = s.connections[ch.with] else { throw AMError("the connection for this session was removed") }
         try requireSendable(c)
         if recent(ch.info.id) >= config.brakePerHour {  // the message brake, as in `post`
@@ -41,10 +45,10 @@ extension Engine {
         try enqueue(post)
         _ = noteStamp(ch.info.id)  // renames count for the message brake, like any frame that rings agents
         var n = ch
-        n.sharedTitle = t; n.sharedTitleAt = p.ts; n.sharedTitleId = p.id
+        n.sharedTitle = t; n.sharedTitleAt = p.ts; n.sharedTitleId = p.id; n.topicName = nil
         try append(Rec(t: "chat", at: nowMs, chat: n))
         noteAct("renamed the shared topic", by: by, chat: ch.info.id)
-        pushRenamed(ch.info.id, byOther: false, except: session)
+        pushRenamed(ch.info.id, byOther: false, except: session, droppedName: ch.topicName != nil)
         return t
     }
 
@@ -65,9 +69,9 @@ extension Engine {
         if newer, t != ch.title { pushRenamed(ch.info.id, byOther: true, except: nil) }
     }
 
-    func pushRenamed(_ chat: String, byOther: Bool, except: String?) {
+    func pushRenamed(_ chat: String, byOther: Bool, except: String?, droppedName: Bool = false) {
         guard let ch = s.chats[chat], ch.state != .closed, ch.state != .paused else { return }
-        let text = Doorbell.renamed(chat: chat, title: ch.title, byOther: byOther)
+        let text = Doorbell.renamed(chat: chat, title: ch.title, byOther: byOther) + (droppedName ? " Your user's own name for it was removed." : "")
         for sid in Array(sessions.keys) where sid != except {
             guard let st = sessions[sid], !st.excluded, st.joined[chat] != nil, isAllowed(st, chat) else { continue }
             sessions[sid]?.notices.append(text)

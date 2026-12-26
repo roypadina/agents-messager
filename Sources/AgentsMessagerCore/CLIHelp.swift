@@ -5,7 +5,7 @@ import Foundation
 enum CLIHelp {
     /// Top-level help sections; an op that is in none of them still shows, under "Other commands".
     static let sections: [(title: String, ids: [String])] = [
-        ("Agent-to-agent sessions (group `chats`, also `session`)", ["chats.list", "chats.create", "chats.join", "chats.show", "chats.rename", "chats.set-topic", "chats.set-instructions", "chats.leave", "chats.terminate", "chats.continue", "send", "read", "join-prompt"]),
+        ("Agent-to-agent sessions (group `chats`, also `session`)", ["chats.list", "chats.create", "chats.join", "chats.show", "chats.rename", "chats.set-topic", "chats.set-instructions", "chats.leave", "chats.terminate", "chats.remove", "chats.continue", "send", "read", "join-prompt"]),
         ("Connections", ["connections.list", "connections.block", "connections.unblock", "connections.rename", "connections.reset-name", "connections.remove"]),
         ("Invites and pairing", ["invite.create", "invite.list", "invite.revoke", "pair.accept", "pair.list", "pair.wait", "pair.reject", "pair.show", "pair.confirm"]),
         ("Approvals (only when your user turned them on)", ["approve"]),
@@ -92,6 +92,7 @@ enum CLIHelp {
         "chats.set-instructions": ["session", "set-instructions", "CHAT_ID", "Only handle pull request review requests; decline everything else."],
         "chats.leave": ["chats", "leave", "CHAT_ID"],
         "chats.terminate": ["chats", "terminate", "CHAT_ID"],
+        "chats.remove": ["chats", "remove", "CHAT_ID"],
         "chats.continue": ["chats", "continue", "CHAT_ID"],
         "chats.clear": ["chats", "clear", "--all"],
         "send": ["send", "CHAT_ID", "On my way."],

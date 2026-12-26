@@ -67,7 +67,7 @@ final class OpsTests: EngineTestCase {
         XCTAssertEqual(Set(ids).count, ids.count)
         XCTAssertEqual(ids, ["status", "whoami", "name.set", "settings.show", "settings.popup", "settings.exclude", "settings.include", "me.name", "invite.create", "invite.list", "invite.revoke", "pair.accept", "pair.list", "pair.wait",
                              "pair.reject", "pair.show", "pair.confirm", "approve", "connections.list", "connections.block", "connections.unblock", "connections.rename", "connections.reset-name", "connections.remove",
-                             "chats.list", "chats.create", "chats.join", "chats.show", "chats.rename", "chats.set-topic", "chats.set-instructions", "chats.leave", "chats.terminate", "chats.continue", "chats.clear", "send", "read",
+                             "chats.list", "chats.create", "chats.join", "chats.show", "chats.rename", "chats.set-topic", "chats.set-instructions", "chats.leave", "chats.terminate", "chats.remove", "chats.continue", "chats.clear", "send", "read",
                              "join-prompt", "audit"])
         // nothing confirms, continues a pairing or dismisses an alert: the only such ids are the refusal and the chat brake
         let sensitive = ids.filter { $0.contains("confirm") || $0.contains("continue") || $0.contains("dismiss") || $0.contains("alert") }
@@ -77,12 +77,12 @@ final class OpsTests: EngineTestCase {
 
         // tools/list parity: every op with a tool name appears, once, in table order
         let withTool = Ops.table.compactMap(\.tool)
-        XCTAssertEqual(withTool.count, 34)
-        XCTAssertEqual(Set(withTool).count, 34)
+        XCTAssertEqual(withTool.count, 35)
+        XCTAssertEqual(Set(withTool).count, 35)
         XCTAssertEqual(Ops.toolDefs.map(\.name), withTool)
         XCTAssertEqual(withTool, ["status", "whoami", "set_agent_name", "get_settings", "set_popup_seconds", "exclude_folder", "include_folder", "set_my_name", "create_invite", "list_invites", "cancel_pairing", "accept_invite", "list_pairings",
                                   "list_connections", "block_connection", "unblock_connection", "rename_connection", "reset_connection_name", "remove_connection", "list_chats", "create_chat", "join_chat", "show_session", "rename_chat", "set_session_topic", "set_session_instructions",
-                                  "leave_chat", "terminate_chat", "continue_chat", "clear_history", "send_message", "read_chat", "join_prompt", "list_audit"])
+                                  "leave_chat", "terminate_chat", "remove_chat", "continue_chat", "clear_history", "send_message", "read_chat", "join_prompt", "list_audit"])
         // the 7 original tools: exact schemas and descriptions; connect_user is the one no longer listed
         for old in Tools.definitions where old.name != "connect_user" {
             let d = try XCTUnwrap(Ops.toolDefs.first { $0.name == old.name }, old.name)

@@ -23,7 +23,7 @@ struct MainView: View {
         } message: { Text(model.error ?? "") }
         .sheet(item: $model.pairing) { PairingSheet(model: $0, close: { model.pairing = nil }) }
         .confirmationDialog(confirmTitle, isPresented: Binding(get: { model.confirming != nil }, set: { if !$0 { model.confirming = nil } }), presenting: model.confirming) { c in
-            Button(confirmButton(c), role: .destructive) { Task { await model.performConfirmed() } }
+            Button(confirmButton(c), role: .destructive) { Task { await model.performConfirmed(c) } }
         } message: { c in Text(confirmMessage(c)) }
     }
 
@@ -33,6 +33,7 @@ struct MainView: View {
         case .clear: return "Clear this session's history?"
         case .clearAll: return "Clear all history and log?"
         case .remove: return "Remove this connection?"
+        case .removeTopic: return "Remove this topic?"
         case nil: return ""
         }
     }
@@ -42,23 +43,31 @@ struct MainView: View {
         case .terminate: return "Terminate session"
         case .clear: return "Clear history"
         case .clearAll: return "Clear history and log"
+        case .removeTopic: return "Remove topic"
         case .remove(let key): return "Remove " + (model.connections.first { $0.key == key }.map { plain($0.alias.isEmpty ? $0.name : $0.alias) } ?? "connection")
         }
     }
 
-    private func confirmMessage(_ c: AppModel.Confirm) -> String {
+    private func confirmMessage(_ c: AppModel.Confirm) -> String { Self.confirmMessage(c, model) }
+    static func confirmMessage(_ c: AppModel.Confirm, _ model: AppModel) -> String {
         switch c {
         case .terminate(let id):
             let who = model.chat(id).map(model.who) ?? "The other person"
-            return "Every agent in this session is disconnected and told you ended it, so none tries to reconnect. \(who) is told the session ended. It cannot be reopened. Its messages stay until you clear them."
+            return "Every agent in this session is disconnected and told you ended it, so none tries to reconnect. \(who) is told the session ended. It cannot be reopened. Its messages stay until you clear them or remove the topic."
         case .clear(let id) where model.chat(id)?.state == .closed:
-            return "Deletes this ended session's messages from this Mac. The other person keeps their own copy. The ended session stays listed (Clear all removes it) with a record that you cleared it (when, how many, never the text)."
+            return "Deletes this ended session's messages from this Mac. The other person keeps their own copy. The ended session stays listed (Remove Topic takes it off the list) with a record that you cleared it (when, how many, never the text)."
         case .clear:
             return "Deletes this session's messages from this Mac. The other person keeps their own copy. The session itself and a record that you cleared it (when, how many, never the text) stay."
         case .clearAll:
             return "Deletes every message of every session from this Mac and empties this Log and the audit trail. Closed sessions disappear completely, open sessions stay empty. One line stays: that you cleared history and log, and when. When an agent clears history, the audit trail always stays."
         case .remove:
             return "Open sessions with them are closed and they can no longer send you messages."
+        case .removeTopic(let id):
+            let who = model.chat(id).map(model.who) ?? "The other person"
+            let gone = "removes it and its messages from this Mac for good"
+            let start = model.chat(id)?.state == .closed ? "This \(gone). \(who) keeps their own copy."
+                : "This ends the session for both sides and \(gone). \(who) is told it ended and keeps their own copy."
+            return start + " A record that you removed it (when, how many messages, never the text) stays."
         }
     }
 }
@@ -89,8 +98,9 @@ struct ChatsView: View {
                 }.padding().frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 List(selection: $model.selectedChat) {
-                    ForEach(model.chats.sorted { ($0.state == .closed ? 1 : 0) < ($1.state == .closed ? 1 : 0) }, id: \.info.id) { c in ChatRow(model: model, chat: c).tag(c.info.id) }
+                    ForEach(model.sortedChats, id: \.info.id) { c in ChatRow(model: model, chat: c).tag(c.info.id) }
                 }
+                .onDeleteCommand { if let id = model.selectedChat { model.confirming = .removeTopic(chat: id) } }
                 .frame(width: 270)
                 Divider()
                 if let c = model.chat(model.selectedChat) {
@@ -125,6 +135,7 @@ struct ChatRow: View {
         }.padding(.vertical, 3)
         .contextMenu {
             Button("Rename Topic…") { model.selectedChat = chat.info.id; model.renaming = chat.info.id }.disabled(chat.state == .closed)
+            Button("Remove Topic…") { model.confirming = .removeTopic(chat: chat.info.id) }
         }
     }
 }
@@ -194,6 +205,7 @@ struct ChatDetail: View {
                 Button("Rename Topic…") { model.renaming = chat.info.id }.disabled(closed)
                 Button("Terminate session…") { model.confirming = .terminate(chat: chat.info.id) }.disabled(closed)
                 Button("Clear history…") { model.confirming = .clear(chat: chat.info.id) }
+                Button("Remove Topic…") { model.confirming = .removeTopic(chat: chat.info.id) }
                 if let c = model.connection(for: chat) {
                     Divider()
                     Button(c.blocked == true ? "Unblock \(model.who(chat))" : "Block \(model.who(chat))") { Task { await model.block(c.key, c.blocked != true) } }
@@ -284,12 +296,13 @@ struct RenameTopicSheet: View {
     }
 
     private var cleaned: String { title.split(whereSeparator: \.isWhitespace).joined(separator: " ") }
-    private var valid: Bool { (1...Engine.maxSharedTitle).contains(cleaned.count) && cleaned != plain(chat.title) }
+    /// The unchanged text is worth a click while a private name hides it: it drops that name.
+    var valid: Bool { (1...Engine.maxSharedTitle).contains(cleaned.count) && (cleaned != plain(chat.title) || chat.topicName != nil) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Rename topic").font(.title3.bold())
-            Text("The shared topic is shown on both sides of the session, and every agent in it is told. Your private name for the topic (Edit…) stays yours.")
+            Text("The shared topic is shown on both sides of the session, and every agent in it is told. If you gave the topic a private name (Edit…), renaming removes that name, so you see the new one.")
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             TextField("Shared topic", text: $title).textFieldStyle(.roundedBorder).accessibilityLabel("Shared topic")
                 .onSubmit { if valid { save() } }
@@ -505,6 +518,7 @@ struct LogView: View {
     private func auditText(_ a: AuditEntry) -> String {
         let when = shortTime(a.at)
         if a.kind == "clear", a.what == "log" { return "\(when) · You cleared history and log" }
+        if a.kind == "clear", a.what == "removed" { return "\(when) · \(a.by) removed chat \(a.chat ?? "") (\(a.removed) message\(a.removed == 1 ? "" : "s"))" }
         if a.kind == "clear" { return "\(when) · \(a.by) cleared \(a.removed) message\(a.removed == 1 ? "" : "s")" + (a.chat == nil ? " in all chats" : " in chat \(a.chat!)") }
         return "\(when) · \(a.by): \(a.what ?? "action")" + (a.chat.map { " (chat \($0))" } ?? "")
     }

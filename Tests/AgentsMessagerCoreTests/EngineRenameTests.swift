@@ -44,6 +44,49 @@ final class EngineRenameTests: EngineTestCase {
         XCTAssertTrue(drops(a).isEmpty && drops(b).isEmpty, "\(drops(a)) \(drops(b))")
     }
 
+    func name(_ p: Peer) async -> String? { await p.e.chats().first?.topicName }
+
+    func testARenameFromMySideDropsMyPrivateNameAndTheirsKeepsIt() async throws {
+        let (a, b) = try await paired()
+        let id = try await session(a, b)
+        try await a.e.setTopicName(chat: id, to: "Mine", by: "app")
+        try await b.e.setTopicName(chat: id, to: "Bob's own", by: "app")
+        try await a.e.renameChat(chat: id, to: "New name", by: "app")
+        let mine = await name(a)
+        XCTAssertNil(mine)
+        await eventually("b sees it") { await self.title(b) == "New name" }
+        let theirs = await name(b)
+        XCTAssertEqual(theirs, "Bob's own", "a rename by the other side leaves my name")
+        await a.e.stop()
+        let a2 = try await peer("Alice", home: a.home)
+        let again = await name(a2)
+        XCTAssertNil(again)
+    }
+
+    func testTheUnchangedTitleDropsMyPrivateNameAndSendsNothing() async throws {
+        let (a, b) = try await paired()
+        let id = try await session(a, b)
+        try await a.e.setTopicName(chat: id, to: "Hides it", by: "app")
+        try await a.e.renameChat(chat: id, to: "Release plan", by: "app")
+        let mine = await name(a)
+        XCTAssertNil(mine)
+        let shared = await a.e.chats()[0].sharedTitle
+        XCTAssertNil(shared, "no rename went out")
+        let audit = await a.e.auditTrail()
+        XCTAssertEqual(audit.first?.what, "cleared the topic name")
+    }
+
+    func testAFailedRenameKeepsMyPrivateName() async throws {
+        let (a, b) = try await paired()
+        let id = try await session(a, b)
+        try await a.e.setTopicName(chat: id, to: "Kept", by: "app")
+        do { try await a.e.renameChat(chat: id, to: String(repeating: "x", count: 201), by: "app"); XCTFail() } catch {}
+        try await a.e.block(key: b.pub, on: true)
+        do { try await a.e.renameChat(chat: id, to: "New", by: "app"); XCTFail() } catch {}
+        let mine = await name(a)
+        XCTAssertEqual(mine, "Kept")
+    }
+
     func testRenameSurvivesARestart() async throws {
         let (a, b) = try await paired()
         let id = try await session(a, b)

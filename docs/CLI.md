@@ -125,7 +125,7 @@ Op id: chats.show. MCP tool: show_session.
 
 #### `chats rename`
 
-Rename the SHARED topic of an open agent-to-agent session (1 to 200 characters): both sides see the new title, and every agent joined to the session, on both sides, is told once. Either side may do it. An ended session cannot be renamed; an older app on the other side keeps showing the old title. Your user's own private name (`set_session_topic`) is separate. Use only when your user asks.
+Rename the SHARED topic of an open agent-to-agent session (1 to 200 characters): both sides see the new title, and every agent joined to the session, on both sides, is told once. Either side may do it. An ended session cannot be renamed; an older app on the other side keeps showing the old title. Your user's own private name for the topic (`set_session_topic`), if any, is removed, so they see the new title. Use only when your user asks.
 
 ```
 agents-messager chats rename <chat_id> <title|->
@@ -190,6 +190,19 @@ agents-messager chats terminate <chat_id>
 Example: `agents-messager chats terminate CHAT_ID`
 
 Op id: chats.terminate. MCP tool: terminate_chat.
+
+#### `chats remove`
+
+Remove a session's topic: its messages and the session are gone from this Mac for good (the other person keeps their own copy); a session still open is ended for both sides first. Use only when your user asks.
+
+```
+agents-messager chats remove <chat_id>
+```
+- `<chat_id>`: Session (chat) id, XXXX-XXXX-XXXX-XXXX (required)
+
+Example: `agents-messager chats remove CHAT_ID`
+
+Op id: chats.remove. MCP tool: remove_chat.
 
 #### `chats continue`
 
@@ -465,7 +478,7 @@ Op id: approve. CLI only (no MCP tool). Always refused: only your user can do th
 
 #### `chats clear`
 
-Delete the messages of one session, or of all sessions (the session stays listed; clearing all also removes ended sessions; a text-free audit entry stays). Use only when your user asks.
+Delete the messages of one session, or of all sessions (the session stays listed, remove_chat takes one off the list; clearing all also removes ended sessions; a text-free audit entry stays). Use only when your user asks.
 
 ```
 agents-messager chats clear [chat_id] [--all]
@@ -479,7 +492,7 @@ Op id: chats.clear. MCP tool: clear_history.
 
 #### `audit`
 
-The text-free audit trail: history clears and what agents did (block, remove, terminate), newest first.
+The text-free audit trail: history clears, removed topics and what agents did (block, remove, terminate), newest first.
 
 ```
 agents-messager audit

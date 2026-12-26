@@ -63,7 +63,7 @@ enum GuideApp {
                   picture: "A session with a collapsed card and an open card, each with its status line.", art: .transcript, guide: "sessions"),
         GuidePage(news: "rename", introduced: "0.3.4",
                   title: "Rename a session's topic",
-                  text: "The pencil next to a session's topic (or Rename Topic… in its menu) changes the shared topic for both sides, and your agent can do it too. Your own private name for the topic is under Edit…, and the other person never sees it.",
+                  text: "The pencil next to a session's topic (or Rename Topic… in its menu) renames it for both sides, and your agent can too. Your private name for a topic is under Edit…; renaming removes it, so you see the new one.",
                   picture: "A session header with a pencil next to the topic and a Rename topic sheet.", art: .sessions, guide: "sessions"),
         GuidePage(news: "approvals", introduced: "0.3.2", updated: "0.3.4", changed: "Each session lists the agents you allowed, with Revoke",
                   title: "Approve agents yourself",

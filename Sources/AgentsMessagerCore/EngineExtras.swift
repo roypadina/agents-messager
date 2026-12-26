@@ -253,24 +253,25 @@ extension Engine {
     public func auditTrail() -> [AuditEntry] { s.audit.reversed() }
 
     /// Removes the messages of one chat (not closed) or of all chats (`chat` nil; closed chats are deleted entirely).
+    /// `remove` (only `removeChat`, on a closed chat): that one chat is deleted entirely too.
     /// One atomic rewrite of the log, no await in between; `by` = "app" | "cli:<label>" | "mcp:<label>". What stays: the audit
     /// entry, `seen` marks, the seq high-water, unfinished posts, connections, pairings, invites, alerts (ENGINE.md).
     @discardableResult
-    public func clearHistory(chat: String?, by: String, wipeLog: Bool = false) async throws -> ClearResult {
+    public func clearHistory(chat: String?, by: String, wipeLog: Bool = false, remove: Bool = false) throws -> ClearResult {
         // Only the user, for all chats, may empty the log and the audit trail: an agent's clear always leaves its own trace.
         guard !wipeLog || (chat == nil && by == "app") else { throw AMError("only the user can clear the log and the audit trail") }
         var targets = Array(s.chats.values)
         if let c = chat { targets = [try findChat(c)] }
         var ids = Set(targets.map(\.info.id))
         // one ended chat: its messages go, its closed record stays (an unknown id would come back as a request on a late message)
-        let delete = chat == nil ? Set(targets.filter { $0.state == .closed }.map(\.info.id)) : []
+        let delete = chat == nil || remove ? Set(targets.filter { $0.state == .closed }.map(\.info.id)) : []
         if chat == nil { ids.formUnion(s.orphans.keys) }
         let removed = ids.reduce(0) { $0 + (s.chats[$1]?.messages.count ?? 0) + (s.orphans[$1]?.count ?? 0) }
         let hw = s.seq, now = nowMs
         let who = String(Self.cleanLine(by).prefix(60))
         var tail = ids.subtracting(delete).filter { s.chats[$0] != nil }.sorted().map { Rec(t: "read", at: now, chatId: $0, seq: hw) }
         tail += delete.sorted().map { Rec(t: "gone", at: now, chatId: $0) }
-        tail.append(Rec(t: "hist-clear", at: now, chatId: chat == nil ? nil : targets.first?.info.id, why: wipeLog ? "log" : nil, seq: hw, by: who.isEmpty ? "unknown" : who, n: removed))
+        tail.append(Rec(t: "hist-clear", at: now, chatId: chat == nil ? nil : targets.first?.info.id, why: wipeLog ? "log" : remove ? "removed" : nil, seq: hw, by: who.isEmpty ? "unknown" : who, n: removed))
         let lines = try log.rewriteLines { State.clearing($0, chats: ids, delete: delete, tail: tail, noise: chat == nil, audit: wipeLog) }
         s = State.replay(lines, now: nowMs)  // memory = what a restart rebuilds
         scrub.formUnion(s.outbox.values.filter { ids.contains(State.chatId(ofPlaintext: $0.plaintext)) }.map(\.pid))

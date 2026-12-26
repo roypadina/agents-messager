@@ -53,6 +53,15 @@ extension Engine {
     public func terminate(chat: String) throws { try end(chat, reason: "terminated") }
     public func decline(chat: String) throws { try end(chat, reason: "declined") }
 
+    /// "Remove Topic": ends a session that is still going (both sides), then takes it off this Mac for good: messages and record.
+    /// A `gone` tombstone keeps late or replayed frames from bringing it back; the connection stays.
+    @discardableResult
+    public func removeChat(chat: String, by: String) throws -> ClearResult {
+        let ch = try findChat(chat)
+        if ch.state != .closed { try terminate(chat: ch.info.id) }
+        return try clearHistory(chat: ch.info.id, by: by, remove: true)
+    }
+
     func end(_ input: String, reason: String) throws {
         let ch = try findChat(input)
         guard ch.state != .closed else { throw AMError("this chat is already closed") }

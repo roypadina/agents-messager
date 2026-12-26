@@ -152,6 +152,7 @@ public actor Engine {
         let v1 = State.v1Scan(lines)
         lastPostAt = s.outbox.values.map(\.at).max() ?? 0
         for c in s.chats.values { stamps[c.info.id] = c.messages.map(\.ts) }
+        scrubGone()
         restoreSessions()
         transport.onConnectionChange = { [weak self] up in
             if up { Task { await self?.retryNow() } }
@@ -164,6 +165,11 @@ public actor Engine {
         sendHellos()
         notifyCompatAtStart()
         kickOutbox()
+    }
+
+    /// The unfinished posts of removed chats (their `left` carries the title) leave the log as soon as they are done, also after a restart.
+    func scrubGone() {
+        scrub.formUnion(s.outbox.values.filter { s.gone.contains(State.chatId(ofPlaintext: $0.plaintext)) }.map(\.pid))
     }
 
     public func stop() {
@@ -259,7 +265,11 @@ public actor Engine {
             guard ex.info == ci, ex.with == env.from else { return drop(m, "chat mismatch", from: env.from, id: p.id) }
             guard ex.state != .closed else { return drop(m, "closed chat", from: env.from, id: p.id) }
         } else if s.gone.contains(ci.id) {
-            return drop(m, "closed chat", from: env.from, id: p.id)  // cleared away after it closed: it never comes back as a request
+            // Cleared or removed after it closed: it never comes back as a request. Still writing = our `left` never reached them
+            // (it expires after days offline): say it again, so their session does not look open for ever.
+            if p.kind == .msg { try? sendLeft(Chat(info: ci, with: env.from, state: .closed, createdAt: nowMs), reason: "terminated", to: c) }
+            scrubGone()
+            return drop(m, "closed chat", from: env.from, id: p.id)
         } else if p.kind == .left || p.kind == .rename {
             return drop(m, "unknown chat", from: env.from, id: p.id)
         } else if s.chats.values.filter({ $0.firstFrom == env.from && $0.createdAt > nowMs - 3_600_000 }).count >= config.newChatsPerHour {
