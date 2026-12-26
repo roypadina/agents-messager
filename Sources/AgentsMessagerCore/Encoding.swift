@@ -1,6 +1,6 @@
 import Foundation
 
-public let agentsMessagerVersion = "0.3.6"
+public let agentsMessagerVersion = "0.4.0"
 
 public struct AMError: Error, Equatable, CustomStringConvertible {
     public let description: String

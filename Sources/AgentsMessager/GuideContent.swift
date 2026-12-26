@@ -1,3 +1,4 @@
+import PadinaDesignSystem
 import SwiftUI
 
 /// Agents Messager's side of the guide kit (GuideState.swift + GuideWindow.swift are app-agnostic): the adapter, the pages
@@ -69,6 +70,10 @@ enum GuideApp {
                   title: "Approve agents yourself",
                   text: "Settings › Agent approvals can ask you before an agent on this Mac joins a session. The pop-up names the session and its id. Each session and the menu-bar list show who is allowed, with Revoke. Off by default.",
                   picture: "An approval pop-up for an agent with the buttons Allow once, Allow for and Always allow.", art: .approvals, guide: "safe"),
+        GuidePage(news: "new-look", introduced: "0.4.0",
+                  title: "A new look",
+                  text: "The menu-bar panel and the window now start with one sentence, such as \"2 of 4 need you\". What needs you comes first, with its button. Menus and shortcuts are where they were.",
+                  picture: "The menu-bar panel saying 2 of 4 need you, with a session card that waits for an agent and its Send to agent button.", art: .newLook),
         GuidePage(news: "fixes", introduced: "0.3.0", updated: "0.3.6", changed: "Terminate, Clear history and Remove connection work again",
                   title: "Fixes in this update",
                   text: "Confirming Terminate, Clear history or Remove connection did nothing. It works now: if you did one, check it and do it again. A rename now shows the new topic everywhere.",
@@ -77,7 +82,7 @@ enum GuideApp {
 }
 
 /// One picture per page; a What's New page adds its case here and its view in `GuidePicture`.
-enum GuideArt: CaseIterable { case menuBar, pairing, agents, sessions, safety, seen, transcript, approvals }
+enum GuideArt: CaseIterable { case menuBar, pairing, agents, sessions, safety, seen, transcript, approvals, newLook }
 
 /// One page's picture: drawn mocks with made-up, fixed text (the real views read the user's own sessions), inert, 512 × 250.
 struct GuidePicture: View {
@@ -93,6 +98,7 @@ struct GuidePicture: View {
         case .seen: seen
         case .transcript: transcript
         case .approvals: approvals
+        case .newLook: newLook
         }
     }
 
@@ -110,6 +116,23 @@ struct GuidePicture: View {
             .padding(.horizontal, 10).padding(.vertical, 5)
             .background(mine ? AnyShapeStyle(.tint.opacity(0.22)) : AnyShapeStyle(Color.primary.opacity(0.08)), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             .frame(maxWidth: .infinity, alignment: mine ? .trailing : .leading)
+    }
+
+    private var newLook: some View {
+        card(width: 340) {
+            Text("Agents Messager").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+            Text("2 of 4 need you").font(.title2.bold())
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Review requests").font(.callout.weight(.bold))
+                Text("Session · Dana · 1 message waiting").font(.caption).foregroundStyle(.secondary)
+                HStack {
+                    PDPill("Request: no agent yet", symbol: "bell.badge", role: .turn)
+                    Spacer()
+                    Button("Send to agent") {}.buttonStyle(PDButtonStyle(.filled, small: true))
+                }
+            }
+            .padding(10).pdCard()
+        }
     }
 
     private var menuBar: some View {

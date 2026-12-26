@@ -5,9 +5,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-26
+
 ### Changed
 
-- A new look for the whole app: the menu-bar panel, the window, its sheets, the pop-ups, About and the first-run window. The panel and the window now start with one sentence, such as "2 of 4 need you", what needs you comes first with its button, and the smallest text is larger. Every action, menu and shortcut is where it was.
+- A new look: the menu-bar panel and the window start with one sentence, such as "2 of 4 need you", and what needs you comes first, with its button. The sheets, pop-ups, About and the first-run window match, and the smallest text is larger. Menus and shortcuts are where they were.
 
 ## [0.3.6] - 2026-12-26
 
