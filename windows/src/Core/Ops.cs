@@ -413,7 +413,7 @@ public static class Ops
     internal static async Task<Out> SettingsFolder(Ctx c, bool exclude)
     {
         var f = c.Str("folder");
-        await c.Engine.ExcludeFolder(f, exclude);
+        await c.Engine.ExcludeFolder(f, exclude, c.Session.Id);
         await c.Engine.NoteAct((exclude ? "excluded folder " : "included folder ") + Text.Prefix(TrustFrame.Clean(f), 60), c.By.Value);
         var folder = c.Fr(f);
         return (new JsonObject { ["folder"] = folder, ["excluded"] = exclude },

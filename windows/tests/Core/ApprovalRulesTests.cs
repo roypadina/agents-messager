@@ -1,0 +1,103 @@
+#pragma warning disable xUnit1051  // short tests, nothing to cancel
+using System.Text;
+using System.Text.Json.Nodes;
+using AgentsMessager;
+
+namespace AgentsMessager.Tests;
+
+/// <summary>What an agent nobody approved may not do while approvals are on: the rules added after `Review2Tests`. Twin of ApprovalRulesTests.swift.</summary>
+public sealed class ApprovalRulesTests : EngineTestCase
+{
+    private SessionInfo Agent(string id, int? pid = null) => new() { Id = id, Agent = "claude", Cwd = Session.Cwd, Stable = "own-" + id, Pid = pid };
+
+    private static Task<OpResult> Op(Peer p, string op, SessionInfo s, JsonObject? args = null) =>
+        Ops.Run(Ops.ById[op], args ?? [], s, p.E, ActorTag.Cli(s));
+
+    private async Task<(Peer B, string Chat)> World()
+    {
+        var (a, b) = await Paired();
+        await Hello(a);
+        var chat = (await a.E.Create("bob", "Release plan", "start", "s1")).ChatId;
+        await Eventually("on b", async () => (await b.E.Chats()).Count == 1);
+        await b.E.SetApprovalGate(true);
+        await b.E.Hello(Agent("x"));
+        return (b, chat);
+    }
+
+    private static async Task<ApprovalRequest[]> Asked(Peer p, string sid = "x") => [.. (await p.E.ApprovalRequests()).Where(r => r.SessionId == sid)];
+
+    [Fact] public async Task ACallCannotNameAnotherAgentsSessionWhileApprovalsAreOn()
+    {
+        var (b, chat) = await World();
+        var h = new AgentHost(b.E);
+        var mine = Environment.ProcessId;
+        async Task<JsonObject> Cli(string name, string sid, params int[] ancestors) =>
+            (JsonObject)JsonNode.Parse(await h.Handle(9, Encoding.UTF8.GetBytes(new JsonObject
+            {
+                ["op"] = "cli", ["name"] = name, ["args"] = new JsonObject { ["chat_id"] = chat },
+                ["ancestors"] = new JsonArray([.. ancestors.Select(p => (JsonNode)p)]),
+                ["session"] = new JsonObject { ["id"] = sid, ["agent"] = "agent", ["cwd"] = Session.Cwd, ["transient"] = true },
+            }.ToJsonString())))!;
+        await b.E.Hello(Agent("bob1", mine));
+        await Assert.ThrowsAsync<ApprovalWait>(() => b.E.Join(chat, "bob1"));
+        await b.E.DecideApproval((await Asked(b, "bob1")).Single().Id, ApprovalChoice.Once);
+        foreach (var name in new[] { "chats.join", "whoami" })  // whoami: `agents-messager wait` asks it first
+        {
+            var o = await Cli(name, "bob1", 1);
+            Assert.False((bool)o["ok"]!, o.ToJsonString());
+            Assert.Contains("belongs to another agent", (string)o["message"]!);
+        }
+        // The agent itself (its process is above the call) and a name of one's own still work.
+        Assert.False((bool)(await Cli("chats.join", "bob1", mine))["isError"]!);
+        for (var i = 0; i < 2; i++) Assert.False((bool)(await Cli("whoami", "my-name"))["isError"]!);
+        await b.E.SetApprovalGate(false);
+        Assert.Equal("bob1", (string)(await Cli("whoami", "bob1", 1))["session"]!);  // approvals off: as before
+    }
+
+    [Fact] public async Task PrivateTopicNameIsListedOnlyForAnApprovedAgent()
+    {
+        var (b, chat) = await World();
+        await b.E.SetTopicName(chat, "Secret client", "app");
+        var held = await Op(b, "chats.list", Agent("x"));
+        Assert.DoesNotContain("Secret client", held.Text + held.Data.ToJsonString());
+        Assert.Contains("Release plan", held.Text);
+        await Assert.ThrowsAsync<ApprovalWait>(() => b.E.Join(chat, "x"));
+        var q = (await Asked(b)).Single();
+        Assert.Equal("Secret client", q.Topic);  // the user's own pop-up shows the user's name for it
+        await b.E.DecideApproval(q.Id, ApprovalChoice.Once);
+        Assert.Contains("Secret client", (await Op(b, "chats.list", Agent("x"))).Text);
+    }
+
+    [Fact] public async Task TakingAFolderOffTheExcludedListNeedsApproval()
+    {
+        var (b, _) = await World();
+        var f = Path.Combine(Path.GetTempPath(), "am-private");
+        bool Listed() => AppSettings.Load(b.Home).Folders.Contains(f);
+        Task<OpResult> Set(string op, string sid) => Op(b, "settings." + op, Agent(sid), new JsonObject { ["folder"] = f });
+        Assert.Equal(0, (await Set("exclude", "x")).Exit);  // adding one is the safe direction
+        var r = await Set("include", "x");
+        Assert.Equal(6, r.Exit);
+        Assert.True(Listed());
+        var q = (await Asked(b)).Single();
+        Assert.Equal((f, null), (q.Folder, q.ChatId));
+        Assert.Contains("has not answered your earlier request",
+            (await Op(b, "chats.create", Agent("x"), new JsonObject { ["user"] = "alice", ["title"] = "t" })).Text);
+        await b.E.DecideApproval(q.Id, ApprovalChoice.Deny);
+        var no = await Set("include", "x");
+        Assert.Equal(6, no.Exit);
+        Assert.Contains("said no", no.Text);
+        Assert.True(Listed());
+        // Another agent may ask; one approval covers one folder, once.
+        await b.E.Hello(Agent("y"));
+        await Set("include", "y");
+        await b.E.DecideApproval((await Asked(b, "y")).Single().Id, ApprovalChoice.Always);  // no button offers it; it still counts once
+        Assert.Equal(0, (await Set("include", "y")).Exit);
+        Assert.False(Listed());
+        await Set("exclude", "y");
+        Assert.Equal(6, (await Set("include", "y")).Exit);
+        Assert.True(Listed());
+        await b.E.SetApprovalGate(false);
+        Assert.Equal(0, (await Set("include", "x")).Exit);  // approvals off: as before
+        Assert.False(Listed());
+    }
+}

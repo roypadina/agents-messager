@@ -59,7 +59,8 @@ internal static class PopupCards
     internal static PDPopupContent Approval(ApprovalRequest request, int more, Action<ApprovalChoice> decide,
         Action copyId, Action later)
     {
-        var buttons = new List<PDPopupButton>
+        // A folder: yes or no. Once it is off the list, there is nothing to time.
+        var buttons = request.Folder is not null ? new List<PDPopupButton> { new("Allow", () => decide(ApprovalChoice.Once), PDButtonKind.Filled) } : new()
         {
             new("Allow once", () => decide(ApprovalChoice.Once), PDButtonKind.Filled),
             new("Allow for…", Items: [.. ApprovalText.Durations.Select(d =>

@@ -189,15 +189,15 @@ final class EngineOpenItemsTests: EngineTestCase {
         XCTAssertEqual(s.name, "Alice"); XCTAssertEqual(s.popupSeconds, 15)
         try await p.e.setPopupSeconds(30)
         do { try await p.e.setPopupSeconds(2); XCTFail("below 3") } catch {}
-        try await p.e.excludeFolder("/tmp/agents-messager-secret", exclude: true)
-        try await p.e.excludeFolder("/tmp/agents-messager-secret", exclude: true)  // twice: listed once
-        do { try await p.e.excludeFolder("relative/path", exclude: true); XCTFail("relative") } catch {}
+        try await p.e.excludeFolder("/tmp/agents-messager-secret", exclude: true, session: "s1")
+        try await p.e.excludeFolder("/tmp/agents-messager-secret", exclude: true, session: "s1")  // twice: listed once
+        do { try await p.e.excludeFolder("relative/path", exclude: true, session: "s1"); XCTFail("relative") } catch {}
         s = await p.e.settings()
         XCTAssertEqual(s.popupSeconds, 30); XCTAssertEqual(s.excludedFolders.filter { $0 == "/tmp/agents-messager-secret" }.count, 1)
         XCTAssertEqual(AppSettings.load(home: p.home).popup, 30, "the app reads settings.json")
         await hello(p, "s-ex", cwd: "/tmp/agents-messager-secret/work")
         do { _ = try await p.e.list(session: "s-ex"); XCTFail("excluded") } catch { XCTAssertTrue("\(error)".contains("switched off")) }
-        try await p.e.excludeFolder("/tmp/agents-messager-secret", exclude: false)
+        try await p.e.excludeFolder("/tmp/agents-messager-secret", exclude: false, session: "s1")
         _ = try await p.e.list(session: "s-ex")
     }
 

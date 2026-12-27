@@ -79,7 +79,9 @@ public final class AgentHost: @unchecked Sendable {
         guard let id = o["name"] as? String, let def = Ops.byId[id] else { return Self.fail("bad-request", "unknown op") }
         guard var info = Self.session(o) else { return Self.fail("bad-request", "missing or invalid session") }
         if let pids = (o["ancestors"] as? [NSNumber])?.map(\.intValue), let known = await engine.sessionMatching(pids: pids) { info = known }
-        else { await engine.cliSession(info) }
+        else if await engine.isAnotherAgents(info.id) {
+            return Self.fail("not-yours", "this session belongs to another agent. While your user approves agents, an agent speaks only for itself: call again without --session and AGENTS_MESSAGER_SESSION.")
+        } else { await engine.cliSession(info) }
         let r = await Ops.run(def, args: o["args"] as? [String: Any] ?? [:], session: info, engine: engine, by: .cli(info))
         lock.withLock { replying[conn] = info.id }
         return Self.reply(["ok": true, "text": r.text, "data": r.data, "isError": r.isError, "exit": Int(r.exit), "session": info.id])

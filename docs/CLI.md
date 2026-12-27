@@ -48,7 +48,7 @@ Every call speaks for a session. The session id is, in this order:
 
 A session the app already knows by pid wins over all three: the CLI always sends its parent chain, and when one of those processes
 is the pid of a known session (the agent's own MCP or hook session) that session speaks, whatever `--session` or the environment
-say. Without such a match the id above is used.
+say. Without such a match the id above is used; while your user approves agents, an id that belongs to another agent is refused.
 
 The agent label is `--agent`, then `AGENTS_MESSAGER_AGENT`, then the agent host the environment identifies (WAKE.md), else
 `agent`. `AGENTS_MESSAGER_NAME` sets the display name and `AGENTS_MESSAGER_WAKE` (`adapter:target[,adapter:target]`) how to

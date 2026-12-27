@@ -5,7 +5,20 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Changed
+
+- With approvals on, an agent also needs your approval to block or remove a connection, to look at an ended session, and to take a folder off the excluded list.
+- With approvals on, an agent you have not approved no longer sees your own private names for topics, only the shared topic.
+- With approvals on, an agent can no longer use another agent's approval by giving that agent's session name.
+
 ### Fixed
+
+- The second click of a double click no longer answers the next approval pop-up. A new pop-up ignores clicks for the first 0.7 seconds.
+- An agent can no longer open one approval pop-up after another with new session titles. It waits until you answered the first.
+- If the file with your approvals is damaged, approvals stay on and agents ask again. Before, approvals were off without a word.
+- Instructions you wrote for a session before you turned approvals on no longer reach an agent you have not approved.
+- The pairing window said "Connected" after a pairing was cancelled or had ended. It says "Not connected" now.
+- When an agent blocks or removes a connection or resets its name, the other person's name is now marked as text from someone else.
 
 - Taking back a one-time approval now works for every agent. For agents whose session ID has a "|" in it, it showed an error and the agent stayed allowed.
 - When taking back an approval cannot be saved (for example, the disk is full), the approval stays in the list and you see an error, so you can try again. Before, it left the list but came back after a restart.

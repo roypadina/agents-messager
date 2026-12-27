@@ -63,6 +63,10 @@ public sealed class ApprovalTests : World
         Assert.Equal("This agent has no session id of its own: allowed only while it runs.", ApprovalText.Lasts(r with { Remembers = false }));
         Assert.Equal("invoices-agent wants to start a session", ApprovalText.Headline(r with { ChatId = null }));
         Assert.Equal("Allow once covers this one new session.", ApprovalText.Lasts(r with { ChatId = null }));
+        var folder = r with { ChatId = null, Folder = UserFolder("Private") };
+        Assert.Equal("invoices-agent wants to take a folder off your excluded list", ApprovalText.Headline(folder));
+        Assert.Equal(Path.Combine("~", "Private"), ApprovalText.Title(folder));
+        Assert.Equal("Agents in this folder can use Agents Messager again if you allow it.", ApprovalText.Lasts(folder));
         Assert.Equal(UserFolder("Projects")[..^8] + "x", ApprovalText.Folder(UserFolder("Projects")[..^8] + "x").Replace("~", UserFolder()));
         Assert.Equal(UserFolder() + "-other", ApprovalText.Folder(UserFolder() + "-other"));  // another folder that only starts the same
         Assert.Equal("no session id", ApprovalText.ShortId(null));

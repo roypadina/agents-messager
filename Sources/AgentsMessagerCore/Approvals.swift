@@ -12,7 +12,7 @@ public enum ApprovalChoice: Equatable, Sendable {
     case deny
 }
 
-/// An agent waiting for the user. `chatId == nil`: the agent wants to start a new session (`topic` is its title).
+/// An agent waiting for the user. `chatId == nil`: the agent wants to start a new session (`topic` is its title), or `folder` is set.
 public struct ApprovalRequest: Equatable, Sendable, Identifiable {
     public let id: String
     public let sessionId: String
@@ -26,6 +26,7 @@ public struct ApprovalRequest: Equatable, Sendable, Identifiable {
     public let remembers: Bool  // "Always" and timed approvals survive an app restart (the agent has its own session id)
     public let at: Date
     public let stable: String?  // the agent's own session id (Claude Code session id, Codex thread id), when it has one: tells sessions of one folder apart
+    public var folder: String? = nil  // set: the agent wants to take this folder off the excluded list (`chatId` is nil then)
 }
 
 /// A timed or "always" approval, for the Settings list.
@@ -81,10 +82,15 @@ struct ApprovalGrant: Codable, Equatable {
 struct ApprovalFile: Codable {
     var enabled: Bool?
     var grants: [ApprovalGrant]?
+    var damaged = false  // not in the file: it is there but cannot be read
+    enum CodingKeys: String, CodingKey { case enabled, grants }
 
     static func url(_ home: Home) -> URL { home.url.appendingPathComponent("approvals.json") }
     static func load(home: Home) -> ApprovalFile {
-        (try? readIfExists(url(home))).flatMap { try? JSONDecoder().decode(ApprovalFile.self, from: $0) } ?? ApprovalFile()
+        do {
+            guard let d = try readIfExists(url(home)) else { return ApprovalFile() }  // never switched on
+            return try JSONDecoder().decode(ApprovalFile.self, from: d)
+        } catch { return ApprovalFile(enabled: true, damaged: true) }  // it may have been on: ask again rather than let every agent in
     }
 }
 
@@ -93,11 +99,13 @@ extension Doorbell {
     static let approvedNew = "agents-messager: your user approved starting that new session. Call create_chat again with the same user and title."
     static func denied(_ subject: String) -> String { "agents-messager: your user denied this agent access to \(subject). You cannot read or send in it. Do not retry or work around it; tell your user." }
     static func revoked(chat: String) -> String { "agents-messager: your user took back this agent's approval for session \(chat). Your next call in it waits for approval again." }
+    static let approvedFolder = "agents-messager: your user approved taking that folder off the excluded list. Call include_folder again with the same folder."
+    static let deniedFolder = "agents-messager: your user said no: the folder stays on the excluded list. Do not retry or work around it; tell your user."
     static let gateOff = "agents-messager: your user no longer asks to approve agents. Retry what you were doing."
 }
 
 extension Engine {
-    static let newPrefix = "new|"
+    static let newPrefix = "new|", folderPrefix = "folder|"
 
     // MARK: Identity and the check
 
@@ -141,22 +149,43 @@ extension Engine {
         guard approvalOn, let st = sessions[sid] else { return nil }
         let token = "\(Self.newPrefix)\(alias.lowercased())|\(title)"
         if let p = sessions[sid]?.permits.removeValue(forKey: token) { return p }
-        try hold(st, token: token, chat: nil, topic: title, with: alias, subject: "starting the new session \"\(Self.promptText(title, max: 60))\" with \(Self.promptText(alias, max: 40))")
+        try hold(st, token: token, topic: title, with: alias, subject: "starting the new session \"\(Self.promptText(title, max: 60))\" with \(Self.promptText(alias, max: 40))")
         return nil
     }
 
-    private func hold(_ st: SessionState, token: String, chat: String?, topic: String, with: String, subject: String) throws {
+    /// Taking a folder off the excluded list: throws until the user approved this one. The caller spends the permit once the change is saved.
+    func requireFolderPermit(_ sid: String, folder: String) throws -> String? {
+        guard approvalOn else { return nil }
+        guard let st = sessions[sid] else { throw AMError("unknown session") }
+        let token = Self.folderPrefix + folder
+        if st.permits[token] != nil { return token }
+        if st.denied.contains(token) { throw ApprovalWait(notice: Doorbell.deniedFolder, denied: true) }
+        try oneAtATime(st, token)
+        _ = request(st, token: token, folder: folder)
+        throw ApprovalWait(notice: "Waiting for your user's approval: your user has to allow taking this folder off the excluded list (a pop-up is open in the Agents Messager app). "
+            + "You will be told here when it is decided: do not poll or retry in a loop, and never try to approve it yourself.", denied: false)
+    }
+
+    /// Of the requests that are not about one existing session, the first stays: a new title must not add a pop-up or change the one the user is reading.
+    private func oneAtATime(_ st: SessionState, _ token: String) throws {
+        guard requests.values.contains(where: { $0.sessionId == st.info.id && $0.chatId == nil && $0.token != token }) else { return }
+        throw ApprovalWait(notice: "Waiting for your user's approval: your user has not answered your earlier request. "
+            + "You will be told here when it is decided: do not poll or retry in a loop, and ask for one thing at a time.", denied: false)
+    }
+
+    private func hold(_ st: SessionState, token: String, chat: String? = nil, topic: String, with: String, subject: String) throws {
         if st.denied.contains(token) { throw ApprovalWait(notice: Doorbell.denied(subject), denied: true) }
+        if chat == nil { try oneAtATime(st, token) }
         _ = request(st, token: token, chat: chat, topic: topic, with: with)
         throw ApprovalWait(notice: "Waiting for your user's approval: your user has to allow this agent to use \(subject) (a pop-up is open in the Agents Messager app). "
             + "You cannot read or send in it until then. You will be told here when it is decided: do not poll or retry in a loop, and never try to approve it yourself.", denied: false)
     }
 
     @discardableResult
-    func request(_ st: SessionState, token: String, chat: String?, topic: String, with: String) -> ApprovalRequest {
+    func request(_ st: SessionState, token: String, chat: String? = nil, topic: String = "", with: String = "", folder: String? = nil) -> ApprovalRequest {
         if let r = requests.values.first(where: { $0.sessionId == st.info.id && $0.token == token }) { return r }
         let r = ApprovalRequest(id: UUID().uuidString, sessionId: st.info.id, token: token, agent: st.info.wireLabel, name: displayName(st), cwd: st.info.cwd,
-                                chatId: chat, topic: topic, with: with, remembers: !Self.agentKey(st.info).ephemeral, at: clock(), stable: st.info.stable)
+                                chatId: chat, topic: topic, with: with, remembers: !Self.agentKey(st.info).ephemeral, at: clock(), stable: st.info.stable, folder: folder)
         requests[r.id] = r
         onChange?()
         return r
@@ -195,11 +224,24 @@ extension Engine {
         for ch in s.chats.values.sorted(by: { $0.info.id < $1.info.id }) where ch.state != .closed { try requireApproved(sid, chat: ch.info.id) }
     }
 
+    /// Blocking or removing a connection silences or ends every session with that person: the agent must be approved for each open one.
+    public func requireApprovalForConnection(key: String, session sid: String) throws {
+        guard approvalOn else { return }
+        for ch in s.chats.values.sorted(by: { $0.info.id < $1.info.id }) where ch.with == key && ch.state != .closed { try requireApproved(sid, chat: ch.info.id) }
+    }
+
+    /// A command that names a session (`--session`) of an agent it does not run under. The host already looked for the caller's own processes.
+    /// With approvals off a name is enough, as before. A name only commands ever used belongs to whoever uses it: nothing tells them apart.
+    func isAnotherAgents(_ sid: String) -> Bool {
+        guard approvalOn, let st = sessions[sid] else { return false }
+        return !st.isTransient || st.info.pid != nil
+    }
+
     // MARK: The app's side
 
     public var approvalsEnabled: Bool { approvalOn }
 
-    /// Settings switch. On: every agent is held again from now (a fresh start); off: waiting agents are told to carry on.
+    /// Settings switch. On: every agent without a saved approval is held again from now; off: waiting agents are told to carry on.
     public func setApprovalGate(_ on: Bool) throws {
         guard on != approvalOn else { return }
         approvalOn = on
@@ -228,7 +270,7 @@ extension Engine {
         let sid = r.sessionId, subject = r.chatId.map { "session \($0)" } ?? "starting that new session"
         if choice == .deny {
             sessions[sid]?.denied.insert(r.token)
-            sessions[sid]?.notices.append(Doorbell.denied(subject))
+            sessions[sid]?.notices.append(r.folder == nil ? Doorbell.denied(subject) : Doorbell.deniedFolder)
         } else {
             sessions[sid]?.denied.remove(r.token)
             if let chat = r.chatId {
@@ -237,7 +279,7 @@ extension Engine {
                 if st.joined[chat] != nil, let n = sessionNotice(chat, lead: ": now live, settings from your user.") { sessions[sid]?.notices.append(n) }  // a held join is live again (a real event: it rings even for hooks that carry settings as context): it gets the user's instructions
             } else {
                 sessions[sid]?.permits[r.token] = choice
-                sessions[sid]?.notices.append(Doorbell.approvedNew)
+                sessions[sid]?.notices.append(r.folder == nil ? Doorbell.approvedNew : Doorbell.approvedFolder)
             }
         }
         deliver(sid)
@@ -264,7 +306,13 @@ extension Engine {
         let now = nowMs
         grants.removeAll { $0.until.map { $0 <= now } ?? false }
         let file = ApprovalFile(enabled: approvalOn ? true : nil, grants: grants.filter { $0.ephemeral != true })
+        if approvalsDamaged {  // kept beside the new one. A copy, not a move: a missing file means "off"
+            let old = ApprovalFile.url(home), aside = old.appendingPathExtension("damaged")
+            try? FileManager.default.removeItem(at: aside)
+            try? FileManager.default.copyItem(at: old, to: aside)
+        }
         try writeAtomic(try JSONEncoder().encode(file), to: ApprovalFile.url(home))
+        approvalsDamaged = false
     }
 
     /// Timed and "always" approvals still in force, newest first, for sessions that still exist.

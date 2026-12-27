@@ -7,7 +7,7 @@ namespace AgentsMessager;
 // setting are engine calls for the app; no op, tool or socket verb reaches them (the `approve` op only refuses).
 public sealed partial class Engine
 {
-    internal const string NewPrefix = "new|";
+    internal const string NewPrefix = "new|", FolderPrefix = "folder|";
 
     /// <summary>Changes one live session's approval state; nothing when the session is gone.</summary>
     private void ChangeHeld(string sid, Func<SessionState, SessionState> change)
@@ -87,25 +87,49 @@ public sealed partial class Engine
         return null;
     }
 
+    /// <summary>Taking a folder off the excluded list: throws until the user approved this one. The caller spends the permit once the change is saved.</summary>
+    internal string? RequireFolderPermit(string sid, string folder)
+    {
+        if (!ApprovalOn)
+            return null;
+        if (!Sessions.TryGetValue(sid, out var st))
+            throw new AMError("unknown session");
+        var token = Text.Canonical(FolderPrefix + folder);
+        if (st.Permits.ContainsKey(token))
+            return token;
+        if (st.Denied.Contains(token))
+            throw new ApprovalWait(Doorbell.DeniedFolder, denied: true);
+        OneAtATime(st, token);
+        Request(st, token, chat: null, topic: "", with: "", folder);
+        throw new ApprovalWait("Waiting for your user's approval: your user has to allow taking this folder off the excluded list (a pop-up is open in the Agents Messager app). " +
+            "You will be told here when it is decided: do not poll or retry in a loop, and never try to approve it yourself.", denied: false);
+    }
+
+    /// <summary>Of the requests that are not about one existing session, the first stays: a new title must not add a pop-up or change the one the user is reading.</summary>
+    private void OneAtATime(SessionState st, string token)
+    {
+        if (Requests.Values.Any(r => r.SessionId == st.Info.Id && r.ChatId is null && r.Token != token))
+            throw new ApprovalWait("Waiting for your user's approval: your user has not answered your earlier request. " +
+                "You will be told here when it is decided: do not poll or retry in a loop, and ask for one thing at a time.", denied: false);
+    }
+
     private void Hold(SessionState st, string token, string? chat, string topic, string @with, string subject)
     {
         if (st.Denied.Contains(token))
             throw new ApprovalWait(Doorbell.Denied(subject), denied: true);
-        // One at a time, and the first one stays: a new title must not add a pop-up or change the one the user is reading.
-        if (chat is null && Requests.Values.Any(r => r.SessionId == st.Info.Id && r.ChatId is null && r.Token != token))
-            throw new ApprovalWait("Waiting for your user's approval: your user has not answered your earlier request to start a new session. " +
-                "You will be told here when it is decided: do not poll or retry in a loop, and ask for one new session at a time.", denied: false);
+        if (chat is null)
+            OneAtATime(st, token);
         Request(st, token, chat, topic, @with);
         throw new ApprovalWait($"Waiting for your user's approval: your user has to allow this agent to use {subject} (a pop-up is open in the Agents Messager app). " +
             "You cannot read or send in it until then. You will be told here when it is decided: do not poll or retry in a loop, and never try to approve it yourself.", denied: false);
     }
 
-    internal ApprovalRequest Request(SessionState st, string token, string? chat, string topic, string @with)
+    internal ApprovalRequest Request(SessionState st, string token, string? chat, string topic, string @with, string? folder = null)
     {
         if (Requests.Values.FirstOrDefault(r => r.SessionId == st.Info.Id && r.Token == token) is { } pending)
             return pending;
         var r = new ApprovalRequest(Guid.NewGuid().ToString(), st.Info.Id, token, st.Info.WireLabel, DisplayName(st), st.Info.Cwd,
-            chat, topic, @with, Remembers: !AgentKey(st.Info).Ephemeral, At: Clock(), st.Info.Stable);
+            chat, topic, @with, Remembers: !AgentKey(st.Info).Ephemeral, At: Clock(), st.Info.Stable, folder);
         Requests[r.Id] = r;
         OnChange?.Invoke();
         return r;
@@ -168,6 +192,13 @@ public sealed partial class Engine
             RequireApproved(session, ch.Info.Id);
     });
 
+    /// <summary>
+    /// A command that names a session (`--session`) of an agent it does not run under. The host already looked for the caller's own processes.
+    /// With approvals off a name is enough, as before. A name only commands ever used belongs to whoever uses it: nothing tells them apart.
+    /// </summary>
+    internal Task<bool> IsAnotherAgents(string sid) => On(() =>
+        ApprovalOn && Sessions.TryGetValue(sid, out var st) && (!st.IsTransient || st.Info.Pid is not null));
+
     // MARK: The app's side
 
     public Task<bool> ApprovalsEnabled() => On(() => ApprovalOn);
@@ -220,7 +251,7 @@ public sealed partial class Engine
             if (choice.Kind == ApprovalChoice.ChoiceKind.Deny)
             {
                 var subject = r.ChatId is { } denied ? $"session {denied}" : "starting that new session";
-                ChangeHeld(sid, st => st with { Denied = st.Denied.Add(r.Token), Notices = st.Notices.Add(Doorbell.Denied(subject)) });
+                ChangeHeld(sid, st => st with { Denied = st.Denied.Add(r.Token), Notices = st.Notices.Add(r.Folder is null ? Doorbell.Denied(subject) : Doorbell.DeniedFolder) });
             }
             else
             {
@@ -234,7 +265,7 @@ public sealed partial class Engine
                         ChangeHeld(sid, st => st with { Notices = st.Notices.Add(n) });
                 }
                 else
-                    ChangeHeld(sid, st => st with { Permits = st.Permits.SetItem(r.Token, choice), Notices = st.Notices.Add(Doorbell.ApprovedNew) });
+                    ChangeHeld(sid, st => st with { Permits = st.Permits.SetItem(r.Token, choice), Notices = st.Notices.Add(r.Folder is null ? Doorbell.ApprovedNew : Doorbell.ApprovedFolder) });
             }
             Deliver(sid);
         }

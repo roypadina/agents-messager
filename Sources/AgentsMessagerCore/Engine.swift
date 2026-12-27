@@ -64,6 +64,7 @@ public actor Engine {
     var scrub = Set<String>()  // unfinished posts of cleared chats: their log lines go as soon as they are finished
     var sessions: [String: SessionState] = [:]
     var approvalOn = false  // Approvals.swift: the user approves every agent's access to a session; set by the app, never by an agent
+    var approvalsDamaged = false  // `approvals.json` could not be read: approvals are on, nobody is approved
     var grants: [ApprovalGrant] = []  // timed and "always" approvals; `approvals.json`
     var requests: [String: ApprovalRequest] = [:]  // waiting for the user; memory only
     var dormant: [String: Dormant] = [:]  // "adapter|target" -> joins of a session whose process died (item 8); persisted as `dorm` records
@@ -95,6 +96,7 @@ public actor Engine {
         let approvals = ApprovalFile.load(home: home)
         approvalOn = approvals.enabled == true
         grants = approvals.grants ?? []
+        approvalsDamaged = approvals.damaged
     }
 
     /// `onChange`: any durable change (UI refresh). `onRequest`: an inbound message for a chat no session has joined.

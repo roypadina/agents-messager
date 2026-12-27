@@ -124,6 +124,8 @@ public sealed class AgentHost
         var pids = Ancestors(o["ancestors"]);
         if (pids is not null && await Engine.SessionMatching(pids) is { } known)
             info = known;
+        else if (await Engine.IsAnotherAgents(info.Id))
+            return Fail("not-yours", "this session belongs to another agent. While your user approves agents, an agent speaks only for itself: call again without --session and AGENTS_MESSAGER_SESSION.");
         else
             await Engine.CliSession(info);
         var r = await Ops.Run(def, o["args"] as JsonObject ?? new JsonObject(), info, Engine, ActorTag.Cli(info), cancellationToken);

@@ -35,15 +35,17 @@ public static class ApprovalText
     // The pop-up. A request without a chat id is for starting a new session: "Always allow" is not offered there.
 
     public static bool IsNew(ApprovalRequest r) => r.ChatId is null;
-    public static string Headline(ApprovalRequest r) => $"{Shown.Plain(r.Name)} wants to {(IsNew(r) ? "start" : "use")} a session";
-    public static string Title(ApprovalRequest r) => $"\u201C{Shown.Plain(r.Topic)}\u201D with {Shown.Plain(r.With)}";
+    public static string Headline(ApprovalRequest r) => $"{Shown.Plain(r.Name)} wants to " +
+        (r.Folder is not null ? "take a folder off your excluded list" : $"{(IsNew(r) ? "start" : "use")} a session");
+    public static string Title(ApprovalRequest r) => r.Folder is { } folder ? Folder(folder) : $"\u201C{Shown.Plain(r.Topic)}\u201D with {Shown.Plain(r.With)}";
     public static string Place(ApprovalRequest r) => $"{Shown.Plain(r.Agent)} · {Folder(r.Cwd)}";
     /// <summary>Other requests behind this one; null for none.</summary>
     public static string? More(int more) => more > 0 ? $"+{more} more waiting" : null;
     /// <summary>In place of the session id, for an agent that has none.</summary>
     public const string NoSessionId = "This agent has no session id of its own.";
-    /// <summary>What "Allow once" means for this request.</summary>
-    public static string Lasts(ApprovalRequest r) => IsNew(r) ? "Allow once covers this one new session."
+    /// <summary>What allowing it means for this request.</summary>
+    public static string Lasts(ApprovalRequest r) => r.Folder is not null ? "Agents in this folder can use Agents Messager again if you allow it."
+        : IsNew(r) ? "Allow once covers this one new session."
         : r.Remembers ? "Allow once lasts until the agent disconnects."
         : "This agent has no session id of its own: allowed only while it runs.";
 }

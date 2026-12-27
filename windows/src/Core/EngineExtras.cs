@@ -218,7 +218,7 @@ public sealed partial class Engine
         NotifyExtrasChange();
     });
 
-    public Task ExcludeFolder(string raw, bool exclude) => On(() =>
+    public Task ExcludeFolder(string raw, bool exclude, string session) => On(() =>
     {
         var folder = Text.Trim(raw);
         if (Text.Count(folder) is < 1 or > 500 ||
@@ -227,6 +227,8 @@ public sealed partial class Engine
 
         var st = AppSettings.Load(Home);
         var folders = st.Folders;
+        // An agent needs its user's approval to take one off while approvals are on.
+        var permit = !exclude && folders.Any(f => Text.Same(f, folder)) ? RequireFolderPermit(session, folder) : null;
         if (exclude)
         {
             if (!folders.Any(f => Text.Same(f, folder)))
@@ -236,6 +238,8 @@ public sealed partial class Engine
             folders = folders.RemoveAll(f => Text.Same(f, folder));
 
         (st with { ExcludedFolders = folders }).Save(Home);
+        if (permit is not null && Sessions.TryGetValue(session, out var asked))
+            Sessions[session] = asked with { Permits = asked.Permits.Remove(permit) };  // one approval, one folder, once
         SetExcludedFoldersCore(folders);
         NotifyExtrasChange();
     });

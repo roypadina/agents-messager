@@ -706,12 +706,13 @@ public sealed partial class Engine
     internal ChatSummary Summary(Chat ch, string sid)
     {
         var id = ch.Info.Id;
-        var join = Allowed(sid, id) ? Sessions.GetValueOrDefault(sid)?.Joined.GetValueOrDefault(id) : null;
+        var may = Allowed(sid, id);
+        var join = may ? Sessions.GetValueOrDefault(sid)?.Joined.GetValueOrDefault(id) : null;
         var alias = S.Connections.TryGetValue(ch.With, out var c) ? (c.Alias.Length == 0 ? c.Name : c.Alias) : "removed";
         var agents = Agents(id);
         return new ChatSummary(id, ch.Title, alias, ch.State, join is not null,
             ch.Messages.Count(m => !m.Mine && m.Seq > (join?.ReadSeq ?? 0)), agents,
-            ch.State != ChatState.Closed && !agents.IsEmpty, UnreadUnattended(ch), ch.TopicName, ch.Instructions);
+            ch.State != ChatState.Closed && !agents.IsEmpty, UnreadUnattended(ch), may ? ch.TopicName : null, ch.Instructions);  // `list` shows held agents the shared topic only
     }
 
     public Task<ListResult> List(string session) => On(() =>

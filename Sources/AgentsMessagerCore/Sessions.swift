@@ -395,6 +395,9 @@ extension Engine {
         // hooks hand them over as SessionStart context (they wait there for `hookStart`).
         var out = Pending(), held: [String] = []
         for n in st.notices {
+            // Queued before approvals were on: the user's text for a session is not for an agent held out of it now.
+            if approvalOn, n.hasPrefix(Doorbell.sessionPrefix("")),
+               !s.chats.keys.contains(where: { n.hasPrefix(Doorbell.sessionPrefix($0)) && isAllowed(st, $0) }) { continue }
             if Doorbell.isSettings(n) {
                 if st.ctxHooks { held.append(n); continue }
                 if !st.sentSettings.insert(n).inserted { continue }
@@ -611,13 +614,13 @@ extension Engine {
     }
 
     func summary(_ ch: Chat, _ sid: String) -> ChatSummary {
-        let j = allowed(sid, ch.info.id) ? sessions[sid]?.joined[ch.info.id] : nil  // a held join counts as not joined
+        let may = allowed(sid, ch.info.id), j = may ? sessions[sid]?.joined[ch.info.id] : nil  // a held join counts as not joined
         let alias = s.connections[ch.with].map { $0.alias.isEmpty ? $0.name : $0.alias } ?? "removed"
         let ag = agents(in: ch.info.id)
         return ChatSummary(chatId: ch.info.id, title: ch.title, with: alias, state: ch.state, joined: j != nil,
                            unread: ch.messages.filter { !$0.mine && $0.seq > (j?.readSeq ?? 0) }.count,
                            agents: ag, active: ch.state != .closed && !ag.isEmpty, unreadUnattended: unreadUnattended(ch),
-                           topicName: ch.topicName, instructions: ch.instructions)
+                           topicName: may ? ch.topicName : nil, instructions: ch.instructions)  // `list` shows held agents the shared topic only
     }
 
     public func list(session sid: String) throws -> ListResult {
@@ -644,7 +647,7 @@ extension Engine {
     public func show(chat: String, session sid: String) throws -> ChatSummary {
         _ = try checkSession(sid)
         let ch = try findChat(chat)
-        if ch.state != .closed { try requireApproved(sid, chat: ch.info.id) }  // it shows the user's private instructions for the session
+        try requireApproved(sid, chat: ch.info.id)  // also an ended one: it shows the user's private instructions for the session
         return summary(ch, sid)
     }
 

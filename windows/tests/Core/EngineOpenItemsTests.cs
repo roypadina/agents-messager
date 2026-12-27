@@ -238,9 +238,9 @@ public sealed class EngineOpenItemsTests : EngineTestCase
         await p.E.SetPopupSeconds(30);
         await Assert.ThrowsAnyAsync<Exception>(() => p.E.SetPopupSeconds(2));
         var excluded = Dirs.New("agents-messager-secret");
-        await p.E.ExcludeFolder(excluded, exclude: true);
-        await p.E.ExcludeFolder(excluded, exclude: true);
-        await Assert.ThrowsAnyAsync<Exception>(() => p.E.ExcludeFolder(Path.Combine("relative", "path"), exclude: true));
+        await p.E.ExcludeFolder(excluded, exclude: true, "s1");
+        await p.E.ExcludeFolder(excluded, exclude: true, "s1");
+        await Assert.ThrowsAnyAsync<Exception>(() => p.E.ExcludeFolder(Path.Combine("relative", "path"), exclude: true, "s1"));
         settings = await Snapshot(p, e => e.Settings());
         Assert.Equal(30, settings.PopupSeconds);
         Assert.Equal(1, settings.ExcludedFolders.Count(folder => folder == excluded));
@@ -248,7 +248,7 @@ public sealed class EngineOpenItemsTests : EngineTestCase
         await Hello(p, "s-ex", cwd: Path.Combine(excluded, "work"));
         var error = await Assert.ThrowsAnyAsync<Exception>(() => p.E.List("s-ex"));
         Assert.Contains("switched off", error.Message);
-        await p.E.ExcludeFolder(excluded, exclude: false);
+        await p.E.ExcludeFolder(excluded, exclude: false, "s1");
         await p.E.List("s-ex");
     }
 

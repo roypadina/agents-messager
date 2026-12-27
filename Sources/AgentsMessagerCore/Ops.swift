@@ -305,7 +305,7 @@ public enum Ops {
 
     static func settingsFolder(_ c: Ctx, exclude: Bool) async throws -> Out {
         let f = try c.str("folder")
-        try await c.engine.excludeFolder(f, exclude: exclude)
+        try await c.engine.excludeFolder(f, exclude: exclude, session: c.session.id)
         await c.engine.noteAct((exclude ? "excluded folder " : "included folder ") + String(TrustFrame.clean(f).prefix(60)), by: c.by.value)
         return (["folder": c.fr(f), "excluded": exclude], exclude ? "agents-messager is now off for \(c.fr(f))." : "agents-messager is on again for \(c.fr(f)).")
     }
@@ -339,7 +339,7 @@ public enum Ops {
         let x = try await connByAlias(c)
         try await c.engine.resetConnectionName(key: x.key)
         await c.engine.noteAct("reset the name of connection \(x.alias)", by: c.by.value)
-        return (["connection": x.name, "result": "reset"], "Reset. It is now called \(c.fr(String(x.name.prefix(40)))).")
+        return (["connection": c.fr(x.name), "result": "reset"], "Reset. It is now called \(c.fr(String(x.name.prefix(40)))).")
     }
 
     static func nameSet(_ c: Ctx) async throws -> Out {
@@ -455,6 +455,7 @@ public enum Ops {
         guard let x = await c.engine.connections().first(where: { !$0.alias.isEmpty && $0.alias.lowercased() == a.lowercased() }) else {
             throw AMError("no connection named \(a.prefix(40))")
         }
+        if what != "unblock" { try await c.engine.requireApprovalForConnection(key: x.key, session: c.session.id) }
         switch what {
         case "block": try await c.engine.block(key: x.key, on: true)
         case "unblock": try await c.engine.block(key: x.key, on: false)
@@ -462,7 +463,7 @@ public enum Ops {
         }
         await c.engine.noteAct("\(what) connection \(x.alias)", by: c.by.value)
         let done = ["block": "Blocked", "unblock": "Unblocked", "remove": "Removed"][what] ?? what
-        return (["connection": x.alias, "result": what], "\(done) \(TrustFrame.clean(x.alias)).")
+        return (["connection": c.fr(x.alias), "result": what], "\(done) \(c.fr(x.alias)).")
     }
 
     // MARK: Handlers: chats

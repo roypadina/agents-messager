@@ -20,7 +20,8 @@ public sealed record ApprovalChoice
 }
 
 public sealed record ApprovalRequest(string Id, string SessionId, string Token, string Agent, string Name, string Cwd,
-    string? ChatId, string Topic, string With, bool Remembers, DateTimeOffset At, string? Stable)
+    string? ChatId, string Topic, string With, bool Remembers, DateTimeOffset At, string? Stable,
+    string? Folder = null)  // set: the agent wants to take this folder off the excluded list (`ChatId` is null then)
 {
     public override string ToString() => nameof(ApprovalRequest);
 }
@@ -132,6 +133,10 @@ public static partial class Doorbell
     internal static string Approved(string chat) =>
         $"agents-messager: your user approved this agent for session {chat}. Use join_chat, read_chat and send_message in it now.";
 
+    internal const string ApprovedFolder =
+        "agents-messager: your user approved taking that folder off the excluded list. Call include_folder again with the same folder.";
+    internal const string DeniedFolder =
+        "agents-messager: your user said no: the folder stays on the excluded list. Do not retry or work around it; tell your user.";
     internal const string ApprovedNew =
         "agents-messager: your user approved starting that new session. Call create_chat again with the same user and title.";
 
