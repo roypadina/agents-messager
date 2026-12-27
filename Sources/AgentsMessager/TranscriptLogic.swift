@@ -155,6 +155,8 @@ enum Transcript {
             let src = title ?? line
             var a = (try? AttributedString(markdown: src, options: .init(interpretedSyntax: .inlineOnlyPreservingWhitespace))) ?? AttributedString(src)
             for r in a.runs where r.link != nil { a[r.range].link = nil; a[r.range].underlineStyle = .single }
+            // Markdown decodes codes (`&#x202E;`), so the text is cleaned again here, after the last decoding.
+            a = a.runs.reduce(into: AttributedString()) { $0.append(AttributedString(TrustFrame.clean(String(a.characters[$1.range])), attributes: $1.attributes)) }
             if heading { a.inlinePresentationIntent = .stronglyEmphasized }
             out.append(a)
         }

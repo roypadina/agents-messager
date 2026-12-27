@@ -66,6 +66,16 @@ final class TranscriptTests: XCTestCase {
         XCTAssertEqual(String(t.characters), "Title\nplain bold")
     }
 
+    /// Markdown turns codes like `&#x202E;` into the character itself, after the message was cleaned.
+    func testProseHasNoHiddenCharactersFromCodes() {
+        for (src, want) in [("a &#x202E;b", "a b"), ("a &#8238;b", "a b"), ("&rlm;a&lrm;b&zwnj;c&ZeroWidthSpace;d", "abcd"), ("&#x2066;x &#xE0041;y", "x y"), ("a&#7;b", "ab"),
+                            ("**a&#x202E;b** _c&#x200B;d_", "ab cd"), ("[x&#x202E;y](https://e.com)", "xy"), ("# T&#x202E;itle", "Title"),
+                            ("a &amp;#x202E;b", "a &#x202E;b"), ("e" + String(repeating: "&#x301;", count: 50), "e\u{301}\u{301}\u{301}"), ("a &amp; b &lt;", "a & b <")] {
+            XCTAssertEqual(Array(String(Transcript.prose(src).characters).unicodeScalars), Array(want.unicodeScalars), src)
+        }
+        XCTAssertEqual(Transcript.prose("a **b&#x202E;c** d").runs.count, 3, "bold stays")
+    }
+
     func testEndedRowOnlyWhenClosed() {
         XCTAssertEqual(rows(chat([], state: .open)), [])
         var c = chat([], state: .closed); c.reason = "terminated"; c.closedByMe = true
