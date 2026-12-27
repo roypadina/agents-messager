@@ -14,6 +14,7 @@ public enum AgentSocketError: Error, Equatable, CustomStringConvertible {
 
 enum SockUtil {
     static let maxLine = 4 << 20
+    static let maxReply = 64 << 20  // unread messages have no size limit: a reply refused here could never be read
 
     static func address(_ path: String) throws -> sockaddr_un {
         var addr = sockaddr_un()
@@ -74,10 +75,12 @@ enum SockUtil {
 /// Splits a byte stream into newline-terminated lines.
 struct LineBuffer {
     private var data = Data()
+    private var searched = 0  // bytes without a newline: a long line is not searched again with every chunk
     var count: Int { data.count }
     mutating func append(_ p: UnsafeRawPointer, _ n: Int) { data.append(p.assumingMemoryBound(to: UInt8.self), count: n) }
     mutating func nextLine() -> Data? {
-        guard let i = data.firstIndex(of: 0x0A) else { return nil }
+        guard let i = data[(data.startIndex + searched)...].firstIndex(of: 0x0A) else { searched = data.count; return nil }
+        searched = 0
         let line = Data(data[data.startIndex..<i])
         data.removeSubrange(data.startIndex...i)
         return line
@@ -116,7 +119,7 @@ public final class AgentSocketClient: @unchecked Sendable {
             if n < 0 && errno == EINTR { continue }
             guard n > 0 else { throw AgentSocketError.io("agents-messager closed the connection") }
             chunk.withUnsafeBytes { buffer.append($0.baseAddress!, n) }
-            guard buffer.count <= SockUtil.maxLine else { throw AgentSocketError.io("response too large") }
+            guard buffer.count <= SockUtil.maxReply else { throw AgentSocketError.io("response too large") }
         }
     }
 

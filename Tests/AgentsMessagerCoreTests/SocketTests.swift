@@ -48,6 +48,20 @@ final class SocketTests: XCTestCase {
         XCTAssertThrowsError(try AgentSocketClient.connect(path: path)) { XCTAssertEqual($0 as? AgentSocketError, .notRunning) }
     }
 
+    /// Many long unread messages in one reply: refusing it would refuse every later read of that session too.
+    func testAReplyAboveTheRequestLimitIsAccepted() throws {
+        let dir = try shortDir()
+        defer { try? FileManager.default.removeItem(atPath: dir) }
+        let size = 3 * SockUtil.maxLine
+        let server: AgentSocketServer
+        do { server = try AgentSocketServer(path: dir + "/s.sock", handler: { _, _ in Data(repeating: 0x61, count: size) }) }
+        catch { throw XCTSkip("cannot bind a unix socket here: \(error)") }
+        defer { server.stop() }
+        let t0 = Date()
+        XCTAssertEqual(try AgentSocketClient.connect(path: dir + "/s.sock").request(line: Data("x".utf8)).count, size)
+        XCTAssertLessThan(Date().timeIntervalSince(t0), 5, "the time grows with the size, not with its square")
+    }
+
     private func shutdown_(_ c: AgentSocketClient) { Mirror(reflecting: c).children.first { $0.label == "fd" }.map { _ = Darwin.shutdown($0.value as! Int32, SHUT_RDWR) } }
 
     func testDaemonSmokeAgainstLiveRelay() async throws {

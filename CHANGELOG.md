@@ -11,6 +11,7 @@ All notable changes to this project are documented here. The format follows
 - When taking back an approval cannot be saved (for example, the disk is full), the approval stays in the list and you see an error, so you can try again. Before, it left the list but came back after a restart.
 - A message can no longer show hidden characters that change the text direction by writing them as codes (for example `&#x202E;`). They are removed, as they already were when sent directly.
 - With approvals on, an agent whose session ended in the middle of a request could get past the approval and, for example, end or clear a session. It is refused now.
+- An agent can read a session again when very many long messages are waiting in it. Before, every read of it failed with "response too large".
 
 ## [0.5.0] - 2026-12-27
 
