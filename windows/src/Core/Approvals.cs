@@ -1,0 +1,386 @@
+using System.Collections.Immutable;
+
+namespace AgentsMessager;
+
+// Optional gate (Settings, off by default): the user approves every local agent's access to a session in the app. Local only:
+// nothing here is sent to the peer, no wire or relay change. An agent can wait on it but never decide it: `DecideApproval` and the
+// setting are engine calls for the app; no op, tool or socket verb reaches them (the `approve` op only refuses).
+public sealed partial class Engine
+{
+    internal const string NewPrefix = "new|";
+
+    /// <summary>Changes one live session's approval state; nothing when the session is gone.</summary>
+    private void ChangeHeld(string sid, Func<SessionState, SessionState> change)
+    {
+        if (Sessions.TryGetValue(sid, out var st))
+            Sessions[sid] = change(st);
+    }
+
+    private string PeerLabel(Chat? ch) =>
+        ch is not null && S.Connections.TryGetValue(ch.With, out var c) ? c.Alias.Length == 0 ? c.Name : c.Alias : "removed";
+
+    private static bool InForce(ApprovalGrant g, long now) => g.Until is not { } until || until > now;
+
+    /// <summary>The agent's own session id; a grant saved before it was kept shows it from its key.</summary>
+    private static string? StableOf(ApprovalGrant g) => g.Stable ?? (g.Ephemeral == true ? null : g.Key[(g.Key.IndexOf('|') + 1)..]);
+
+    // MARK: Identity and the check
+
+    /// <summary>The agent's identity for saved approvals: its own session id (a resume or restart keeps it), else the process.</summary>
+    internal static (string Key, bool Ephemeral) AgentKey(SessionInfo i) =>
+        !string.IsNullOrEmpty(i.Stable) ? ($"{i.WireLabel}|{i.Stable}", false)
+        : i.Pid is > 1 and var pid ? (FormattableString.Invariant($"{i.WireLabel}|pid:{pid}"), true)
+        : ($"{i.WireLabel}|sid:{i.Id}", true);
+
+    internal bool IsAllowed(SessionState st, string chat)
+    {
+        if (!ApprovalOn || st.AllowedOnce.Contains(chat))
+            return true;
+        var key = AgentKey(st.Info).Key;
+        var now = NowMs;
+        return Grants.Any(g => g.Key == key && g.Chat == chat && InForce(g, now));
+    }
+
+    internal bool Allowed(string sid, string chat) => Sessions.TryGetValue(sid, out var st) && IsAllowed(st, chat);
+
+    /// <summary>A dormant session (its process is gone) can be woken for a chat only when a saved approval names its agent id.</summary>
+    internal bool DormantAllowed(Dormant d, string chat)
+    {
+        if (!ApprovalOn)
+            return true;
+        if (d.Stable is not { Length: > 0 } stable)
+            return false;
+        var now = NowMs;
+        return Grants.Any(g => g.Chat == chat && StableOf(g) == stable && InForce(g, now));
+    }
+
+    // MARK: Holding an agent
+
+    /// <summary>Throws `ApprovalWait` unless the agent may use this session. One pending request per agent and session.</summary>
+    internal void RequireApproved(string sid, string chat)
+    {
+        if (!ApprovalOn)
+            return;
+        // The session can end between an op's check and its action: a session nobody knows was approved by nobody.
+        if (!Sessions.TryGetValue(sid, out var st))
+            throw new AMError("unknown session");
+        if (IsAllowed(st, chat))
+            return;
+        var ch = S.Chats.GetValueOrDefault(chat);
+        Hold(st, token: chat, chat, topic: ch is null ? "" : ch.TopicName ?? ch.Title, with: PeerLabel(ch), subject: $"session {chat}");
+    }
+
+    /// <summary>`create_chat`: the agent starts a new session. The approved request leaves a permit the retry spends (one create per approval).</summary>
+    internal ApprovalChoice? SpendCreatePermit(string sid, string alias, string title)
+    {
+        if (!ApprovalOn || !Sessions.TryGetValue(sid, out var st))
+            return null;
+        // One spelling of the same title, so a denied agent cannot ask again by typing an accent another way.
+        var token = Text.Canonical($"{NewPrefix}{alias.ToLowerInvariant()}|{title}");
+        if (st.Permits.TryGetValue(token, out var permit))
+        {
+            Sessions[sid] = st with { Permits = st.Permits.Remove(token) };
+            return permit;
+        }
+        Hold(st, token, chat: null, topic: title, with: alias,
+            subject: $"starting the new session \"{PromptText(title, max: 60)}\" with {PromptText(alias, max: 40)}");
+        return null;
+    }
+
+    private void Hold(SessionState st, string token, string? chat, string topic, string @with, string subject)
+    {
+        if (st.Denied.Contains(token))
+            throw new ApprovalWait(Doorbell.Denied(subject), denied: true);
+        // One at a time, and the first one stays: a new title must not add a pop-up or change the one the user is reading.
+        if (chat is null && Requests.Values.Any(r => r.SessionId == st.Info.Id && r.ChatId is null && r.Token != token))
+            throw new ApprovalWait("Waiting for your user's approval: your user has not answered your earlier request to start a new session. " +
+                "You will be told here when it is decided: do not poll or retry in a loop, and ask for one new session at a time.", denied: false);
+        Request(st, token, chat, topic, @with);
+        throw new ApprovalWait($"Waiting for your user's approval: your user has to allow this agent to use {subject} (a pop-up is open in the Agents Messager app). " +
+            "You cannot read or send in it until then. You will be told here when it is decided: do not poll or retry in a loop, and never try to approve it yourself.", denied: false);
+    }
+
+    internal ApprovalRequest Request(SessionState st, string token, string? chat, string topic, string @with)
+    {
+        if (Requests.Values.FirstOrDefault(r => r.SessionId == st.Info.Id && r.Token == token) is { } pending)
+            return pending;
+        var r = new ApprovalRequest(Guid.NewGuid().ToString(), st.Info.Id, token, st.Info.WireLabel, DisplayName(st), st.Info.Cwd,
+            chat, topic, @with, Remembers: !AgentKey(st.Info).Ephemeral, At: Clock(), st.Info.Stable);
+        Requests[r.Id] = r;
+        OnChange?.Invoke();
+        return r;
+    }
+
+    /// <summary>
+    /// An agent that is live again (a new process taking over its joins, an app restart, the setting switched on) and holds joins nobody approved:
+    /// one request per session, so the user sees it without the agent having to try.
+    /// </summary>
+    internal void RequestHeld(string sid)
+    {
+        if (!ApprovalOn || !Sessions.TryGetValue(sid, out var st) || st.Excluded)
+            return;
+        foreach (var chat in st.Joined.Keys.Order(StringComparer.Ordinal))
+        {
+            if (IsAllowed(st, chat) || st.Denied.Contains(chat) || S.Chats.GetValueOrDefault(chat) is not { } ch || ch.State == ChatState.Closed)
+                continue;
+            Request(st, token: chat, chat, topic: ch.TopicName ?? ch.Title, with: PeerLabel(ch));
+        }
+    }
+
+    /// <summary>A session is gone: its requests, its once-approvals (they lived on it) and the approvals tied to its process.</summary>
+    internal void ForgetApprovals(SessionState of)
+    {
+        var gone = Requests.Values.Where(r => r.SessionId == of.Info.Id).ToArray();
+        foreach (var r in gone)
+            Requests.Remove(r.Id);
+        var (key, ephemeral) = AgentKey(of.Info);
+        if (ephemeral && !Sessions.Values.Any(st => st.Info.Id != of.Info.Id && AgentKey(st.Info).Key == key))
+            Grants = Grants.RemoveAll(g => g.Key == key && g.Ephemeral == true);
+        if (gone.Length != 0)
+            OnChange?.Invoke();
+    }
+
+    /// <summary>Ops that name a chat without joining it (set topic / instructions, terminate, continue, clear, join prompt): a held agent may not use them.</summary>
+    public Task RequireApproval(string chat, string session) => On(() =>
+    {
+        if (!ApprovalOn)
+            return;
+        Chat ch;
+        try { ch = FindChatCore(chat); }
+        catch (AMError) { return; }
+        if (ch.State != ChatState.Closed)
+            RequireApproved(session, ch.Info.Id);
+    });
+
+    /// <summary>`chats clear --all`: the agent must be approved for every open session first.</summary>
+    public Task RequireApprovalForAll(string session) => On(() =>
+    {
+        if (!ApprovalOn)
+            return;
+        foreach (var ch in S.Chats.Values.Where(ch => ch.State != ChatState.Closed).OrderBy(ch => ch.Info.Id, StringComparer.Ordinal))
+            RequireApproved(session, ch.Info.Id);
+    });
+
+    /// <summary>`connections block` and `remove` stop or end every open session with that person: the agent must be approved for each first.</summary>
+    public Task RequireApprovalForConnection(string key, string session) => On(() =>
+    {
+        foreach (var ch in S.Chats.Values.Where(ch => ch.With == key && ch.State != ChatState.Closed).OrderBy(ch => ch.Info.Id, StringComparer.Ordinal))
+            RequireApproved(session, ch.Info.Id);
+    });
+
+    // MARK: The app's side
+
+    public Task<bool> ApprovalsEnabled() => On(() => ApprovalOn);
+
+    /// <summary>Settings switch. On: every agent without a saved approval is held again from now; off: waiting agents are told to carry on.</summary>
+    public Task SetApprovalGate(bool on) => On(() =>
+    {
+        if (on == ApprovalOn)
+            return;
+        ApprovalOn = on;
+        try { SaveApprovals(); }
+        catch (Exception)
+        {
+            ApprovalOn = !on;
+            throw;
+        }
+        foreach (var sid in Sessions.Keys.ToArray())
+        {
+            if (on)
+            {
+                ChangeHeld(sid, st => st with { AllowedOnce = [], Denied = [], Permits = ImmutableDictionary<string, ApprovalChoice>.Empty });
+                RequestHeld(sid);
+            }
+            else if (Requests.Values.Any(r => r.SessionId == sid))
+            {
+                ChangeHeld(sid, st => st with { Notices = st.Notices.Add(Doorbell.GateOff) });
+                Deliver(sid);
+            }
+        }
+        if (!on)
+            Requests = [];
+        OnChange?.Invoke();
+    });
+
+    public Task<ImmutableList<ApprovalRequest>> ApprovalRequests() => On(() =>
+        Requests.Values.OrderBy(r => r.At).ThenBy(r => r.Id, StringComparer.Ordinal).ToImmutableList());
+
+    /// <summary>The user's answer (the app's buttons only). The agent is told by the same push as a message doorbell.</summary>
+    public Task DecideApproval(string id, ApprovalChoice choice) => On(() =>
+    {
+        if (choice.Kind == ApprovalChoice.ChoiceKind.Until && !(choice.Seconds > 0))
+            throw new AMError("the time must be positive");
+        if (!Requests.Remove(id, out var r))
+            throw new AMError("this request is gone (already answered, or the agent left)");
+        try
+        {
+            var sid = r.SessionId;
+            if (!Sessions.TryGetValue(sid, out var asked))
+                return;
+            if (choice.Kind == ApprovalChoice.ChoiceKind.Deny)
+            {
+                var subject = r.ChatId is { } denied ? $"session {denied}" : "starting that new session";
+                ChangeHeld(sid, st => st with { Denied = st.Denied.Add(r.Token), Notices = st.Notices.Add(Doorbell.Denied(subject)) });
+            }
+            else
+            {
+                ChangeHeld(sid, st => st with { Denied = st.Denied.Remove(r.Token) });
+                if (r.ChatId is { } chat)
+                {
+                    Apply(choice, sid, chat);
+                    ChangeHeld(sid, st => st with { Notices = st.Notices.Add(Doorbell.Approved(chat)) });
+                    // a held join is live again (a real event: it rings even for hooks that carry settings as context): it gets the user's instructions
+                    if (asked.Joined.ContainsKey(chat) && SessionNotice(chat, lead: ": now live, settings from your user.") is { } n)
+                        ChangeHeld(sid, st => st with { Notices = st.Notices.Add(n) });
+                }
+                else
+                    ChangeHeld(sid, st => st with { Permits = st.Permits.SetItem(r.Token, choice), Notices = st.Notices.Add(Doorbell.ApprovedNew) });
+            }
+            Deliver(sid);
+        }
+        finally { OnChange?.Invoke(); }
+    });
+
+    internal void Apply(ApprovalChoice choice, string sid, string chat)
+    {
+        if (!Sessions.TryGetValue(sid, out var st))
+            return;
+        switch (choice.Kind)
+        {
+            case ApprovalChoice.ChoiceKind.Once:
+                Sessions[sid] = st with { AllowedOnce = st.AllowedOnce.Add(chat) };
+                break;
+            case ApprovalChoice.ChoiceKind.Until when choice.Seconds is { } seconds:
+                AddGrant(st, chat, until: NowMs + (long)(seconds * 1000));
+                break;
+            case ApprovalChoice.ChoiceKind.Always:
+                AddGrant(st, chat, until: null);
+                break;
+        }
+    }
+
+    private void AddGrant(SessionState st, string chat, long? until)
+    {
+        var (key, ephemeral) = AgentKey(st.Info);
+        Grants = Grants.RemoveAll(g => g.Key == key && g.Chat == chat).Add(new ApprovalGrant
+        {
+            Id = Guid.NewGuid().ToString(), Key = key, Chat = chat, Agent = st.Info.WireLabel, Name = DisplayName(st), Until = until, At = NowMs,
+            Ephemeral = ephemeral ? true : null, Stable = st.Info.Stable, Cwd = st.Info.Cwd
+        });
+        try { SaveApprovals(); }
+        catch (Exception) { }
+    }
+
+    internal void SaveApprovals()
+    {
+        var now = NowMs;
+        Grants = Grants.RemoveAll(g => !InForce(g, now));
+        var file = new ApprovalFile { Enabled = ApprovalOn ? true : null, Grants = Grants.RemoveAll(g => g.Ephemeral == true) };
+        file.Save(Home, keepOld: ApprovalsFailed);
+        ApprovalsFailed = false;
+    }
+
+    /// <summary>Timed and "always" approvals still in force, newest first, for sessions that still exist.</summary>
+    public Task<ImmutableList<SavedApproval>> SavedApprovals() => On(() =>
+    {
+        var now = NowMs;
+        var saved = ImmutableList.CreateBuilder<SavedApproval>();
+        foreach (var g in Grants.OrderByDescending(g => g.At))
+            if (InForce(g, now) && S.Chats.TryGetValue(g.Chat, out var ch))
+                saved.Add(new SavedApproval(g.Id, g.Agent, g.Name, g.Chat, ch.TopicName ?? ch.Title, PeerLabel(ch),
+                    g.Until is { } until ? DateTimeOffset.FromUnixTimeMilliseconds(until) : null, Remembers: g.Ephemeral != true, StableOf(g)));
+        return saved.ToImmutable();
+    });
+
+    public Task RevokeApproval(string id) => On(() => RevokeApprovalCore(id));
+
+    /// <summary>Takes a saved approval back. The agent is asked again the next time it uses the session.</summary>
+    internal void RevokeApprovalCore(string id)
+    {
+        if (Grants.Find(g => g.Id == id) is not { } grant)
+            throw new AMError("no such saved approval");
+        var before = Grants;
+        Grants = Grants.RemoveAll(g => g.Id == id);
+        try { SaveApprovals(); }
+        catch (Exception)
+        {
+            Grants = before;  // the file still has it: say so now, instead of bringing it back at the next start
+            throw;
+        }
+        TakeBack(grant.Key, grant.Chat);  // a one-time approval of the same agent would keep the door open
+        OnChange?.Invoke();
+    }
+
+    /// <summary>Ends the one-time approvals of every live session of this agent for this chat, and tells each.</summary>
+    private void TakeBack(string key, string chat)
+    {
+        foreach (var sid in Sessions.Keys.ToArray())
+        {
+            if (!Sessions.TryGetValue(sid, out var st) || AgentKey(st.Info).Key != key)
+                continue;
+            Sessions[sid] = st with { AllowedOnce = st.AllowedOnce.Remove(chat) };
+            TellRevoked(sid, chat);
+        }
+    }
+
+    private void TellRevoked(string sid, string chat)
+    {
+        ChangeHeld(sid, st => st with { Notices = st.Notices.Add(Doorbell.Revoked(chat)) });
+        Deliver(sid);
+        if (!Sessions.TryGetValue(sid, out var now) || !now.ReadWaiters.TryGetValue(chat, out var waiter))
+            return;
+        Sessions[sid] = now with { ReadWaiters = now.ReadWaiters.Remove(chat) };
+        waiter.Cont.TrySetResult([]);
+    }
+
+    /// <summary>
+    /// Every agent session that may use an open session now: "once" approvals of running agents and saved ones (timed, always).
+    /// Empty while approvals are off. Newest saved first, then the one-time ones.
+    /// </summary>
+    public Task<ImmutableList<AllowedAgent>> AllowedAgents() => On(() =>
+    {
+        if (!ApprovalOn)
+            return [];
+        var now = NowMs;
+        var rows = ImmutableList.CreateBuilder<AllowedAgent>();
+        var covered = new HashSet<(string Key, string Chat)>();  // one row per agent and session
+        bool Open(string chat) => S.Chats.TryGetValue(chat, out var ch) && ch.State != ChatState.Closed;
+        foreach (var g in Grants.OrderByDescending(g => g.At))
+        {
+            if (!InForce(g, now) || !Open(g.Chat))
+                continue;
+            var running = Sessions.Values.FirstOrDefault(st => AgentKey(st.Info).Key == g.Key);
+            covered.Add((g.Key, g.Chat));
+            rows.Add(new AllowedAgent(g.Id, g.Chat, g.Agent, running is null ? g.Name : DisplayName(running), StableOf(g), running?.Info.Cwd ?? g.Cwd,
+                g.Until is { } until ? AllowedAgent.ApprovalKind.Until(DateTimeOffset.FromUnixTimeMilliseconds(until)) : AllowedAgent.ApprovalKind.Always,
+                Remembers: g.Ephemeral != true, Live: running is not null));
+        }
+        foreach (var st in Sessions.Values.Where(st => !st.Excluded).OrderBy(st => st.Info.Id, StringComparer.Ordinal))
+        {
+            var (key, ephemeral) = AgentKey(st.Info);
+            foreach (var chat in st.AllowedOnce.Order(StringComparer.Ordinal))
+                if (Open(chat) && covered.Add((key, chat)))
+                    rows.Add(new AllowedAgent($"once|{st.Info.Id}|{chat}", chat, st.Info.WireLabel, DisplayName(st), st.Info.Stable, st.Info.Cwd,
+                        AllowedAgent.ApprovalKind.Once, Remembers: !ephemeral, Live: true));
+        }
+        return rows.ToImmutable();
+    });
+
+    /// <summary>The user takes an allowed agent back (the app's button only; no op or tool reaches it). The agent is told, as for any revoke.</summary>
+    public Task RevokeAllowed(string id) => On(() =>
+    {
+        const string once = "once|";
+        var cut = id.LastIndexOf('|');
+        if (!id.StartsWith(once, StringComparison.Ordinal) || cut <= once.Length)
+        {
+            RevokeApprovalCore(id);
+            return;
+        }
+        // The chat id is after the last bar: the agent chooses its session id, which may hold a bar itself.
+        var (sid, chat) = (id[once.Length..cut], id[(cut + 1)..]);
+        if (!Sessions.TryGetValue(sid, out var st) || !st.AllowedOnce.Contains(chat))
+            throw new AMError("this agent is no longer allowed");
+        TakeBack(AgentKey(st.Info).Key, chat);  // the row stands for the agent: a twin session of it (resume, same own id) would keep the door open
+        OnChange?.Invoke();
+    });
+}

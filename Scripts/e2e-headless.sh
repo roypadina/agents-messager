@@ -1,36 +1,53 @@
 #!/bin/bash
-# Headless end-to-end test: two (then three) fresh identities through the LIVE relay, with real daemons.
+# Headless end-to-end test: two (then three) fresh identities through a relay, with real daemons. The shared test of the
+# Swift and the C# engine: each home can run its own binary.
 #
-#   Scripts/e2e-headless.sh [--build] [--keep] [--out DIR]
+#   Scripts/e2e-headless.sh [--bin-a PATH] [--bin-b PATH] [--bin-c PATH] [--relay URL|local|live] [--set full|compat]
+#                           [--root DIR] [--build] [--keep] [--out DIR]
 #
-#   --build   run `swift build` first (default: expects .build/debug/AgentsMessager to exist)
-#   --keep    leave /tmp/am-e2e (homes, logs) behind after the run
-#   --out DIR write RESULT.md (case table), cmds.log and daemon logs (secrets stripped) to DIR
+#   --bin-a/b/c  the debug binary of home a, b, c (default: .build/debug/AgentsMessager; c defaults to a)
+#   --relay      default `local`: a throwaway relay started by Scripts/local-relay.sh; `live` = the live relay; or a relay URL
+#   --set        `compat` = the short list for binaries of old releases (homes a and b only)
+#   --root DIR   folder of this run, must not exist (default: a fresh /tmp/ame2e.XXXXXX); short, for the socket paths
+#   --build      run `swift build` first
+#   --keep       leave the run's folder (homes, logs) behind
+#   --out DIR    write RESULT.md (case table), cmds.log and daemon logs (secrets stripped) to DIR
 #
-# Prerequisites: macOS, bash 3.2+, jq, python3; node >= 18 for the E5 replay sub-check (else it is BLOCKED);
-# network access to the relay. Builds nothing by default.
+# Prerequisites: macOS or Linux, bash 3.2+, jq, python3; wrangler for the local relay; node >= 18 for the E5 replay sub-check
+# (else it is BLOCKED); network access only for --relay live. Builds nothing by default.
 #
-# Safety: only fresh test homes /tmp/am-e2e/{a,b,c} are used and every command runs under `env -i` with AGENTS_MESSAGER_HOME set
-# (the wrapper refuses any other home). The app (/Applications/AgentsMessager.app), the real data home and ~/.claude, ~/.codex are
-# never touched. Daemons, waiters and the MCP helper are tracked by pid; the exit trap kills only those pids, then removes
-# /tmp/am-e2e (unless --keep). `test confirm` is the stand-in for the human (test homes only).
-# The relay is live and shared: the identities are fresh and invites use --expires 1; connections are removed at the end.
-# Residue the relay keeps by design: used/dead/conflict invites keep their tripwire token (uses:10) for up to 30 days.
+# A relay other than the default is one the users did not agree to: each pairing waits for Continue on both sides
+# (`test continue-pairing`), and the inviter sends a NEW requester no reject (PROTOCOL.md section 4). The checks that need
+# that reject (parts of E1c, E7a, E7b) run only with --relay live and are reported BLOCKED elsewhere.
 #
-# Exit code: 0 when no case FAILed (BLOCKED cases are reported, not failed), 1 on any FAIL, 2 on a usage/setup error.
+# Safety: only fresh test homes <root>/{a,b,c} are used and every command runs under `env -i` with AGENTS_MESSAGER_HOME set
+# (the wrapper refuses any other home). The app, the real data home and ~/.claude, ~/.codex are never touched. Daemons,
+# waiters and the relay are tracked by pid; the exit trap kills only those pids, then removes the run's folder (unless
+# --keep). `test confirm` is the stand-in for the human (test homes only).
+# The live relay is shared: the identities are fresh and invites use --expires 1; connections are removed at the end.
+# Residue it keeps by design: used/dead/conflict invites keep their tripwire token (uses:10) for up to 30 days.
+#
+# Exit code: 0 when no case FAILed (BLOCKED and SKIP are reported, not failed), 1 on any FAIL, 2 on a usage/setup error.
 
 set -u
 REPO=$(cd "$(dirname "$0")/.." && pwd)
-BIN="$REPO/.build/debug/AgentsMessager"
-ROOT=/tmp/am-e2e
-RELAY=https://agents-messager-relay.roypadina.workers.dev
+BIN_a="$REPO/.build/debug/AgentsMessager" BIN_b="" BIN_c=""
+ROOT=""
+LIVE=https://agents-messager-relay.roypadina.workers.dev
+RELAY=local SET=full
 KEEP=0 BUILD=0 RESDIR=""
 while [ $# -gt 0 ]; do
   case $1 in
     --keep) KEEP=1 ;;
     --build) BUILD=1 ;;
     --out) shift; RESDIR=${1:-} ;;
-    -h|--help) sed -n '2,22p' "$0"; exit 0 ;;
+    --bin-a) shift; BIN_a=${1:-} ;;
+    --bin-b) shift; BIN_b=${1:-} ;;
+    --bin-c) shift; BIN_c=${1:-} ;;
+    --relay) shift; RELAY=${1:-} ;;
+    --set) shift; SET=${1:-} ;;
+    --root) shift; ROOT=${1:-} ;;
+    -h|--help) sed -n '2,/^[^#]/p' "$0" | sed '$d'; exit 0 ;;
     *) echo "unknown argument: $1" >&2; exit 2 ;;
   esac
   shift
@@ -39,44 +56,69 @@ done
 die() { echo "e2e: $*" >&2; exit 2; }
 for t in jq python3; do command -v "$t" >/dev/null || die "missing prerequisite: $t"; done
 HAVE_NODE=0; command -v node >/dev/null && HAVE_NODE=1
+case $SET in full) HOMES="a b c" ;; compat) HOMES="a b" ;; *) die "--set full or compat" ;; esac
+case $RELAY in
+  local) command -v wrangler >/dev/null || die "missing prerequisite: wrangler (or pass --relay)" ;;
+  live) RELAY=$LIVE ;;
+  "$LIVE"|"$LIVE/") die "the live relay is used only with --relay live" ;;
+  http://*|https://*) ;;
+  *) die "--relay URL, local or live" ;;
+esac
 if [ "$BUILD" = 1 ]; then
   (cd "$REPO" && swift build >"${TMPDIR:-/tmp}/e2e-swift-build.log" 2>&1); BRC=$?
   tail -3 "${TMPDIR:-/tmp}/e2e-swift-build.log"
   [ "$BRC" = 0 ] || die "swift build failed (log: ${TMPDIR:-/tmp}/e2e-swift-build.log)"
 fi
-[ -x "$BIN" ] || die "no $BIN (run swift build, or pass --build)"
-[ -e "$ROOT" ] && die "$ROOT exists (a previous run or a live one): check no daemon uses it, then remove it"
+BIN_b=${BIN_b:-$REPO/.build/debug/AgentsMessager}
+BIN_c=${BIN_c:-$BIN_a}
+for h in a b c; do
+  eval "x=\$BIN_$h"
+  case $x in /*) ;; *) x="$PWD/$x" ;; esac  # daemons and helpers must not depend on the folder they start in
+  [ -f "$x" ] && [ -x "$x" ] || die "no binary for home $h: $x (run swift build, pass --build or --bin-$h)"
+  eval "BIN_$h=\$x"
+done
+if [ -z "$ROOT" ]; then ROOT=$(mktemp -d /tmp/ame2e.XXXXXX) || die "mktemp failed"
+else
+  case $ROOT in /*) ;; *) ROOT="$PWD/$ROOT" ;; esac
+  mkdir "$ROOT" || die "--root must not exist yet and its parent must"
+fi
+case $ROOT in *[!A-Za-z0-9._/-]*) rmdir "$ROOT"; die "--root: letters, digits, . _ - / only" ;; esac
+[ ${#ROOT} -le 90 ] || { rmdir "$ROOT"; die "--root too long for unix sockets (90 characters at most)"; }
 
 mkdir -p "$ROOT/logs" "$ROOT/h" "$ROOT/t" || die "cannot create $ROOT"
 chmod 700 "$ROOT"
 LOGS="$ROOT/logs"; T="$ROOT/t"; H="$ROOT/h"
-: >"$LOGS/cmds.log"; : >"$ROOT/corpus.txt"; : >"$ROOT/pairings-seen.txt"; : >"$ROOT/results.tsv"
-PID_a="" PID_b="" PID_c="" BGPIDS=""
+: >"$LOGS/cmds.log"; : >"$ROOT/corpus.txt"; : >"$ROOT/pairings-seen.txt"; : >"$ROOT/results.tsv"; : >"$ROOT/versions.txt"
+PID_a="" PID_b="" PID_c="" BGPIDS="" RELAYPID=""
 RND=$(od -An -N4 -tx1 /dev/urandom | tr -d ' \n')
+count() { awk -F'\t' -v s="$1" '$2==s' "$ROOT/results.tsv" | wc -l | tr -d ' '; }
+summary_line() { local s; s="$(count PASS) PASS, $(count FAIL) FAIL, $(count BLOCKED) BLOCKED"; [ "$(count SKIP)" = 0 ] || s="$s, $(count SKIP) SKIP"; echo "$s"; }
 
 publish() {  # RESULT.md + redacted logs into $RESDIR (secrets, homes and log.jsonl are never copied)
   mkdir -p "$RESDIR" || return
-  local f="$RESDIR/RESULT.md" npass nfail nblk
-  npass=$(awk -F'\t' '$2=="PASS"' "$ROOT/results.tsv" | wc -l | tr -d ' ')
-  nfail=$(awk -F'\t' '$2=="FAIL"' "$ROOT/results.tsv" | wc -l | tr -d ' ')
-  nblk=$(awk -F'\t' '$2=="BLOCKED"' "$ROOT/results.tsv" | wc -l | tr -d ' ')
+  local f="$RESDIR/RESULT.md" h homes=""
+  for h in $HOMES; do [ -f "$ROOT/$h/log.jsonl" ] && homes="$homes $ROOT/$h"; done
   {
-    echo "# agents-messager headless e2e through the live relay"
+    echo "# agents-messager headless e2e ($SET set)"
     echo
     echo "Run: $(date '+%Y-%m-%d %H:%M:%S %z'), repo HEAD $(git -C "$REPO" rev-parse --short HEAD 2>/dev/null), relay $RELAY, script Scripts/e2e-headless.sh"
     echo
-    echo "**$npass PASS, $nfail FAIL, $nblk BLOCKED**"
+    sed 's/$/  /' "$ROOT/versions.txt"
+    echo
+    echo "**$(summary_line)**"
     echo
     echo "| id | what | result | evidence |"
     echo "|---|---|---|---|"
     awk -F'\t' '{printf "| %s | %s | %s | %s |\n", $1, $3, $2, $4}' "$ROOT/results.tsv"
-    echo
-    echo "Residue on the live relay: invites that ended used, dead or conflict keep their tripwire token (uses:10) for up to 30 days (by design, PAIRING-V2 section 6); the test boxes themselves stay. All connections were removed and no invite was left waiting."
+    if [ "$RELAY" = "$LIVE" ]; then
+      echo
+      echo "Residue on the live relay: invites that ended used, dead or conflict keep their tripwire token (uses:10) for up to 30 days (by design, PAIRING-V2 section 6); the test boxes themselves stay. All connections were removed and no invite was left waiting."
+    fi
   } >"$f"
   sed -E 's/[A-Za-z0-9_-]{50,}/<b64u>/g' "$LOGS/cmds.log" >"$RESDIR/cmds.log"
-  for h in a b c; do sed -E 's/[A-Za-z0-9_-]{50,}/<b64u>/g' "$LOGS/daemon-$h.log" >"$RESDIR/daemon-$h.log" 2>/dev/null; done
+  for h in $HOMES; do sed -E 's/[A-Za-z0-9_-]{50,}/<b64u>/g' "$LOGS/daemon-$h.log" >"$RESDIR/daemon-$h.log" 2>/dev/null; done
   # length-based redaction is not enough for 22/43-character values: refuse to publish a file that holds a real secret
-  if python3 "$H/secrets.py" "$ROOT/secrets-pub.txt" "$ROOT/a" "$ROOT/b" "$ROOT/c" >/dev/null 2>&1 && [ -s "$ROOT/secrets-pub.txt" ]; then
+  if python3 "$H/secrets.py" "$ROOT/secrets-pub.txt" $homes >/dev/null 2>&1 && [ -s "$ROOT/secrets-pub.txt" ]; then
     local x
     for x in "$RESDIR"/RESULT.md "$RESDIR"/cmds.log "$RESDIR"/daemon-?.log; do
       if grep -qF -f "$ROOT/secrets-pub.txt" "$x" 2>/dev/null; then echo "e2e: secret value found in $x, not published" >&2; rm -f "$x"; fi
@@ -84,9 +126,9 @@ publish() {  # RESULT.md + redacted logs into $RESDIR (secrets, homes and log.js
   fi
 }
 # ---------------------------------------------------------------- cleanup (only our own pids)
-safe_kill() {  # kill <pid> only when it is alive and is our binary
+safe_kill() {  # kill <pid> only when it is alive and still a child of this script (no binary name: a .NET program may run as anything)
   local p=${1:-}
-  [ -n "$p" ] && kill -0 "$p" 2>/dev/null && ps -o command= -p "$p" 2>/dev/null | grep -qF "$BIN" && kill "$p" 2>/dev/null
+  [ -n "$p" ] && kill -0 "$p" 2>/dev/null && [ "$(ps -o ppid= -p "$p" 2>/dev/null | tr -d ' ')" = "$$" ] && kill "$p" 2>/dev/null
   return 0
 }
 cleanup() {
@@ -97,20 +139,24 @@ cleanup() {
   for p in $PID_a $PID_b $PID_c $BGPIDS; do
     while kill -0 "$p" 2>/dev/null && [ $SECONDS -lt $end ]; do sleep 0.3; done
   done
+  safe_kill "$RELAYPID"
+  [ -z "$RELAYPID" ] || wait "$RELAYPID" 2>/dev/null
   if [ -n "$RESDIR" ]; then publish; fi
-  if [ "$KEEP" = 1 ]; then echo "kept $ROOT"; else [ "$ROOT" = /tmp/am-e2e ] && rm -rf "$ROOT"; fi
+  if [ "$KEEP" = 1 ]; then echo "kept $ROOT"; else rm -rf "$ROOT"; fi  # this run made $ROOT
 }
 trap cleanup EXIT
 trap 'exit 130' INT TERM
 
 # ---------------------------------------------------------------- running the binary
-ENVARR=()
-mkenv() {  # $1 = home letter
+ENVARR=() BIN=""
+mkenv() {  # $1 = home letter; sets ENVARR and BIN (that home's binary)
   case ${1:-} in a|b|c) ;; *) echo "e2e BUG: refusing home '${1:-}'" >&2; exit 99 ;; esac
-  ENVARR=(env -i HOME="$HOME" PATH="$PATH" LANG=en_US.UTF-8 AGENTS_MESSAGER_AGENT="e2e-$1" AGENTS_MESSAGER_HOME="$ROOT/$1")
+  eval "BIN=\$BIN_$1"
+  ENVARR=(env -i HOME="$HOME" PATH="$PATH" LANG=en_US.UTF-8 ${DOTNET_ROOT:+DOTNET_ROOT="$DOTNET_ROOT"} AGENTS_MESSAGER_AGENT="e2e-$1" AGENTS_MESSAGER_HOME="$ROOT/$1")
   return 0
 }
 am() { local h=$1; shift; mkenv "$h"; "${ENVARR[@]}" "$BIN" "$@"; }
+bin_of() { eval "printf '%s' \"\$BIN_$1\""; }
 
 OUT="" ERR="" RC=0 QUIET=0
 logcmd() {
@@ -173,11 +219,21 @@ await_exit() {  # await_exit <pid> <seconds>: 0 when it exited, rc in WRC
   return 0
 }
 
+drain_pushes() {  # <home>: take whatever is already queued for its session (a read receipt is a push of its own), so the next waiter can only ring for what follows
+  local n
+  for n in 1 2 3 4 5; do
+    start_bg "$1" "$T/drain.out" "$T/drain.err" wait --session "e2e-$1"
+    await_exit "$BGP" 4 || { safe_kill "$BGP"; await_exit "$BGP" 10; return 0; }
+  done
+  return 1
+}
+
 # ---------------------------------------------------------------- helpers: python / node (written once)
+export E2E_ROOT="$ROOT"
 cat >"$H/seed.py" <<'PY'
 import base64, json, os, sys
 home, name = sys.argv[1], sys.argv[2]
-assert home.startswith("/tmp/am-e2e/")
+assert home.startswith(os.environ["E2E_ROOT"] + "/")
 b = lambda n: base64.urlsafe_b64encode(os.urandom(n)).decode().rstrip("=")
 os.makedirs(home, mode=0o700, exist_ok=True)
 p = home + "/identity.json"
@@ -204,7 +260,8 @@ PY
 cat >"$H/linkkeys.py" <<'PY'
 import base64, json, sys
 d = lambda s: base64.urlsafe_b64decode(s + "=" * (-len(s) % 4))
-print(",".join(sorted(json.loads(d(sys.argv[1].split("#", 1)[1])).keys())))
+inv = json.loads(d(sys.argv[1].split("#", 1)[1]))
+print(inv.get(sys.argv[2], "") if len(sys.argv) > 2 else ",".join(sorted(inv.keys())))
 PY
 cat >"$H/secrets.py" <<'PY'
 # Writes the secret values of the test homes (never printed): k, nonces, tokens, keys, transcript hashes, derived s.
@@ -237,9 +294,10 @@ cat >"$H/mcp.py" <<'PY'
 # Minimal MCP stdio client: initialize, tools/list, a few tools/call. Prints one JSON object.
 import json, os, signal, subprocess, sys
 home = os.environ["AM_HOME"]
-assert home.startswith("/tmp/am-e2e/")
+assert home.startswith(os.environ["E2E_ROOT"] + "/")
 env = {"HOME": os.environ["HOME"], "PATH": os.environ["PATH"], "AGENTS_MESSAGER_HOME": home,
        "AGENTS_MESSAGER_SESSION": "e2e-mcp-" + os.path.basename(home), "AGENTS_MESSAGER_AGENT": "e2e-mcp"}
+if "DOTNET_ROOT" in os.environ: env["DOTNET_ROOT"] = os.environ["DOTNET_ROOT"]
 p = subprocess.Popen([os.environ["AM_BIN"], "mcp"], env=env, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                      stderr=subprocess.DEVNULL, text=True, bufsize=1)
 signal.alarm(90)
@@ -284,7 +342,7 @@ cat >"$H/replay.js" <<'JS'
 // plaintext to find), R_FRESH=1 (new payload id + R_TEXT as text: a positive control that a fresh message is delivered).
 const crypto = require("crypto"), fs = require("fs");
 const home = process.env.R_HOME, mark = process.env.R_MARK;
-if (!home.startsWith("/tmp/am-e2e/")) process.exit(99);
+if (!home.startsWith(process.env.E2E_ROOT + "/")) process.exit(99);
 const b64u = (b) => Buffer.from(b).toString("base64url"), unb = (s) => Buffer.from(s, "base64url");
 const id = JSON.parse(fs.readFileSync(home + "/identity.json"));
 const recs = fs.readFileSync(home + "/log.jsonl", "utf8").split("\n").filter(Boolean).map((l) => JSON.parse(l));
@@ -350,7 +408,35 @@ mk_invite() {  # mk_invite <inviter home> <for>
   cli "$1" invite create --for "$2" --expires 1 --json
   WEB=$(jf '.data.link // empty'); APP=$(jf '.data.app_link // empty'); INV=$(jf '.data.invite_id // empty')
 }
-accept() { cli "$1" pair accept "$2" --json; PAIRID=$(jf '.data.pairing_id // empty'); }
+# A relay other than the default waits for the user's Continue (app only; `test continue-pairing` here) before anything is sent to it
+OTHER=0
+accept() {  # pair accept, then Continue where needed; OUT / RC stay the accept's, CONT holds what Continue answered
+  cli "$1" pair accept "$2" --json; PAIRID=$(jf '.data.pairing_id // empty'); CONT=""
+  if [ "$OTHER" = 1 ] && [ "$RC" = 0 ]; then
+    local o=$OUT e=$ERR
+    tv "$1" continue-pairing "$PAIRID"; CONT=$OUT
+    OUT=$o ERR=$e RC=0
+  fi
+}
+accepted_requested() {  # the request of an accept is on its way
+  if [ "$OTHER" = 0 ]; then jt '.data.state=="requested"'; return; fi
+  jt '.data.state=="needs-continue"' && printf '%s' "$CONT" | awk -F'\t' '$3=="requested"{f=1} END{exit !f}'
+}
+inviter_continue() {  # the inviter's Continue, once the request is in
+  [ "$OTHER" = 1 ] || return 0
+  waitfor 40 "[ \"\$(pst $1)\" = needsContinue ]" || return 1
+  tv "$1" continue-pairing "$(pid_of "$1")"; rc_is 0
+}
+blocked_reject() {  # a check that needs the reject an inviter only sends over the default relay
+  printf '%s\tBLOCKED\t%s\t%s\n' "$CID-reject" "$1" "not on this relay: the inviter posts nothing to a relay its user did not accept; run with --relay live" >>"$ROOT/results.tsv"
+  echo "[BLOCKED] $CID-reject $1"
+}
+unanswered() {  # what must hold instead: the requester hears nothing, and its own pairing is then dropped
+  sleep 3
+  chk "$1: no answer over a relay the inviter did not accept" eval "[ \"\$(pst $1)\" = requested ]"
+  tv "$1" reject "$(pid_of "$1")"; chk "$1 cancels the unanswered pairing" rc_is 0
+  waitfor 20 "[ \"\$(pst $1)\" = none ]"; chk "$1 pairing gone" test $? -eq 0
+}
 reset_ab() {  # remove the A<->B connection on both sides (fresh pairing precondition)
   tv a remove bee >/dev/null; tv b remove aye >/dev/null
   waitfor 20 '[ "$(nconns a)" = 0 ] && [ "$(nconns b)" = 0 ]'
@@ -361,33 +447,164 @@ pair_reads() {  # agent-facing pairing reads while a pairing is live (they feed 
 }
 mcp_pairing_reads() {  # the same through MCP list_pairings (with and without the id)
   local h=$1 id=$2 j
-  j=$(AM_MODE=pairings AM_PAIRID="$id" AM_HOME="$ROOT/$h" AM_BIN="$BIN" python3 "$H/mcp.py" 2>/dev/null)
+  j=$(AM_MODE=pairings AM_PAIRID="$id" AM_HOME="$ROOT/$h" AM_BIN="$(bin_of "$h")" python3 "$H/mcp.py" 2>/dev/null)
   printf '%s\n' "$j" >>"$ROOT/corpus.txt"
   printf '%s' "$j" | jq -e '.calls.list_pairings.isError==false and .calls.list_pairings_id.isError==false and (.calls.list_pairings_id.text|contains("revealed") or contains("confirmed"))' >/dev/null
 }
-both_revealed() { waitfor 40 "[ \"\$(pst $1)\" = revealed ] && [ \"\$(pst $2)\" = revealed ]"; }
+both_revealed() { inviter_continue "$1" && waitfor 40 "[ \"\$(pst $1)\" = revealed ] && [ \"\$(pst $2)\" = revealed ]"; }
+
+summary() { echo "SUMMARY: $(summary_line)"; [ "$(count FAIL)" = 0 ] && exit 0 || exit 1; }
+mode_of() { stat -c %a "$1" 2>/dev/null || stat -f %Lp "$1"; }  # GNU, then BSD
 
 # ---------------------------------------------------------------- setup
+if [ "$RELAY" = local ]; then
+  "$REPO/Scripts/local-relay.sh" "$ROOT/relay" >"$LOGS/relay.log" 2>&1 &
+  RELAYPID=$!
+  relay_up() {
+    RELAY=$(grep -m1 '^http://localhost:' "$LOGS/relay.log") || return 1
+    kill -0 "$RELAYPID" && python3 -I -c 'import sys,urllib.request; urllib.request.urlopen(sys.argv[1]+"/v1/health",timeout=2)' "$RELAY"
+  }
+  RELAY=""
+  waitfor 90 relay_up || { tail -20 "$LOGS/relay.log" >&2; die "the local relay did not come up"; }
+fi
+[ "$RELAY" = "$LIVE" ] || OTHER=1
+for h in $HOMES; do
+  mkenv "$h"; v=$("${ENVARR[@]}" "$BIN" --version 2>/dev/null | head -1)
+  echo "home $h: ${BIN#"$REPO/"}, version ${v:-unknown}" >>"$ROOT/versions.txt"
+done
 SETUP_OK=1
-echo "e2e: binary $BIN, relay $RELAY, homes $ROOT/{a,b,c}" >&2
-python3 "$H/seed.py" "$ROOT/a" "E2E-A" "$RELAY" && python3 "$H/seed.py" "$ROOT/b" "E2E-B" "$RELAY" && python3 "$H/seed.py" "$ROOT/c" "E2E-C" "$RELAY" || { echo "seed failed" >&2; exit 2; }
-for h in a b c; do start_daemon "$h" || SETUP_OK=0; done
-if [ "$SETUP_OK" != 1 ]; then CID=SETUP; CDESC="daemons up"; record FAIL "a daemon did not start, see daemon logs"; exit 1; fi
+echo "e2e: $SET set, relay $RELAY, homes $ROOT/{$(echo $HOMES | tr ' ' ,)}" >&2
+cat "$ROOT/versions.txt" >&2
+for h in $HOMES; do python3 "$H/seed.py" "$ROOT/$h" "E2E-$(echo "$h" | tr a-z A-Z)" "$RELAY" || { echo "seed failed" >&2; exit 2; }; done
+for h in $HOMES; do start_daemon "$h" || SETUP_OK=0; done
+if [ "$SETUP_OK" != 1 ]; then CID=SETUP; CDESC="daemons up"; record FAIL "a daemon did not start, see daemon logs"; tail -5 "$LOGS"/daemon-?.log >&2; exit 1; fi
 
 case_start E0 "isolation: default-home refusal, no wake adapters, private homes"
-env -i HOME="$HOME" PATH="$PATH" AGENTS_MESSAGER_HOME="$HOME/Library/Application Support/AgentsMessager" "$BIN" test pairings >"$T/o" 2>"$T/e"; RC=$?
-OUT=$(cat "$T/o"); ERR=$(cat "$T/e")
-chk "test verb refused on the default home (rc 2)" rc_is 2
-chk "refusal text" has "refused"
-for h in a b c; do
+for h in $HOMES; do
+  mkenv "$h"
+  env -i HOME="$HOME" PATH="$PATH" ${DOTNET_ROOT:+DOTNET_ROOT="$DOTNET_ROOT"} AGENTS_MESSAGER_HOME="$HOME/Library/Application Support/AgentsMessager" "$BIN" test pairings >"$T/o" 2>"$T/e"; RC=$?
+  OUT=$(cat "$T/o"); ERR=$(cat "$T/e")
+  if [ "$RC" = 97 ]; then  # only windows/tests/e2e/win-shim.py: it never lets a command near a home that is not this run's
+    printf 'E0-default-%s\tBLOCKED\t%s\t%s\n' "$h" "test verb refused on the default home" "not run: the PC gets only the test homes of this run" >>"$ROOT/results.tsv"
+    D0="default-home test verb not run on the PC"; continue
+  fi
+  chk "$h: test verb refused on the default home (rc 2)" rc_is 2
+  chk "$h: refusal text" has "refused"  # the C# binary on a Mac refuses the folder itself; its text starts with the same word
+done
+for h in $HOMES; do
   cli "$h" whoami --json
   chk "$h whoami ok" rc_is 0
   tvq "$h" sessions
   chk "$h: no wake adapter on any session" eval "! printf '%s' \"\$OUT\" | grep -E 'wake=[^[:space:]]' >/dev/null"
 done
-chk "homes are 0700" eval "[ \"\$(stat -f %Lp $ROOT/a)\" = 700 ]"
-ev "default-home test verb rc=2; sessions have empty wake; 3 daemons pids $PID_a $PID_b $PID_c"
+for h in $HOMES; do chk "$h: home is 0700" eval "[ \"\$(mode_of $ROOT/$h)\" = 700 ]"; done
+ev "${D0:-default-home test verb rc=2}; sessions have empty wake; daemon pids $PID_a $PID_b $PID_c"
 case_end
+
+# ---------------------------------------------------------------- the short list for old releases
+compat_set() {
+  local x m1 m2 m3 w t
+  case_start K1 "pairing (a invites, b accepts), both confirm; a sees b's new name"
+  mk_invite a e2e-b; chk "invite create rc 0" rc_is 0
+  accept b "$WEB"; chk "pair accept rc 0" rc_is 0
+  chk "request on its way" accepted_requested
+  both_revealed a b; chk "both sides revealed" test $? -eq 0
+  chk "identical code" eval "[ -n '$(code_of a)' ] && [ '$(code_of a)' = '$(code_of b)' ]"
+  tv a confirm "$(pid_of a)" bee; chk "a confirm" rc_is 0
+  tv b confirm "$(pid_of b)" aye; chk "b confirm" rc_is 0
+  waitfor 40 '[ "$(cstate a bee)" = active ] && [ "$(cstate b aye)" = active ]'; chk "both active" test $? -eq 0
+  cli b me name "E2E-B Renamed" --json; chk "b changes its own name" rc_is 0
+  waitfor 30 'am a connections list --json --session e2e-a | grep -q "E2E-B Renamed"'; chk "a sees b's new name" test $? -eq 0
+  ev "code [$(tr -d '\n' <"$ROOT/pairings-seen.txt" | grep -oE '[0-9]{4} [0-9]{4}' | head -1)]"
+  case_end
+
+  case_start K2 "create, send, read in both directions"
+  m1="K2-$RND first from a"; m2="K2-$RND second from a"; m3="K2-$RND reply from b"; t="E2E compat $RND"
+  cli a chats create --with bee --title "$t" --message "$m1" --json; chk "chats create rc 0" rc_is 0
+  x=$(jf '.data.chat_id // empty'); chk "chat id returned" test -n "$x"
+  waitfor 40 "tvq b chats; printf '%s' \"\$OUT\" | grep -qF '$x'"; chk "b has the chat" test $? -eq 0
+  cli b chats join "$x"; chk "b join rc 0" rc_is 0
+  chk "join shows the message framed" has "chat-message"
+  cli a send "$x" "$m2"; chk "a sends" rc_is 0
+  cli b read "$x" --json --wait 20; chk "b reads it" has "$m2"
+  cli b send "$x" "$m3"; chk "b sends" rc_is 0
+  cli a read "$x" --json --wait 20; chk "a reads b's reply" has "$m3"
+  case_end
+
+  case_start K3 "wake: a waiting session rings (exit 2, doorbell), on both sides"
+  cli a read "$x" --wait 0 >/dev/null; cli b read "$x" --wait 0 >/dev/null
+  for w in "b a" "a b"; do
+    set -- $w  # waiter, sender
+    drain_pushes "$1"; chk "$1: nothing left over" test $? -eq 0
+    start_bg "$1" "$T/k3-$1.out" "$T/k3-$1.err" wait --session "e2e-$1"
+    sleep 3
+    chk "$1: waiter running" kill -0 "$BGP"
+    cli "$2" send "$x" "K3-$RND ring $1"; chk "$2 sends" rc_is 0
+    await_exit "$BGP" 30; chk "$1: waiter exited" test $? -eq 0
+    chk "$1: exit 2 + doorbell" eval "[ '${WRC:-x}' = 2 ] && grep -q 'agents-messager: .*new message' '$T/k3-$1.out'"
+    cli "$1" read "$x" --wait 0 >/dev/null
+  done
+  case_end
+
+  am a help --session e2e-a >"$T/help-a" 2>&1; am b help --session e2e-b >"$T/help-b" 2>&1
+  if grep -q 'chats rename' "$T/help-a" && grep -q 'chats rename' "$T/help-b"; then
+    case_start K4 "rename: a renames the chat, b sees the new title, and back the other way"
+    cli a chats rename "$x" "K4 by a $RND"; chk "a rename rc 0" rc_is 0
+    waitfor 40 "am b chats list --json --session e2e-b | grep -qF 'K4 by a $RND'"; chk "b sees a's title" test $? -eq 0
+    cli b chats rename "$x" "K4 by b $RND"; chk "b rename rc 0" rc_is 0
+    waitfor 40 "am a chats list --json --session e2e-a | grep -qF 'K4 by b $RND'"; chk "a sees b's title" test $? -eq 0
+    case_end
+  else
+    CID=K4 CDESC="rename"; record SKIP "not on both sides: these versions have no \`chats rename\`"
+  fi
+
+  case_start K5 "restart: both daemons restart; connection, chat and delivery survive"
+  stop_daemon a; chk "daemon a stopped" test $? -eq 0
+  stop_daemon b; chk "daemon b stopped" test $? -eq 0
+  start_daemon a; chk "daemon a restarted" test $? -eq 0
+  start_daemon b; chk "daemon b restarted" test $? -eq 0
+  waitfor 40 '[ "$(cstate a bee)" = active ] && [ "$(cstate b aye)" = active ]'; chk "both still active" test $? -eq 0
+  cli b chats join "$x" >/dev/null; chk "b joins again" rc_is 0
+  cli a send "$x" "K5-$RND after restart"; chk "a sends" rc_is 0
+  cli b read "$x" --json --wait 25; chk "b receives it" has "K5-$RND after restart"
+  cli b send "$x" "K5-$RND back after restart"; chk "b sends" rc_is 0
+  cli a read "$x" --json --wait 25; chk "a receives it" has "K5-$RND back after restart"
+  case_end
+
+  case_start K6 "block: b's message is dropped on a; unblock lets the next one through"
+  cli a connections block bee; chk "block rc 0" rc_is 0
+  cli b send "$x" "K6-$RND blocked"; chk "b send (blocked) rc 0" rc_is 0
+  waitfor 40 "jq -e 'select(.t==\"drop\" and .why==\"blocked\")' '$ROOT/a/log.jsonl' >/dev/null"; chk "drop logged on a" test $? -eq 0
+  chk "blocked text never reached a's log" eval "! grep -qF -- 'K6-$RND blocked' '$ROOT/a/log.jsonl'"
+  cli a connections unblock bee; chk "unblock rc 0" rc_is 0
+  cli b send "$x" "K6-$RND unblocked"; chk "b sends after unblock" rc_is 0
+  cli a read "$x" --json --wait 25; chk "a receives it" has "K6-$RND unblocked"
+  chk "the blocked one stays dropped" hasnt "K6-$RND blocked"
+  case_end
+
+  case_start K7 "terminate: a ends the chat; b's push says ended, b send/read exit 5"
+  cli b read "$x" --wait 0 >/dev/null
+  drain_pushes b; chk "nothing left over" test $? -eq 0
+  start_bg b "$T/k7.out" "$T/k7.err" wait --session e2e-b
+  sleep 3
+  cli a chats terminate "$x"; chk "a terminate rc 0" rc_is 0
+  await_exit "$BGP" 30; chk "b's waiter rang" test $? -eq 0
+  chk "exit 2 + ended notice" eval "[ '${WRC:-x}' = 2 ] && grep -qi 'ended' '$T/k7.out'"
+  waitfor 20 "tvq b chats; printf '%s' \"\$OUT\" | grep -F '$x' | grep -q closed"; chk "b chat closed" test $? -eq 0
+  cli b send "$x" "after close $RND"; chk "b send exit 5" rc_is 5
+  cli b read "$x"; chk "b read exit 5" rc_is 5
+  case_end
+
+  case_start CLEAN "cleanup: connections removed, no waiting invite"
+  tv a remove bee >/dev/null; tv b remove aye >/dev/null
+  for h in $HOMES; do
+    cli "$h" invite list --json
+    chk "$h: no waiting invite" jt '[.data.invites[]|select(.state=="waiting")]|length==0'
+    chk "$h: no connection" eval "[ \"\$(nconns $h)\" = 0 ]"
+  done
+  case_end
+}
+if [ "$SET" = compat ]; then compat_set; summary; fi
 
 # ================================================================ E1 pairing, inviter confirms first, web link
 case_start E1 "pairing via the web link, inviter (A) confirms first; pair confirm refuses with 4; lists show the peer"
@@ -397,7 +614,7 @@ chk "web link is https" eval "case '$WEB' in https://*#*) true;; *) false;; esac
 chk "invite waiting" jt '.data.state=="waiting"'
 accept b "$WEB"
 chk "pair accept rc 0" rc_is 0
-chk "acceptor state requested" jt '.data.state=="requested"'
+chk "acceptor state requested" accepted_requested
 both_revealed a b; chk "both sides revealed" test $? -eq 0
 EA=$(code_of a); EB=$(code_of b); PA=$(pid_of a); PB=$(pid_of b)
 chk "identical code" eval "[ -n '$EA' ] && [ '$EA' = '$EB' ]"
@@ -437,7 +654,12 @@ waitfor 20 "[ \"\$(inv_state a $INVC)\" = dead ]"; chk "invite dead" test $? -eq
 ENDED_A=$(ended_of a); ENDED_B=$(ended_of b)
 LU0=$(alert_count a lateUse)
 accept b "$WEBC"
-waitfor 40 '[ "$(pst b)" = none ] && [ "$(alert_count a lateUse)" -gt "$LU0" ]'; chk "re-open of the dead invite refused: B pairing gone, A late-use alert" test $? -eq 0
+if [ "$OTHER" = 0 ]; then
+  waitfor 40 '[ "$(pst b)" = none ] && [ "$(alert_count a lateUse)" -gt "$LU0" ]'; chk "re-open of the dead invite refused: B pairing gone, A late-use alert" test $? -eq 0
+else
+  waitfor 40 '[ "$(alert_count a lateUse)" -gt "$LU0" ]'; chk "re-open of the dead invite: A late-use alert" test $? -eq 0
+  blocked_reject "re-open of the dead invite: B's pairing ends by A's reject"; unanswered b
+fi
 chk "A has no pairing, no connection after the re-open" eval "[ \"\$(pst a)\" = none ] && [ \"\$(nconns a)\" = 0 ]"
 ev "invite $(inv_state a "$INVC"); ended reasons A [$ENDED_A] B [$ENDED_B]; A alerts: $(alerts_of a); B alerts: $(alerts_of b)"
 case_end
@@ -465,13 +687,18 @@ reset_ab
 case_start E7a "leak: B and C open the same link before anyone confirmed -> conflict, both rejected, nobody connected"
 mk_invite a e2e-leak; INV7=$INV; WEB7=$WEB
 accept b "$WEB7"
-waitfor 40 '[ "$(pst a)" = revealed ] && [ "$(pst b)" = revealed ]'; chk "first opener revealed" test $? -eq 0
+both_revealed a b; chk "first opener revealed" test $? -eq 0
 accept c "$WEB7"; chk "C pair accept rc 0" rc_is 0
-waitfor 40 '[ "$(pst a)" = none ] && [ "$(pst b)" = none ] && [ "$(pst c)" = none ]'; chk "all pairings torn down" test $? -eq 0
+if [ "$OTHER" = 0 ]; then
+  waitfor 40 '[ "$(pst a)" = none ] && [ "$(pst b)" = none ] && [ "$(pst c)" = none ]'; chk "all pairings torn down" test $? -eq 0
+else
+  waitfor 40 '[ "$(pst a)" = none ] && [ "$(pst b)" = none ]'; chk "A and B pairings torn down" test $? -eq 0
+fi
 waitfor 20 "[ \"\$(inv_state a $INV7)\" = conflict ]"; chk "invite conflict" test $? -eq 0
 chk "A alert conflict" eval "alerts_of a | grep -q conflict"
 chk "B got a conflict alert" eval "alerts_of b | grep -q conflict"
-chk "C got a conflict alert" eval "alerts_of c | grep -q conflict"
+if [ "$OTHER" = 0 ]; then chk "C got a conflict alert" eval "alerts_of c | grep -q conflict"
+else blocked_reject "C is rejected and gets a conflict alert"; unanswered c; fi
 chk "nobody connected" eval "[ \"\$(nconns a)\$(nconns b)\$(nconns c)\" = 000 ]"
 ev "A alerts: $(alerts_of a) B: $(alerts_of b) C: $(alerts_of c); invite $(inv_state a "$INV7")"
 case_end
@@ -480,9 +707,10 @@ case_end
 case_start E7c "leak: garbage posted to an invite's send token -> junk alert, junkPosts counted, invite still waiting"
 mk_invite a e2e-junk; INVJ=$INV; WEBJ=$WEB
 chk "invite ok" rc_is 0
+JK0=$(alert_count a junk)
 CODES=$(E2E_LINK="$WEBJ" E2E_RELAY="$RELAY" python3 "$H/junk.py" 3)
 chk "three junk posts accepted by the relay (200)" eval "[ '$CODES' = '200 200 200' ]"
-waitfor 30 "alerts_of a | grep -q junk"; chk "A junk alert" test $? -eq 0
+waitfor 30 "[ \"\$(alert_count a junk)\" -gt $JK0 ]"; chk "A junk alert (a new one)" test $? -eq 0
 junkposts() { jq -r --arg h "$INVJ" 'select(.t=="inv" and .inv.hashS==$h)|.inv.junkPosts' "$ROOT/a/log.jsonl" | tail -1; }
 waitfor 20 '[ "$(junkposts)" = 3 ]'; chk "junkPosts counted = 3" test $? -eq 0
 chk "invite still waiting" eval "[ \"\$(inv_state a $INVJ)\" = waiting ]"
@@ -516,8 +744,13 @@ case_end
 case_start E7b "leak: C opens the already used link -> pair-reject used, A late-use alert, B stays connected"
 LU0=$(alert_count a lateUse)
 accept c "$APPB"; chk "C pair accept rc 0" rc_is 0
-waitfor 40 '[ "$(pst c)" = none ] && [ "$(alert_count a lateUse)" -gt "$LU0" ]'; chk "C rejected and A raised a new late-use alert" test $? -eq 0
-chk "C got a used alert" eval "alerts_of c | grep -q used"
+if [ "$OTHER" = 0 ]; then
+  waitfor 40 '[ "$(pst c)" = none ] && [ "$(alert_count a lateUse)" -gt "$LU0" ]'; chk "C rejected and A raised a new late-use alert" test $? -eq 0
+  chk "C got a used alert" eval "alerts_of c | grep -q used"
+else
+  waitfor 40 '[ "$(alert_count a lateUse)" -gt "$LU0" ]'; chk "A raised a new late-use alert" test $? -eq 0
+  blocked_reject "C is rejected and gets a used alert"; unanswered c
+fi
 chk "A-B still active" eval "[ \"\$(cstate a bee)\" = active ] && [ \"\$(cstate b aye)\" = active ]"
 chk "C has no connection, A no pairing" eval "[ \"\$(nconns c)\" = 0 ] && [ \"\$(pst a)\" = none ]"
 ev "A alerts: $(alerts_of a); C alerts: $(alerts_of c)"
@@ -533,7 +766,7 @@ X=$(jf '.data.chat_id // empty'); chk "chat id returned" eval "[ -n '$X' ]"
 waitfor 40 "cli b chats list --json && printf '%s' \"\$OUT\" | jq -e '.data.chats[0].unread_unattended>0' >/dev/null"; chk "B chats list: unread_unattended > 0" test $? -eq 0
 cli b chats list --json
 chk "chat unjoined on B" jt '.data.chats[0].joined==false and .data.chats[0].agents.count==0'
-cli b status; chk "B status shows unread nobody has seen" eval "printf '%s' \"\$OUT\" | grep -qE '[1-9][0-9]* unread message'"
+cli b status; chk "B status shows unread nobody has seen" eval "printf '%s' \"\$OUT\" | grep -qE '[1-9][0-9]* (unread|incoming) message'"
 EV_STATUS=$OUT
 cli b chats join "$X"; chk "B join rc 0" rc_is 0
 chk "join shows the message framed" has "chat-message"
@@ -576,8 +809,10 @@ case_end
 # ================================================================ E3s session topic + instructions
 case_start E3s "agent-to-agent session: private topic name + instructions, pushed to the joined agent, later joiner gets them, never reach A, audit names the actor"
 SI="Only handle PR review requests. SCOPE-$RND"
+drain_pushes b; chk "no push left over from the chat case" test $? -eq 0
 start_bg b "$T/ws.out" "$T/ws.err" wait --session e2e-b; WS=$BGP
 sleep 3
+chk "waiter blocked before the change" kill -0 "$WS"
 cli b session set-topic "$X" "PR duty $RND"; chk "set-topic rc 0" rc_is 0
 await_exit "$WS" 30; chk "joined agent is pushed at once" test $? -eq 0
 chk "push exit 2 + the session id" eval "[ '${WRC:-x}' = 2 ] && grep -q 'agent-to-agent session $X' '$T/ws.out'"
@@ -632,7 +867,7 @@ ev "doorbell: $DB1"
 case_end
 
 case_start E4-MCP "MCP stdio: initialize, tools/list (new tools, no connect_user), tools/call"
-MCPJ=$(AM_HOME="$ROOT/b" AM_BIN="$BIN" AM_CHAT="$X" python3 "$H/mcp.py" 2>"$T/mcp.err")
+MCPJ=$(AM_HOME="$ROOT/b" AM_BIN="$BIN_b" AM_CHAT="$X" python3 "$H/mcp.py" 2>"$T/mcp.err")
 printf '%s\n' "$MCPJ" >>"$ROOT/corpus.txt"
 printf '%s\n' "$MCPJ" | jq -c '{server,tools,invite_id}' >>"$LOGS/cmds.log" 2>/dev/null
 OUT=$MCPJ
@@ -807,7 +1042,10 @@ chk "secrets harvested from the homes" eval "[ '$NSEC' -ge 20 ] && [ '$NGLYPH' -
 grep -qF -f "$ROOT/secrets.txt" "$ROOT/corpus-nolinks.txt"; chk "no secret value (k, nonces, tokens, keys, t) in agent-facing output" eval "[ $? = 1 ]"
 grep -qE -f "$ROOT/glyphs.txt" "$ROOT/corpus-nolinks.txt"; chk "no pairing code in agent-facing output" eval "[ $? = 1 ]"
 # the full output (links included) may carry only k, c, key, box, exp, name, v inside a link
-KEYS=$(python3 "$H/linkkeys.py" "$APPB"); chk "link carries only the invite fields" eval "[ '$KEYS' = 'box,c,exp,k,key,name,v' ]"
+KEYS=$(python3 "$H/linkkeys.py" "$APPB")
+WANT='box,c,exp,k,key,name,v'  # `relay` is left out only for the default relay
+[ "$OTHER" = 0 ] || { WANT='box,c,exp,k,key,name,relay,v'; chk "link names this relay" eval "[ \"\$(python3 $H/linkkeys.py '$APPB' relay)\" = '$RELAY' ]"; }
+chk "link carries only the invite fields" eval "[ '$KEYS' = '$WANT' ]"
 ev "$NSEC secret values + $NGLYPH code patterns checked against $NCORP bytes of captured output; link fields: $KEYS"
 case_end
 
@@ -824,9 +1062,4 @@ done
 ev "all connections and waiting invites removed (relay keeps tripwire tokens of used/dead/conflict invites, up to 30 days)"
 case_end
 
-# ---------------------------------------------------------------- summary + publish
-NP=$(awk -F'\t' '$2=="PASS"' "$ROOT/results.tsv" | wc -l | tr -d ' ')
-NF_=$(awk -F'\t' '$2=="FAIL"' "$ROOT/results.tsv" | wc -l | tr -d ' ')
-NB=$(awk -F'\t' '$2=="BLOCKED"' "$ROOT/results.tsv" | wc -l | tr -d ' ')
-echo "SUMMARY: $NP PASS, $NF_ FAIL, $NB BLOCKED"
-[ "$NF_" = 0 ] && exit 0 || exit 1
+summary

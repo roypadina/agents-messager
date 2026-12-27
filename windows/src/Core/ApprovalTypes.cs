@@ -1,0 +1,145 @@
+using System.Collections.Immutable;
+using System.Diagnostics;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace AgentsMessager;
+
+public sealed record ApprovalChoice
+{
+    public enum ChoiceKind { Once, Until, Always, Deny }
+
+    private ApprovalChoice(ChoiceKind kind, double? seconds = null) => (Kind, Seconds) = (kind, seconds);
+
+    public ChoiceKind Kind { get; }
+    public double? Seconds { get; }
+    public static ApprovalChoice Once { get; } = new(ChoiceKind.Once);
+    public static ApprovalChoice Until(double seconds) => new(ChoiceKind.Until, seconds);
+    public static ApprovalChoice Always { get; } = new(ChoiceKind.Always);
+    public static ApprovalChoice Deny { get; } = new(ChoiceKind.Deny);
+}
+
+public sealed record ApprovalRequest(string Id, string SessionId, string Token, string Agent, string Name, string Cwd,
+    string? ChatId, string Topic, string With, bool Remembers, DateTimeOffset At, string? Stable)
+{
+    public override string ToString() => nameof(ApprovalRequest);
+}
+
+public sealed record SavedApproval(string Id, string Agent, string Name, string ChatId, string Topic, string With,
+    DateTimeOffset? Until, bool Remembers, string? Stable);
+
+public sealed record AllowedAgent(string Id, string ChatId, string Agent, string Name, string? Stable, string? Cwd,
+    AllowedAgent.ApprovalKind Kind, bool Remembers, bool Live)
+{
+    public sealed record ApprovalKind
+    {
+        public enum Mode { Once, Until, Always }
+
+        private ApprovalKind(Mode kind, DateTimeOffset? expiration = null) => (Kind, Expiration) = (kind, expiration);
+
+        public Mode Kind { get; }
+        public DateTimeOffset? Expiration { get; }
+        public static ApprovalKind Once { get; } = new(Mode.Once);
+        public static ApprovalKind Until(DateTimeOffset expiration) => new(Mode.Until, expiration);
+        public static ApprovalKind Always { get; } = new(Mode.Always);
+    }
+}
+
+public sealed class ApprovalWait(string notice, bool denied) : Exception(notice), IEquatable<ApprovalWait>
+{
+    public string Notice => Message;
+    public bool Denied { get; } = denied;
+
+    public bool Equals(ApprovalWait? other) => other is not null && Denied == other.Denied && Text.Same(Notice, other.Notice);
+    public override bool Equals(object? obj) => Equals(obj as ApprovalWait);
+    public override int GetHashCode() => HashCode.Combine(AgentsMessager.Text.Canonical(Notice), Denied);
+    public override string ToString() => Notice;
+}
+
+internal sealed record ApprovalGrant
+{
+    public override string ToString() => nameof(ApprovalGrant);
+
+    public required string Id { get; init; }
+    public required string Key { get; init; }
+    public required string Chat { get; init; }
+    public required string Agent { get; init; }
+    public required string Name { get; init; }
+    public long? Until { get; init; }
+    public required long At { get; init; }
+    public bool? Ephemeral { get; init; }
+    public string? Stable { get; init; }
+    public string? Cwd { get; init; }
+}
+
+// A separate file lets older apps save settings without overwriting approvals.
+internal sealed record ApprovalFile : IJsonOnDeserialized
+{
+    public bool? Enabled { get; init; }
+    public ImmutableList<ApprovalGrant>? Grants { get; init; }
+
+    public static string Path(Home home) => home.File("approvals.json");
+
+    /// <summary>The file is there but was not understood: the gate is on without grants, and `Save` keeps the file aside.</summary>
+    [JsonIgnore] public bool Failed { get; init; }
+
+    public static ApprovalFile Load(Home home)
+    {
+        for (var tries = 1; ; tries++)
+        {
+            try
+            {
+                if (Files.ReadIfExists(Path(home)) is not { } data)
+                    return new ApprovalFile();
+                return CoreJson.TryDecode(data, CoreJson.Wire.ApprovalFile) ?? new ApprovalFile { Enabled = true, Failed = true };
+            }
+            catch (AMError) when (tries < 5)
+            {
+                Thread.Sleep(100);  // a virus scanner or a backup holds a file only for a moment
+            }
+            catch (AMError)
+            {
+                return new ApprovalFile { Enabled = true, Failed = true };
+            }
+        }
+    }
+
+    /// <summary>`keepOld`: the file on disk was never understood, so a copy stays as `approvals.json.damaged`. A copy, not a rename: a missing file means "off".</summary>
+    public void Save(Home home, bool keepOld)
+    {
+        var path = Path(home);
+        try
+        {
+            if (keepOld && File.Exists(path))
+                Files.Retrying(Stopwatch.GetTimestamp(), () => File.Copy(path, path + ".damaged", overwrite: true));
+        }
+        catch (Exception e) when (Files.IsFileError(e))
+        {
+            throw new AMError($"cannot read {path}");
+        }
+        Files.WriteAtomic(CoreJson.Encode(this, CoreJson.Wire.ApprovalFile), path);
+    }
+
+    void IJsonOnDeserialized.OnDeserialized()
+    {
+        if (Grants?.Any(grant => grant is null) == true)
+            throw new JsonException();
+    }
+}
+
+public static partial class Doorbell
+{
+    internal static string Approved(string chat) =>
+        $"agents-messager: your user approved this agent for session {chat}. Use join_chat, read_chat and send_message in it now.";
+
+    internal const string ApprovedNew =
+        "agents-messager: your user approved starting that new session. Call create_chat again with the same user and title.";
+
+    internal static string Denied(string subject) =>
+        $"agents-messager: your user denied this agent access to {subject}. You cannot read or send in it. Do not retry or work around it; tell your user.";
+
+    internal static string Revoked(string chat) =>
+        $"agents-messager: your user took back this agent's approval for session {chat}. Your next call in it waits for approval again.";
+
+    internal const string GateOff = "agents-messager: your user no longer asks to approve agents. Retry what you were doing.";
+}

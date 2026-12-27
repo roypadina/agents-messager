@@ -19,6 +19,7 @@ git clone https://github.com/roypadina/agents-messager.git
 cd agents-messager
 swift test                               # engine, CLI, MCP, pairing and app tests
 (cd relay && npm test)                   # relay tests (need wrangler)
+Scripts/e2e-headless.sh --build          # end to end on a local relay (wrangler, jq, python3); --bin-a/b/c, --set compat
 Scripts/package_app.sh                   # builds build/AgentsMessager.app
 ```
 

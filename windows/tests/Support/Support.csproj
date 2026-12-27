@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <AssemblyName>AgentsMessager.TestSupport</AssemblyName>
+    <RootNamespace>AgentsMessager.Tests</RootNamespace>
+    <IsTrimmable>false</IsTrimmable>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Core/Core.csproj" />
+    <InternalsVisibleTo Include="AgentsMessager.Core.Tests" />
+    <InternalsVisibleTo Include="AgentsMessager.App.Tests" />
+    <InternalsVisibleTo Include="AgentsMessager.Windows.Tests" />
+  </ItemGroup>
+</Project>
