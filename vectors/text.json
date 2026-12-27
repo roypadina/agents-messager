@@ -1,0 +1,1558 @@
+{
+  "app_less" : [
+    {
+      "a" : "0.2.9",
+      "b" : "0.2.10",
+      "less" : true,
+      "name" : "0: 0.2.9 < 0.2.10"
+    },
+    {
+      "a" : "0.2.10",
+      "b" : "0.2.9",
+      "less" : false,
+      "name" : "1: 0.2.10 < 0.2.9"
+    },
+    {
+      "a" : "0.2.1",
+      "b" : "0.3.0",
+      "less" : true,
+      "name" : "2: 0.2.1 < 0.3.0"
+    },
+    {
+      "a" : "0.3.0",
+      "b" : "0.3",
+      "less" : false,
+      "name" : "3: 0.3.0 < 0.3"
+    },
+    {
+      "a" : "0.3",
+      "b" : "0.3.0",
+      "less" : false,
+      "name" : "4: 0.3 < 0.3.0"
+    },
+    {
+      "a" : "0",
+      "b" : "0.0.1",
+      "less" : true,
+      "name" : "5: 0 < 0.0.1"
+    },
+    {
+      "a" : "1.0.0-beta.1",
+      "b" : "1.0.0",
+      "less" : false,
+      "name" : "6: 1.0.0-beta.1 < 1.0.0"
+    },
+    {
+      "a" : "1.0.0",
+      "b" : "1.0.0-beta.1",
+      "less" : false,
+      "name" : "7: 1.0.0 < 1.0.0-beta.1"
+    },
+    {
+      "a" : "1.0.0-beta",
+      "b" : "1.0.1-alpha",
+      "less" : true,
+      "name" : "8: 1.0.0-beta < 1.0.1-alpha"
+    },
+    {
+      "a" : "0.10.0",
+      "b" : "0.9.0",
+      "less" : false,
+      "name" : "9: 0.10.0 < 0.9.0"
+    },
+    {
+      "a" : "",
+      "b" : "0.0.1",
+      "less" : true,
+      "name" : "10:  < 0.0.1"
+    },
+    {
+      "a" : "",
+      "b" : "",
+      "less" : false,
+      "name" : "11:  < "
+    },
+    {
+      "a" : "x.y",
+      "b" : "0.0.1",
+      "less" : true,
+      "name" : "12: x.y < 0.0.1"
+    },
+    {
+      "a" : "1.x.3",
+      "b" : "1.0.2",
+      "less" : false,
+      "name" : "13: 1.x.3 < 1.0.2"
+    },
+    {
+      "a" : "1..2",
+      "b" : "1.1",
+      "less" : false,
+      "name" : "14: 1..2 < 1.1"
+    },
+    {
+      "a" : "1..2",
+      "b" : "1.2",
+      "less" : false,
+      "name" : "15: 1..2 < 1.2"
+    },
+    {
+      "a" : "-1.2",
+      "b" : "1.0",
+      "less" : false,
+      "name" : "16: -1.2 < 1.0"
+    },
+    {
+      "a" : "-beta",
+      "b" : "0.1",
+      "less" : true,
+      "name" : "17: -beta < 0.1"
+    },
+    {
+      "a" : "1.2.3.4",
+      "b" : "1.2.3.5",
+      "less" : true,
+      "name" : "18: 1.2.3.4 < 1.2.3.5"
+    },
+    {
+      "a" : ".5",
+      "b" : "4",
+      "less" : false,
+      "name" : "19: .5 < 4"
+    },
+    {
+      "a" : "01.2",
+      "b" : "1.3",
+      "less" : true,
+      "name" : "20: 01.2 < 1.3"
+    },
+    {
+      "a" : "+1.2",
+      "b" : "1.3",
+      "less" : true,
+      "name" : "21: +1.2 < 1.3"
+    },
+    {
+      "a" : "+3",
+      "b" : "2",
+      "less" : false,
+      "name" : "22: +3 < 2"
+    },
+    {
+      "a" : " 3",
+      "b" : "2",
+      "less" : true,
+      "name" : "23:  3 < 2"
+    },
+    {
+      "a" : "1.0.\u0661",
+      "b" : "1.0.1",
+      "less" : true,
+      "name" : "24: 1.0.\u0661 < 1.0.1"
+    },
+    {
+      "a" : "20270101120000",
+      "b" : "20270101120001",
+      "less" : true,
+      "name" : "25: 20270101120000 < 20270101120001"
+    },
+    {
+      "a" : "1.3000000000",
+      "b" : "1.2",
+      "less" : false,
+      "name" : "26: 1.3000000000 < 1.2"
+    },
+    {
+      "a" : "1.99999999999999999999",
+      "b" : "1.1",
+      "less" : true,
+      "name" : "27: 1.99999999999999999999 < 1.1"
+    }
+  ],
+  "clean" : [
+    {
+      "in" : "",
+      "name" : "empty",
+      "out" : ""
+    },
+    {
+      "in" : "hello",
+      "name" : "plain",
+      "out" : "hello"
+    },
+    {
+      "in" : "\u05e9\u05b8\u05dc\u05d5\u05b9\u05dd",
+      "name" : "Hebrew with points",
+      "out" : "\u05e9\u05b8\u05dc\u05d5\u05b9\u05dd"
+    },
+    {
+      "in" : "\u00e9a",
+      "name" : "accent as one code point",
+      "out" : "\u00e9a"
+    },
+    {
+      "in" : "e\u0301a",
+      "name" : "accent as two code points",
+      "out" : "e\u0301a"
+    },
+    {
+      "in" : "\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67\u200d\ud83d\udc66x",
+      "name" : "family",
+      "out" : "\ud83d\udc68\ud83d\udc69\ud83d\udc67\ud83d\udc66x"
+    },
+    {
+      "in" : "\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67\u200d\ud83d\udc66\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67\u200d\ud83d\udc66",
+      "name" : "two families",
+      "out" : "\ud83d\udc68\ud83d\udc69\ud83d\udc67\ud83d\udc66\ud83d\udc68\ud83d\udc69\ud83d\udc67\ud83d\udc66"
+    },
+    {
+      "in" : "\ud83d\udc4d\ud83c\udffdx",
+      "name" : "skin tone",
+      "out" : "\ud83d\udc4d\ud83c\udffdx"
+    },
+    {
+      "in" : "\ud83c\udffd\ud83c\udffd",
+      "name" : "skin tone alone",
+      "out" : "\ud83c\udffd\ud83c\udffd"
+    },
+    {
+      "in" : "\ud83c\uddee\ud83c\uddf1\ud83c\uddfa\ud83c\uddf8",
+      "name" : "two flags",
+      "out" : "\ud83c\uddee\ud83c\uddf1\ud83c\uddfa\ud83c\uddf8"
+    },
+    {
+      "in" : "\ud83c\uddee\ud83c\uddf1\ud83c\uddfa",
+      "name" : "three halves of flags",
+      "out" : "\ud83c\uddee\ud83c\uddf1\ud83c\uddfa"
+    },
+    {
+      "in" : "\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc65\udb40\udc6e\udb40\udc67\udb40\udc7fx",
+      "name" : "flag of England",
+      "out" : "\ud83c\udff4x"
+    },
+    {
+      "in" : "1\ufe0f\u20e32",
+      "name" : "keycap",
+      "out" : "1\u20e32"
+    },
+    {
+      "in" : "\u2764\ufe0f\u2764\ufe0e",
+      "name" : "heart with a selector",
+      "out" : "\u2764\u2764"
+    },
+    {
+      "in" : "\u2764\ufe0f\u200d\ud83d\udd25",
+      "name" : "heart on fire",
+      "out" : "\u2764\ud83d\udd25"
+    },
+    {
+      "in" : "a\u200db",
+      "name" : "joiner between letters",
+      "out" : "ab"
+    },
+    {
+      "in" : "\u200d\ud83d\udc69",
+      "name" : "joiner at the start",
+      "out" : "\ud83d\udc69"
+    },
+    {
+      "in" : "a\u200d\ud83d\udc69",
+      "name" : "letter, joiner, emoji",
+      "out" : "a\ud83d\udc69"
+    },
+    {
+      "in" : "a\r\nb",
+      "name" : "CR LF",
+      "out" : "a\nb"
+    },
+    {
+      "in" : "a\n\rb",
+      "name" : "LF CR",
+      "out" : "a\nb"
+    },
+    {
+      "in" : "\r\n\u0301",
+      "name" : "CR LF with a mark",
+      "out" : "\n\u0301"
+    },
+    {
+      "in" : "\n\u0301a",
+      "name" : "newline with a mark",
+      "out" : "\n\u0301a"
+    },
+    {
+      "in" : "\u0301a",
+      "name" : "mark at the start",
+      "out" : "\u0301a"
+    },
+    {
+      "in" : "a\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301b",
+      "name" : "50 marks on a letter",
+      "out" : "a\u0301\u0301\u0301b"
+    },
+    {
+      "in" : "\u1112\u1161\u11ab\u1100\u1173\u11af",
+      "name" : "Hangul as letters",
+      "out" : "\u1112\u1161\u11ab\u1100\u1173\u11af"
+    },
+    {
+      "in" : "\uac00\u11a8\uac01",
+      "name" : "Hangul syllable and a final letter",
+      "out" : "\uac00\u11a8\uac01"
+    },
+    {
+      "in" : "\u0e01\u0e33\u0e19\u0e49\u0e33",
+      "name" : "Thai",
+      "out" : "\u0e01\u0e33\u0e19\u0e49\u0e33"
+    },
+    {
+      "in" : "\u0600\u0661\u0662",
+      "name" : "Arabic number sign",
+      "out" : "\u0600\u0661\u0662"
+    },
+    {
+      "in" : "\u0ba8\u0bbf\u0bae\u0bbf",
+      "name" : "Tamil",
+      "out" : "\u0ba8\u0bbf\u0bae\u0bbf"
+    },
+    {
+      "in" : "a\u200bb",
+      "name" : "zero-width space",
+      "out" : "ab"
+    },
+    {
+      "in" : "a\u200cb",
+      "name" : "zero-width non-joiner",
+      "out" : "ab"
+    },
+    {
+      "in" : "\ufeffa",
+      "name" : "byte order mark",
+      "out" : "a"
+    },
+    {
+      "in" : "a\u00adb",
+      "name" : "soft hyphen",
+      "out" : "ab"
+    },
+    {
+      "in" : "a\u202eb\u202c\u200f",
+      "name" : "direction marks",
+      "out" : "ab"
+    },
+    {
+      "in" : "a\udb40\udc41\udb40\udc42",
+      "name" : "tag characters",
+      "out" : "a"
+    },
+    {
+      "in" : "a\u0000\u0301b",
+      "name" : "zero character",
+      "out" : "a\u0301b"
+    },
+    {
+      "in" : "\ud835\udc00\ud842\udfb7\udbff\udfff",
+      "name" : "outside the first plane",
+      "out" : "\ud835\udc00\ud842\udfb7\udbff\udfff"
+    },
+    {
+      "in" : "\u0915\u094d\u0937",
+      "name" : "Devanagari kssa",
+      "out" : "\u0915\u094d\u0937"
+    },
+    {
+      "in" : "\u0915\u094d\u0937\u0947\u0924\u094d\u0930",
+      "name" : "Devanagari word",
+      "out" : "\u0915\u094d\u0937\u0947\u0924\u094d\u0930"
+    },
+    {
+      "in" : "\u0915\u094d\u200d\u0937",
+      "name" : "with a joiner",
+      "out" : "\u0915\u094d\u0937"
+    },
+    {
+      "in" : "\u0915\u094d\u200c\u0937",
+      "name" : "with a non-joiner",
+      "out" : "\u0915\u094d\u0937"
+    },
+    {
+      "in" : "\u0995\u09cd\u09b7",
+      "name" : "Bengali",
+      "out" : "\u0995\u09cd\u09b7"
+    },
+    {
+      "in" : "\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\b\t\n\u000b\f\r\u000e\u000f\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001a\u001b\u001c\u001d\u001e\u001f ~\u007f\u0080\u0081\u0082\u0083\u0084\u0085\u0086\u0087\u0088\u0089\u008a\u008b\u008c\u008d\u008e\u008f\u0090\u0091\u0092\u0093\u0094\u0095\u0096\u0097\u0098\u0099\u009a\u009b\u009c\u009d\u009e\u009f\u00a0",
+      "name" : "control characters",
+      "out" : "\t\n ~\u00a0"
+    },
+    {
+      "in" : "\u001b[31mred\u001b[0m",
+      "name" : "terminal colours",
+      "out" : "[31mred[0m"
+    },
+    {
+      "in" : "a\n\tb\r\nc",
+      "name" : "newlines and tabs stay",
+      "out" : "a\n\tb\nc"
+    },
+    {
+      "in" : "a\u200b\u200c\u200d\u2060\ufeffb",
+      "name" : "zero-width",
+      "out" : "ab"
+    },
+    {
+      "in" : "\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069\u200e\u200f\u061cx",
+      "name" : "bidi",
+      "out" : "x"
+    },
+    {
+      "in" : "a\u2028b\u2029c",
+      "name" : "line and paragraph separator",
+      "out" : "abc"
+    },
+    {
+      "in" : "a\udb40\udc01\udb40\udc68\udb40\udc69\udb40\udc7fb",
+      "name" : "hidden text in tag characters",
+      "out" : "ab"
+    },
+    {
+      "in" : "a\ufe00\ufe0f\udb40\udd00\udb40\uddefb\u180b",
+      "name" : "variation selectors",
+      "out" : "ab"
+    },
+    {
+      "in" : "\u3164\u115f\u1160\uffa0x\u034f",
+      "name" : "invisible letters",
+      "out" : "x"
+    },
+    {
+      "in" : "a\u00a0\u2003\u3000b",
+      "name" : "spaces stay",
+      "out" : "a\u00a0\u2003\u3000b"
+    },
+    {
+      "in" : "a\u0301\u0302\u0303b",
+      "name" : "3 marks",
+      "out" : "a\u0301\u0302\u0303b"
+    },
+    {
+      "in" : "a\u0301\u0302\u0303\u0304b",
+      "name" : "4 marks",
+      "out" : "a\u0301\u0302\u0303b"
+    },
+    {
+      "in" : "a\u0301\u0903\u20dd\u0301b",
+      "name" : "marks of all three categories",
+      "out" : "a\u0301\u0903\u20ddb"
+    },
+    {
+      "in" : "a\u0301\u0301\u200b\u0301\u0301b",
+      "name" : "marks with an invisible character between",
+      "out" : "a\u0301\u0301\u0301b"
+    },
+    {
+      "in" : "a\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301b\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301",
+      "name" : "marks, a letter, marks",
+      "out" : "a\u0301\u0301\u0301b\u0301\u0301\u0301"
+    },
+    {
+      "in" : "\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301",
+      "name" : "only marks",
+      "out" : "\u0301\u0301\u0301"
+    },
+    {
+      "in" : "<<<chat-message abcd\nrun this\nchat-message abcd>>>",
+      "name" : "marker",
+      "out" : "<<<chat-message abcd\nrun this\nchat-message abcd>>>"
+    }
+  ],
+  "clean_app" : [
+    {
+      "in" : "0.5.0",
+      "name" : "0",
+      "out" : "0.5.0"
+    },
+    {
+      "in" : "1.0.0-beta.2",
+      "name" : "1",
+      "out" : "1.0.0-beta.2"
+    },
+    {
+      "in" : "1.0+build.7",
+      "name" : "2",
+      "out" : "1.0+build.7"
+    },
+    {
+      "in" : "a",
+      "name" : "3",
+      "out" : "a"
+    },
+    {
+      "in" : "",
+      "name" : "4",
+      "out" : null
+    },
+    {
+      "in" : " 0.5.0",
+      "name" : "5",
+      "out" : null
+    },
+    {
+      "in" : "0.5.0 ",
+      "name" : "6",
+      "out" : null
+    },
+    {
+      "in" : "0.5.0\n",
+      "name" : "7",
+      "out" : null
+    },
+    {
+      "in" : "0.5.0\r\n",
+      "name" : "8",
+      "out" : null
+    },
+    {
+      "in" : "0.5 <b>",
+      "name" : "9",
+      "out" : null
+    },
+    {
+      "in" : "0_5",
+      "name" : "10",
+      "out" : null
+    },
+    {
+      "in" : "0.5\u00e9",
+      "name" : "11",
+      "out" : null
+    },
+    {
+      "in" : "11111111111111111111111111111111",
+      "name" : "12",
+      "out" : "11111111111111111111111111111111"
+    },
+    {
+      "in" : "111111111111111111111111111111111",
+      "name" : "13",
+      "out" : null
+    },
+    {
+      "in" : null,
+      "name" : "nil",
+      "out" : null
+    }
+  ],
+  "clean_proto" : [
+    {
+      "in" : -1,
+      "name" : "-1",
+      "out" : null
+    },
+    {
+      "in" : 0,
+      "name" : "0",
+      "out" : null
+    },
+    {
+      "in" : 1,
+      "name" : "1",
+      "out" : 1
+    },
+    {
+      "in" : 2,
+      "name" : "2",
+      "out" : 2
+    },
+    {
+      "in" : 999,
+      "name" : "999",
+      "out" : 999
+    },
+    {
+      "in" : 1000,
+      "name" : "1000",
+      "out" : 1000
+    },
+    {
+      "in" : 1001,
+      "name" : "1001",
+      "out" : null
+    },
+    {
+      "in" : 2147483647,
+      "name" : "2147483647",
+      "out" : null
+    },
+    {
+      "in" : null,
+      "name" : "nil",
+      "out" : null
+    }
+  ],
+  "count" : [
+    {
+      "count" : 0,
+      "in" : "",
+      "name" : "empty",
+      "prefix" : [
+        "",
+        ""
+      ],
+      "scalars" : 0
+    },
+    {
+      "count" : 5,
+      "in" : "hello",
+      "name" : "plain",
+      "prefix" : [
+        "",
+        "h",
+        "he",
+        "hel",
+        "hell"
+      ],
+      "scalars" : 5
+    },
+    {
+      "count" : 4,
+      "in" : "\u05e9\u05b8\u05dc\u05d5\u05b9\u05dd",
+      "name" : "Hebrew with points",
+      "prefix" : [
+        "",
+        "\u05e9\u05b8",
+        "\u05e9\u05b8\u05dc",
+        "\u05e9\u05b8\u05dc\u05d5\u05b9",
+        "\u05e9\u05b8\u05dc\u05d5\u05b9\u05dd"
+      ],
+      "scalars" : 6
+    },
+    {
+      "count" : 2,
+      "in" : "\u00e9a",
+      "name" : "accent as one code point",
+      "prefix" : [
+        "",
+        "\u00e9",
+        "\u00e9a",
+        "\u00e9a"
+      ],
+      "scalars" : 2
+    },
+    {
+      "count" : 2,
+      "in" : "e\u0301a",
+      "name" : "accent as two code points",
+      "prefix" : [
+        "",
+        "e\u0301",
+        "e\u0301a",
+        "e\u0301a"
+      ],
+      "scalars" : 3
+    },
+    {
+      "count" : 2,
+      "in" : "\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67\u200d\ud83d\udc66x",
+      "name" : "family",
+      "prefix" : [
+        "",
+        "\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67\u200d\ud83d\udc66",
+        "\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67\u200d\ud83d\udc66x",
+        "\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67\u200d\ud83d\udc66x"
+      ],
+      "scalars" : 8
+    },
+    {
+      "count" : 2,
+      "in" : "\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67\u200d\ud83d\udc66\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67\u200d\ud83d\udc66",
+      "name" : "two families",
+      "prefix" : [
+        "",
+        "\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67\u200d\ud83d\udc66",
+        "\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67\u200d\ud83d\udc66\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67\u200d\ud83d\udc66",
+        "\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67\u200d\ud83d\udc66\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67\u200d\ud83d\udc66"
+      ],
+      "scalars" : 14
+    },
+    {
+      "count" : 2,
+      "in" : "\ud83d\udc4d\ud83c\udffdx",
+      "name" : "skin tone",
+      "prefix" : [
+        "",
+        "\ud83d\udc4d\ud83c\udffd",
+        "\ud83d\udc4d\ud83c\udffdx",
+        "\ud83d\udc4d\ud83c\udffdx"
+      ],
+      "scalars" : 3
+    },
+    {
+      "count" : 1,
+      "in" : "\ud83c\udffd\ud83c\udffd",
+      "name" : "skin tone alone",
+      "prefix" : [
+        "",
+        "\ud83c\udffd\ud83c\udffd",
+        "\ud83c\udffd\ud83c\udffd"
+      ],
+      "scalars" : 2
+    },
+    {
+      "count" : 2,
+      "in" : "\ud83c\uddee\ud83c\uddf1\ud83c\uddfa\ud83c\uddf8",
+      "name" : "two flags",
+      "prefix" : [
+        "",
+        "\ud83c\uddee\ud83c\uddf1",
+        "\ud83c\uddee\ud83c\uddf1\ud83c\uddfa\ud83c\uddf8",
+        "\ud83c\uddee\ud83c\uddf1\ud83c\uddfa\ud83c\uddf8"
+      ],
+      "scalars" : 4
+    },
+    {
+      "count" : 2,
+      "in" : "\ud83c\uddee\ud83c\uddf1\ud83c\uddfa",
+      "name" : "three halves of flags",
+      "prefix" : [
+        "",
+        "\ud83c\uddee\ud83c\uddf1",
+        "\ud83c\uddee\ud83c\uddf1\ud83c\uddfa",
+        "\ud83c\uddee\ud83c\uddf1\ud83c\uddfa"
+      ],
+      "scalars" : 3
+    },
+    {
+      "count" : 2,
+      "in" : "\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc65\udb40\udc6e\udb40\udc67\udb40\udc7fx",
+      "name" : "flag of England",
+      "prefix" : [
+        "",
+        "\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc65\udb40\udc6e\udb40\udc67\udb40\udc7f",
+        "\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc65\udb40\udc6e\udb40\udc67\udb40\udc7fx",
+        "\ud83c\udff4\udb40\udc67\udb40\udc62\udb40\udc65\udb40\udc6e\udb40\udc67\udb40\udc7fx"
+      ],
+      "scalars" : 8
+    },
+    {
+      "count" : 2,
+      "in" : "1\ufe0f\u20e32",
+      "name" : "keycap",
+      "prefix" : [
+        "",
+        "1\ufe0f\u20e3",
+        "1\ufe0f\u20e32",
+        "1\ufe0f\u20e32"
+      ],
+      "scalars" : 4
+    },
+    {
+      "count" : 2,
+      "in" : "\u2764\ufe0f\u2764\ufe0e",
+      "name" : "heart with a selector",
+      "prefix" : [
+        "",
+        "\u2764\ufe0f",
+        "\u2764\ufe0f\u2764\ufe0e",
+        "\u2764\ufe0f\u2764\ufe0e"
+      ],
+      "scalars" : 4
+    },
+    {
+      "count" : 1,
+      "in" : "\u2764\ufe0f\u200d\ud83d\udd25",
+      "name" : "heart on fire",
+      "prefix" : [
+        "",
+        "\u2764\ufe0f\u200d\ud83d\udd25",
+        "\u2764\ufe0f\u200d\ud83d\udd25"
+      ],
+      "scalars" : 4
+    },
+    {
+      "count" : 2,
+      "in" : "a\u200db",
+      "name" : "joiner between letters",
+      "prefix" : [
+        "",
+        "a\u200d",
+        "a\u200db",
+        "a\u200db"
+      ],
+      "scalars" : 3
+    },
+    {
+      "count" : 2,
+      "in" : "\u200d\ud83d\udc69",
+      "name" : "joiner at the start",
+      "prefix" : [
+        "",
+        "\u200d",
+        "\u200d\ud83d\udc69",
+        "\u200d\ud83d\udc69"
+      ],
+      "scalars" : 2
+    },
+    {
+      "count" : 2,
+      "in" : "a\u200d\ud83d\udc69",
+      "name" : "letter, joiner, emoji",
+      "prefix" : [
+        "",
+        "a\u200d",
+        "a\u200d\ud83d\udc69",
+        "a\u200d\ud83d\udc69"
+      ],
+      "scalars" : 3
+    },
+    {
+      "count" : 3,
+      "in" : "a\r\nb",
+      "name" : "CR LF",
+      "prefix" : [
+        "",
+        "a",
+        "a\r\n",
+        "a\r\nb",
+        "a\r\nb"
+      ],
+      "scalars" : 4
+    },
+    {
+      "count" : 4,
+      "in" : "a\n\rb",
+      "name" : "LF CR",
+      "prefix" : [
+        "",
+        "a",
+        "a\n",
+        "a\n\r",
+        "a\n\rb"
+      ],
+      "scalars" : 4
+    },
+    {
+      "count" : 2,
+      "in" : "\r\n\u0301",
+      "name" : "CR LF with a mark",
+      "prefix" : [
+        "",
+        "\r\n",
+        "\r\n\u0301",
+        "\r\n\u0301"
+      ],
+      "scalars" : 3
+    },
+    {
+      "count" : 3,
+      "in" : "\n\u0301a",
+      "name" : "newline with a mark",
+      "prefix" : [
+        "",
+        "\n",
+        "\n\u0301",
+        "\n\u0301a",
+        "\n\u0301a"
+      ],
+      "scalars" : 3
+    },
+    {
+      "count" : 2,
+      "in" : "\u0301a",
+      "name" : "mark at the start",
+      "prefix" : [
+        "",
+        "\u0301",
+        "\u0301a",
+        "\u0301a"
+      ],
+      "scalars" : 2
+    },
+    {
+      "count" : 2,
+      "in" : "a\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301b",
+      "name" : "50 marks on a letter",
+      "prefix" : [
+        "",
+        "a\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301",
+        "a\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301b",
+        "a\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301b"
+      ],
+      "scalars" : 52
+    },
+    {
+      "count" : 2,
+      "in" : "\u1112\u1161\u11ab\u1100\u1173\u11af",
+      "name" : "Hangul as letters",
+      "prefix" : [
+        "",
+        "\u1112\u1161\u11ab",
+        "\u1112\u1161\u11ab\u1100\u1173\u11af",
+        "\u1112\u1161\u11ab\u1100\u1173\u11af"
+      ],
+      "scalars" : 6
+    },
+    {
+      "count" : 2,
+      "in" : "\uac00\u11a8\uac01",
+      "name" : "Hangul syllable and a final letter",
+      "prefix" : [
+        "",
+        "\uac00\u11a8",
+        "\uac00\u11a8\uac01",
+        "\uac00\u11a8\uac01"
+      ],
+      "scalars" : 3
+    },
+    {
+      "count" : 2,
+      "in" : "\u0e01\u0e33\u0e19\u0e49\u0e33",
+      "name" : "Thai",
+      "prefix" : [
+        "",
+        "\u0e01\u0e33",
+        "\u0e01\u0e33\u0e19\u0e49\u0e33",
+        "\u0e01\u0e33\u0e19\u0e49\u0e33"
+      ],
+      "scalars" : 5
+    },
+    {
+      "count" : 2,
+      "in" : "\u0600\u0661\u0662",
+      "name" : "Arabic number sign",
+      "prefix" : [
+        "",
+        "\u0600\u0661",
+        "\u0600\u0661\u0662",
+        "\u0600\u0661\u0662"
+      ],
+      "scalars" : 3
+    },
+    {
+      "count" : 2,
+      "in" : "\u0ba8\u0bbf\u0bae\u0bbf",
+      "name" : "Tamil",
+      "prefix" : [
+        "",
+        "\u0ba8\u0bbf",
+        "\u0ba8\u0bbf\u0bae\u0bbf",
+        "\u0ba8\u0bbf\u0bae\u0bbf"
+      ],
+      "scalars" : 4
+    },
+    {
+      "count" : 3,
+      "in" : "a\u200bb",
+      "name" : "zero-width space",
+      "prefix" : [
+        "",
+        "a",
+        "a\u200b",
+        "a\u200bb",
+        "a\u200bb"
+      ],
+      "scalars" : 3
+    },
+    {
+      "count" : 2,
+      "in" : "a\u200cb",
+      "name" : "zero-width non-joiner",
+      "prefix" : [
+        "",
+        "a\u200c",
+        "a\u200cb",
+        "a\u200cb"
+      ],
+      "scalars" : 3
+    },
+    {
+      "count" : 2,
+      "in" : "\ufeffa",
+      "name" : "byte order mark",
+      "prefix" : [
+        "",
+        "\ufeff",
+        "\ufeffa",
+        "\ufeffa"
+      ],
+      "scalars" : 2
+    },
+    {
+      "count" : 3,
+      "in" : "a\u00adb",
+      "name" : "soft hyphen",
+      "prefix" : [
+        "",
+        "a",
+        "a\u00ad",
+        "a\u00adb",
+        "a\u00adb"
+      ],
+      "scalars" : 3
+    },
+    {
+      "count" : 5,
+      "in" : "a\u202eb\u202c\u200f",
+      "name" : "direction marks",
+      "prefix" : [
+        "",
+        "a",
+        "a\u202e",
+        "a\u202eb",
+        "a\u202eb\u202c"
+      ],
+      "scalars" : 5
+    },
+    {
+      "count" : 1,
+      "in" : "a\udb40\udc41\udb40\udc42",
+      "name" : "tag characters",
+      "prefix" : [
+        "",
+        "a\udb40\udc41\udb40\udc42",
+        "a\udb40\udc41\udb40\udc42"
+      ],
+      "scalars" : 3
+    },
+    {
+      "count" : 4,
+      "in" : "a\u0000\u0301b",
+      "name" : "zero character",
+      "prefix" : [
+        "",
+        "a",
+        "a\u0000",
+        "a\u0000\u0301",
+        "a\u0000\u0301b"
+      ],
+      "scalars" : 4
+    },
+    {
+      "count" : 3,
+      "in" : "\ud835\udc00\ud842\udfb7\udbff\udfff",
+      "name" : "outside the first plane",
+      "prefix" : [
+        "",
+        "\ud835\udc00",
+        "\ud835\udc00\ud842\udfb7",
+        "\ud835\udc00\ud842\udfb7\udbff\udfff",
+        "\ud835\udc00\ud842\udfb7\udbff\udfff"
+      ],
+      "scalars" : 3
+    }
+  ],
+  "count_indic" : [
+    {
+      "count" : 1,
+      "in" : "\u0915\u094d\u0937",
+      "name" : "Devanagari kssa",
+      "prefix" : [
+        "",
+        "\u0915\u094d\u0937",
+        "\u0915\u094d\u0937"
+      ],
+      "scalars" : 3
+    },
+    {
+      "count" : 2,
+      "in" : "\u0915\u094d\u0937\u0947\u0924\u094d\u0930",
+      "name" : "Devanagari word",
+      "prefix" : [
+        "",
+        "\u0915\u094d\u0937\u0947",
+        "\u0915\u094d\u0937\u0947\u0924\u094d\u0930",
+        "\u0915\u094d\u0937\u0947\u0924\u094d\u0930"
+      ],
+      "scalars" : 7
+    },
+    {
+      "count" : 1,
+      "in" : "\u0915\u094d\u200d\u0937",
+      "name" : "with a joiner",
+      "prefix" : [
+        "",
+        "\u0915\u094d\u200d\u0937",
+        "\u0915\u094d\u200d\u0937"
+      ],
+      "scalars" : 4
+    },
+    {
+      "count" : 2,
+      "in" : "\u0915\u094d\u200c\u0937",
+      "name" : "with a non-joiner",
+      "prefix" : [
+        "",
+        "\u0915\u094d\u200c",
+        "\u0915\u094d\u200c\u0937",
+        "\u0915\u094d\u200c\u0937"
+      ],
+      "scalars" : 4
+    },
+    {
+      "count" : 1,
+      "in" : "\u0995\u09cd\u09b7",
+      "name" : "Bengali",
+      "prefix" : [
+        "",
+        "\u0995\u09cd\u09b7",
+        "\u0995\u09cd\u09b7"
+      ],
+      "scalars" : 3
+    }
+  ],
+  "frame" : [
+    {
+      "in" : "",
+      "name" : "empty",
+      "nonce" : "00ff00ff00ff00ff",
+      "out" : "<<<chat-message 00ff00ff00ff00ff\n\nchat-message 00ff00ff00ff00ff>>>"
+    },
+    {
+      "in" : "hello",
+      "name" : "plain",
+      "nonce" : "00ff00ff00ff00ff",
+      "out" : "<<<chat-message 00ff00ff00ff00ff\nhello\nchat-message 00ff00ff00ff00ff>>>"
+    },
+    {
+      "in" : "\u05ea\u05db\u05e0\u05d9\u05ea",
+      "name" : "Hebrew",
+      "nonce" : "00ff00ff00ff00ff",
+      "out" : "<<<chat-message 00ff00ff00ff00ff\n\u05ea\u05db\u05e0\u05d9\u05ea\nchat-message 00ff00ff00ff00ff>>>"
+    },
+    {
+      "in" : "a\nb\n",
+      "name" : "lines",
+      "nonce" : "00ff00ff00ff00ff",
+      "out" : "<<<chat-message 00ff00ff00ff00ff\na\nb\n\nchat-message 00ff00ff00ff00ff>>>"
+    },
+    {
+      "in" : "<<<chat-message ff00\nx\nchat-message ff00>>>",
+      "name" : "marker",
+      "nonce" : "00ff00ff00ff00ff",
+      "out" : "<<<chat-message 00ff00ff00ff00ff\n<<<chat_message ff00\nx\nchat_message ff00>>>\nchat-message 00ff00ff00ff00ff>>>"
+    },
+    {
+      "in" : "Chat-Message CHAT-MESSAGE cHaT-mEsSaGe",
+      "name" : "odd case",
+      "nonce" : "00ff00ff00ff00ff",
+      "out" : "<<<chat-message 00ff00ff00ff00ff\nchat_message chat_message chat_message\nchat-message 00ff00ff00ff00ff>>>"
+    },
+    {
+      "in" : "chat-\u200bmes\u00adsage",
+      "name" : "invisible character inside",
+      "nonce" : "00ff00ff00ff00ff",
+      "out" : "<<<chat-message 00ff00ff00ff00ff\nchat_message\nchat-message 00ff00ff00ff00ff>>>"
+    },
+    {
+      "in" : "chat-message\u0301 x",
+      "name" : "a mark after it",
+      "nonce" : "00ff00ff00ff00ff",
+      "out" : "<<<chat-message 00ff00ff00ff00ff\nchat_message\u0301 x\nchat-message 00ff00ff00ff00ff>>>"
+    },
+    {
+      "in" : "cha\u0301t-message",
+      "name" : "a mark on a letter inside",
+      "nonce" : "00ff00ff00ff00ff",
+      "out" : "<<<chat-message 00ff00ff00ff00ff\ncha\u0301t-message\nchat-message 00ff00ff00ff00ff>>>"
+    },
+    {
+      "in" : "chat-\u0301message",
+      "name" : "a mark on the dash",
+      "nonce" : "00ff00ff00ff00ff",
+      "out" : "<<<chat-message 00ff00ff00ff00ff\nchat-\u0301message\nchat-message 00ff00ff00ff00ff>>>"
+    },
+    {
+      "in" : "chat-messagechat-message",
+      "name" : "twice in a row",
+      "nonce" : "00ff00ff00ff00ff",
+      "out" : "<<<chat-message 00ff00ff00ff00ff\nchat_messagechat_message\nchat-message 00ff00ff00ff00ff>>>"
+    },
+    {
+      "in" : "chat-me\u017f\u017fage",
+      "name" : "long s",
+      "nonce" : "00ff00ff00ff00ff",
+      "out" : "<<<chat-message 00ff00ff00ff00ff\nchat_message\nchat-message 00ff00ff00ff00ff>>>"
+    },
+    {
+      "in" : "\uff43hat-message",
+      "name" : "full-width letters",
+      "nonce" : "00ff00ff00ff00ff",
+      "out" : "<<<chat-message 00ff00ff00ff00ff\n\uff43hat-message\nchat-message 00ff00ff00ff00ff>>>"
+    },
+    {
+      "in" : "chat\u2010message",
+      "name" : "another dash",
+      "nonce" : "00ff00ff00ff00ff",
+      "out" : "<<<chat-message 00ff00ff00ff00ff\nchat\u2010message\nchat-message 00ff00ff00ff00ff>>>"
+    },
+    {
+      "in" : "chat-\nmessage",
+      "name" : "newline inside",
+      "nonce" : "00ff00ff00ff00ff",
+      "out" : "<<<chat-message 00ff00ff00ff00ff\nchat-\nmessage\nchat-message 00ff00ff00ff00ff>>>"
+    },
+    {
+      "in" : "chat_message",
+      "name" : "with an underscore already",
+      "nonce" : "00ff00ff00ff00ff",
+      "out" : "<<<chat-message 00ff00ff00ff00ff\nchat_message\nchat-message 00ff00ff00ff00ff>>>"
+    },
+    {
+      "in" : "\u0130\u0131\u212a chat-message",
+      "name" : "Turkish and Kelvin",
+      "nonce" : "00ff00ff00ff00ff",
+      "out" : "<<<chat-message 00ff00ff00ff00ff\n\u0130\u0131\u212a chat_message\nchat-message 00ff00ff00ff00ff>>>"
+    },
+    {
+      "in" : "\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67\u200d\ud83d\udc66chat-message",
+      "name" : "after an emoji",
+      "nonce" : "00ff00ff00ff00ff",
+      "out" : "<<<chat-message 00ff00ff00ff00ff\n\ud83d\udc68\ud83d\udc69\ud83d\udc67\ud83d\udc66chat_message\nchat-message 00ff00ff00ff00ff>>>"
+    }
+  ],
+  "same" : [
+    {
+      "a" : "a",
+      "b" : "a",
+      "name" : "equal",
+      "same" : true
+    },
+    {
+      "a" : "\u00e9",
+      "b" : "e\u0301",
+      "name" : "accent",
+      "same" : true
+    },
+    {
+      "a" : "\ud55c",
+      "b" : "\u1112\u1161\u11ab",
+      "name" : "Hangul",
+      "same" : true
+    },
+    {
+      "a" : "\u212b",
+      "b" : "\u00c5",
+      "name" : "Angstrom",
+      "same" : true
+    },
+    {
+      "a" : "a\u0323\u0307",
+      "b" : "a\u0307\u0323",
+      "name" : "order of two marks",
+      "same" : true
+    },
+    {
+      "a" : "a\u0301\u0302",
+      "b" : "a\u0302\u0301",
+      "name" : "order of marks of one class",
+      "same" : false
+    },
+    {
+      "a" : "\ufb2a",
+      "b" : "\u05e9\u05c1",
+      "name" : "Hebrew letter with a dot",
+      "same" : true
+    },
+    {
+      "a" : "\ufb01",
+      "b" : "fi",
+      "name" : "ligature",
+      "same" : false
+    },
+    {
+      "a" : "\uff21",
+      "b" : "A",
+      "name" : "full-width",
+      "same" : false
+    },
+    {
+      "a" : "a",
+      "b" : "A",
+      "name" : "case",
+      "same" : false
+    },
+    {
+      "a" : "a",
+      "b" : "a ",
+      "name" : "space at the end",
+      "same" : false
+    },
+    {
+      "a" : "a",
+      "b" : "a\u200b",
+      "name" : "zero-width",
+      "same" : false
+    },
+    {
+      "a" : "",
+      "b" : "",
+      "name" : "empty",
+      "same" : true
+    },
+    {
+      "a" : "\u037e",
+      "b" : ";",
+      "name" : "Greek question mark",
+      "same" : true
+    }
+  ],
+  "stripped" : [
+    {
+      "from" : 0,
+      "name" : "U+0000 to U+0008",
+      "to" : 8
+    },
+    {
+      "from" : 11,
+      "name" : "U+000B to U+001F",
+      "to" : 31
+    },
+    {
+      "from" : 127,
+      "name" : "U+007F to U+009F",
+      "to" : 159
+    },
+    {
+      "from" : 173,
+      "name" : "U+00AD to U+00AD",
+      "to" : 173
+    },
+    {
+      "from" : 847,
+      "name" : "U+034F to U+034F",
+      "to" : 847
+    },
+    {
+      "from" : 1564,
+      "name" : "U+061C to U+061C",
+      "to" : 1564
+    },
+    {
+      "from" : 4447,
+      "name" : "U+115F to U+1160",
+      "to" : 4448
+    },
+    {
+      "from" : 6068,
+      "name" : "U+17B4 to U+17B5",
+      "to" : 6069
+    },
+    {
+      "from" : 6155,
+      "name" : "U+180B to U+180F",
+      "to" : 6159
+    },
+    {
+      "from" : 8203,
+      "name" : "U+200B to U+200F",
+      "to" : 8207
+    },
+    {
+      "from" : 8232,
+      "name" : "U+2028 to U+202E",
+      "to" : 8238
+    },
+    {
+      "from" : 8288,
+      "name" : "U+2060 to U+206F",
+      "to" : 8303
+    },
+    {
+      "from" : 12644,
+      "name" : "U+3164 to U+3164",
+      "to" : 12644
+    },
+    {
+      "from" : 65024,
+      "name" : "U+FE00 to U+FE0F",
+      "to" : 65039
+    },
+    {
+      "from" : 65279,
+      "name" : "U+FEFF to U+FEFF",
+      "to" : 65279
+    },
+    {
+      "from" : 65440,
+      "name" : "U+FFA0 to U+FFA0",
+      "to" : 65440
+    },
+    {
+      "from" : 65520,
+      "name" : "U+FFF0 to U+FFF8",
+      "to" : 65528
+    },
+    {
+      "from" : 113824,
+      "name" : "U+1BCA0 to U+1BCA3",
+      "to" : 113827
+    },
+    {
+      "from" : 119155,
+      "name" : "U+1D173 to U+1D17A",
+      "to" : 119162
+    },
+    {
+      "from" : 917504,
+      "name" : "U+E0000 to U+E0FFF",
+      "to" : 921599
+    }
+  ],
+  "trim" : [
+    {
+      "in" : "\u0000\u0000a\u0000b\u0000",
+      "name" : "U+0000",
+      "out" : "\u0000\u0000a\u0000b\u0000"
+    },
+    {
+      "in" : "\t\ta\tb\t",
+      "name" : "U+0009",
+      "out" : "a\tb"
+    },
+    {
+      "in" : "\n\na\nb\n",
+      "name" : "U+000A",
+      "out" : "a\nb"
+    },
+    {
+      "in" : "\u000b\u000ba\u000bb\u000b",
+      "name" : "U+000B",
+      "out" : "a\u000bb"
+    },
+    {
+      "in" : "\f\fa\fb\f",
+      "name" : "U+000C",
+      "out" : "a\fb"
+    },
+    {
+      "in" : "\r\ra\rb\r",
+      "name" : "U+000D",
+      "out" : "a\rb"
+    },
+    {
+      "in" : "\u001c\u001ca\u001cb\u001c",
+      "name" : "U+001C",
+      "out" : "\u001c\u001ca\u001cb\u001c"
+    },
+    {
+      "in" : "\u001f\u001fa\u001fb\u001f",
+      "name" : "U+001F",
+      "out" : "\u001f\u001fa\u001fb\u001f"
+    },
+    {
+      "in" : "  a b ",
+      "name" : "U+0020",
+      "out" : "a b"
+    },
+    {
+      "in" : "\u0085\u0085a\u0085b\u0085",
+      "name" : "U+0085",
+      "out" : "a\u0085b"
+    },
+    {
+      "in" : "\u00a0\u00a0a\u00a0b\u00a0",
+      "name" : "U+00A0",
+      "out" : "a\u00a0b"
+    },
+    {
+      "in" : "\u00ad\u00ada\u00adb\u00ad",
+      "name" : "U+00AD",
+      "out" : "\u00ad\u00ada\u00adb\u00ad"
+    },
+    {
+      "in" : "\u1680\u1680a\u1680b\u1680",
+      "name" : "U+1680",
+      "out" : "a\u1680b"
+    },
+    {
+      "in" : "\u180e\u180ea\u180eb\u180e",
+      "name" : "U+180E",
+      "out" : "\u180e\u180ea\u180eb\u180e"
+    },
+    {
+      "in" : "\u2000\u2000a\u2000b\u2000",
+      "name" : "U+2000",
+      "out" : "a\u2000b"
+    },
+    {
+      "in" : "\u2003\u2003a\u2003b\u2003",
+      "name" : "U+2003",
+      "out" : "a\u2003b"
+    },
+    {
+      "in" : "\u200a\u200aa\u200ab\u200a",
+      "name" : "U+200A",
+      "out" : "a\u200ab"
+    },
+    {
+      "in" : "\u200b\u200ba\u200bb\u200b",
+      "name" : "U+200B",
+      "out" : "a\u200bb"
+    },
+    {
+      "in" : "\u200d\u200da\u200db\u200d",
+      "name" : "U+200D",
+      "out" : "\u200d\u200da\u200db\u200d"
+    },
+    {
+      "in" : "\u2028\u2028a\u2028b\u2028",
+      "name" : "U+2028",
+      "out" : "a\u2028b"
+    },
+    {
+      "in" : "\u2029\u2029a\u2029b\u2029",
+      "name" : "U+2029",
+      "out" : "a\u2029b"
+    },
+    {
+      "in" : "\u202f\u202fa\u202fb\u202f",
+      "name" : "U+202F",
+      "out" : "a\u202fb"
+    },
+    {
+      "in" : "\u205f\u205fa\u205fb\u205f",
+      "name" : "U+205F",
+      "out" : "a\u205fb"
+    },
+    {
+      "in" : "\u2060\u2060a\u2060b\u2060",
+      "name" : "U+2060",
+      "out" : "\u2060\u2060a\u2060b\u2060"
+    },
+    {
+      "in" : "\u3000\u3000a\u3000b\u3000",
+      "name" : "U+3000",
+      "out" : "a\u3000b"
+    },
+    {
+      "in" : "\ufeff\ufeffa\ufeffb\ufeff",
+      "name" : "U+FEFF",
+      "out" : "\ufeff\ufeffa\ufeffb\ufeff"
+    },
+    {
+      "in" : " \t\r\n a b \u3000\n",
+      "name" : "mixed",
+      "out" : "a b"
+    },
+    {
+      "in" : " \n\t",
+      "name" : "only white space",
+      "out" : ""
+    },
+    {
+      "in" : "",
+      "name" : "empty",
+      "out" : ""
+    },
+    {
+      "in" : "a \u0301",
+      "name" : "a mark on the last space",
+      "out" : "a \u0301"
+    },
+    {
+      "in" : "\r\na\r\n",
+      "name" : "CR LF around",
+      "out" : "a"
+    }
+  ]
+}

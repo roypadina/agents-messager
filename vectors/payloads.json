@@ -1,0 +1,1805 @@
+{
+  "broken" : [
+    {
+      "json" : "{\"av\":\"0.5.0\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"hologram\",\"mpv\":1,\"pv\":2,\"ts\":1800000000000}",
+      "name" : "unknown kind",
+      "result" : "does not decode"
+    },
+    {
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"MSG\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "kind in capitals",
+      "result" : "does not decode"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pairRequest\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "Swift name of a kind",
+      "result" : "does not decode"
+    },
+    {
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "empty kind",
+      "result" : "does not decode"
+    },
+    {
+      "json" : "{\"kind\":\"name\",\"name\":\"Dana\",\"ts\":1800000000000}",
+      "name" : "id missing",
+      "result" : "does not decode"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"name\",\"name\":\"Dana\"}",
+      "name" : "ts missing",
+      "result" : "does not decode"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"name\":\"Dana\",\"ts\":1800000000000}",
+      "name" : "kind missing",
+      "result" : "does not decode"
+    },
+    {
+      "json" : "{\"id\":null,\"kind\":\"name\",\"name\":\"Dana\",\"ts\":1800000000000}",
+      "name" : "id null",
+      "result" : "does not decode"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":null,\"name\":\"Dana\",\"ts\":1800000000000}",
+      "name" : "kind null",
+      "result" : "does not decode"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"name\",\"name\":\"Dana\",\"ts\":\"1800000000000\"}",
+      "name" : "ts as text",
+      "result" : "does not decode"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"name\",\"name\":\"Dana\",\"ts\":true}",
+      "name" : "ts true",
+      "result" : "does not decode"
+    },
+    {
+      "json" : "{\"id\":5,\"kind\":\"name\",\"name\":\"Dana\",\"ts\":1800000000000}",
+      "name" : "id a number",
+      "result" : "does not decode"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":1,\"name\":\"Dana\",\"ts\":1800000000000}",
+      "name" : "kind a number",
+      "result" : "does not decode"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"name\",\"name\":5,\"ts\":1800000000000}",
+      "name" : "name a number",
+      "result" : "does not decode"
+    },
+    {
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":[\"a\"],\"ts\":1800000000000}",
+      "name" : "text a list",
+      "result" : "does not decode"
+    },
+    {
+      "json" : "{\"agent\":\"claude\",\"chat\":\"x\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "chat as text",
+      "result" : "does not decode"
+    },
+    {
+      "json" : "{\"agent\":\"claude\",\"chat\":[{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"}],\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "chat a list",
+      "result" : "does not decode"
+    },
+    {
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "members as text",
+      "result" : "does not decode"
+    },
+    {
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",5],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "a number in members",
+      "result" : "does not decode"
+    },
+    {
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",null],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "null in members",
+      "result" : "does not decode"
+    },
+    {
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"rc\":\"true\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "rc as text",
+      "result" : "does not decode"
+    },
+    {
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"rc\":1,\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "rc 1",
+      "result" : "does not decode"
+    },
+    {
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"pv\":\"2\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "pv as text",
+      "result" : "does not decode"
+    },
+    {
+      "json" : "{\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"ids\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"receipt\",\"ts\":1800000000000}",
+      "name" : "ids as text",
+      "result" : "does not decode"
+    },
+    {
+      "json" : "{\"agent\":\"claude\",\"av\":5,\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "av a number",
+      "result" : "does not decode"
+    },
+    {
+      "json" : "{\"ask\":0,\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"name\",\"name\":\"Dana\",\"ts\":1800000000000}",
+      "name" : "ask 0",
+      "result" : "does not decode"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"name\",\"name\":\"Dana\",\"token\":5,\"ts\":1800000000000}",
+      "name" : "a wrong type in a field of another kind",
+      "result" : "does not decode"
+    },
+    {
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "chat without id",
+      "result" : "does not decode"
+    },
+    {
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "chat without salt",
+      "result" : "does not decode"
+    },
+    {
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "chat without members",
+      "result" : "does not decode"
+    },
+    {
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "chat without title",
+      "result" : "does not decode"
+    },
+    {
+      "json" : "",
+      "name" : "empty",
+      "result" : "does not decode"
+    },
+    {
+      "json" : "null",
+      "name" : "null",
+      "result" : "does not decode"
+    },
+    {
+      "json" : "[{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"name\",\"name\":\"Dana\",\"ts\":1800000000000}]",
+      "name" : "a list",
+      "result" : "does not decode"
+    },
+    {
+      "json" : "\"msg\"",
+      "name" : "a text",
+      "result" : "does not decode"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"name\",\"name\":\"Dana\",\"ts\":1800000000000",
+      "name" : "cut",
+      "result" : "does not decode"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"name\",\"name\":\"Dana\",\"ts\":1800000000000}x",
+      "name" : "text after it",
+      "result" : "does not decode"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"name\",\"name\":\"Dana\",\"ts\":1800000000000}{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"name\",\"name\":\"Dana\",\"ts\":1800000000000}",
+      "name" : "two objects",
+      "result" : "does not decode"
+    },
+    {
+      "json" : "{'id':'Ya77ymxdPfGW5nIzlupm8A','kind':'name','name':'Dana','ts':1800000000000}",
+      "name" : "single quotes",
+      "result" : "does not decode"
+    },
+    {
+      "json" : "/* */{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"name\",\"name\":\"Dana\",\"ts\":1800000000000}",
+      "name" : "a comment",
+      "result" : "does not decode"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"name\",\"name\":\"Dana\",\"ts\":1.5}",
+      "name" : "ts 1.5",
+      "result" : "does not decode"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"name\",\"name\":\"Dana\",\"ts\":9223372036854775808}",
+      "name" : "ts too large",
+      "result" : "does not decode"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"name\",\"name\":\"Da\nna\",\"ts\":1800000000000}",
+      "name" : "a newline inside a text",
+      "result" : "does not decode"
+    },
+    {
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"pv\":9223372036854775808,\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "pv more than 64 bits",
+      "result" : "does not decode"
+    },
+    {
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"a\\ud83db\",\"ts\":1800000000000}",
+      "name" : "half of a surrogate pair",
+      "result" : "does not decode"
+    },
+    {
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"a\\ude00\",\"ts\":1800000000000}",
+      "name" : "the other half",
+      "result" : "does not decode"
+    },
+    {
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"\\x41\",\"ts\":1800000000000}",
+      "name" : "unknown escape",
+      "result" : "does not decode"
+    },
+    {
+      "json" : "{\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"ids\":[\"Ya77ymxdPfGW5nIzlupm8A\",null],\"kind\":\"receipt\",\"ts\":1800000000000}",
+      "name" : "null in ids",
+      "result" : "does not decode"
+    }
+  ],
+  "invalid" : [
+    {
+      "json" : "{\"agent\":\"claude\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "msg without chat",
+      "result" : "missing chat"
+    },
+    {
+      "json" : "{\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "msg without agent",
+      "result" : "agent"
+    },
+    {
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"ts\":1800000000000}",
+      "name" : "msg without text",
+      "result" : "text"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"left\",\"reason\":\"removed\",\"ts\":1800000000000}",
+      "name" : "left without chat",
+      "result" : "missing chat"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"ids\":[\"Ya77ymxdPfGW5nIzlupm8A\"],\"kind\":\"receipt\",\"ts\":1800000000000}",
+      "name" : "receipt without chat",
+      "result" : "missing chat"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"rename\",\"text\":\"x\",\"ts\":1800000000000}",
+      "name" : "rename without chat",
+      "result" : "missing chat"
+    },
+    {
+      "json" : "{\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"left\",\"ts\":1800000000000}",
+      "name" : "left without reason",
+      "result" : "reason"
+    },
+    {
+      "json" : "{\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"left\",\"reason\":\"used\",\"ts\":1800000000000}",
+      "name" : "left with a reason of pair-reject",
+      "result" : "reason"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-reject\",\"reason\":\"terminated\",\"ts\":1800000000000}",
+      "name" : "pair-reject with a reason of left",
+      "result" : "reason"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-reject\",\"ts\":1800000000000}",
+      "name" : "pair-reject without reason",
+      "result" : "reason"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-reject\",\"reason\":\"Used\",\"ts\":1800000000000}",
+      "name" : "reason in capitals",
+      "result" : "reason"
+    },
+    {
+      "json" : "{\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"receipt\",\"ts\":1800000000000}",
+      "name" : "receipt without ids",
+      "result" : "ids"
+    },
+    {
+      "json" : "{\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"rename\",\"ts\":1800000000000}",
+      "name" : "rename without text",
+      "result" : "text"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"name\",\"ts\":1800000000000}",
+      "name" : "name without name",
+      "result" : "name"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-accept\",\"name\":\"Dana\",\"ts\":1800000000000}",
+      "name" : "pair-accept without t and token",
+      "result" : "token"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-accept\",\"t\":\"Ya77ymxdPfGW5nIzlupm8JWBmyC4kNva11LSb1q4eHs\",\"ts\":1800000000000}",
+      "name" : "pair-accept without name",
+      "result" : "name"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "pair-request without invite",
+      "result" : "invite"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "pair-request without box",
+      "result" : "box"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "pair-request without name",
+      "result" : "name"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "pair-request without relay",
+      "result" : "relay"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"ts\":1800000000000}",
+      "name" : "pair-request without token",
+      "result" : "token"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "pair-request without nonce",
+      "result" : "nonce"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "pair-request without k",
+      "result" : "invite"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-reveal\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "pair-reveal without nonce",
+      "result" : "nonce"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-reveal\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"ts\":1800000000000}",
+      "name" : "pair-reveal without token",
+      "result" : "token"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "invite, protocol 1, in capitals",
+      "result" : "invite"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"a b\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "invite with a space",
+      "result" : "invite"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"http://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "relay without https",
+      "result" : "relay"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example/x\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "relay with a path",
+      "result" : "relay"
+    },
+    {
+      "json" : "{\"agent\":\"Claude\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "agent with a capital",
+      "result" : "agent"
+    },
+    {
+      "json" : "{\"agent\":\"a b\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "agent with a space",
+      "result" : "agent"
+    },
+    {
+      "json" : "{\"agent\":\"cl\u0430ude\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "agent with another script's letter",
+      "result" : "agent"
+    },
+    {
+      "json" : "{\"agent\":\"claude\u0661\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "agent with an Arabic digit",
+      "result" : "agent"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa.\",\"ts\":1800000000000}",
+      "name" : "token with a dot",
+      "result" : "token"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A==\",\"kind\":\"name\",\"name\":\"Dana\",\"ts\":1800000000000}",
+      "name" : "id with padding",
+      "result" : "id"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8_\",\"kind\":\"name\",\"name\":\"Dana\",\"ts\":1800000000000}",
+      "name" : "id with a stray bit",
+      "result" : "id"
+    },
+    {
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Other\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "another title than the id",
+      "result" : "chat id mismatch"
+    },
+    {
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"P289-K65N-BPN2-DWQ7\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"cafe\u0301\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "title spelled with the other accent",
+      "result" : "chat id mismatch"
+    },
+    {
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"C6HW8CQPQ7D2NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "chat id without dashes",
+      "result" : "chat id mismatch"
+    },
+    {
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"c6hw-8cqp-q7d2-nmzr\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "chat id in lower case",
+      "result" : "chat id mismatch"
+    },
+    {
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "no members",
+      "result" : "members"
+    },
+    {
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "1 member",
+      "result" : "members"
+    },
+    {
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\",\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "3 members",
+      "result" : "members"
+    },
+    {
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "the same member twice",
+      "result" : "members"
+    },
+    {
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"Ey1-ryfLReTSbRbwvG-fZdEoaoe5ocWlqapzvC7CygI\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "another member",
+      "result" : "chat id mismatch"
+    },
+    {
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"Ya77ymxdPfGW5nIzlupm8JWBmyC4kNva11LSb1q4eA\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "member of 31 bytes",
+      "result" : "members"
+    },
+    {
+      "json" : "{\"id\":\"x\",\"kind\":\"msg\",\"ts\":1800000000000}",
+      "name" : "two things wrong: the id comes first",
+      "result" : "id"
+    }
+  ],
+  "json_odd" : [
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"name\",\"name\":\"Dana\",\"ts\":2.0}",
+      "name" : "ts 2.0",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"name\",\"name\":\"Dana\",\"ts\":1e3}",
+      "name" : "ts 1e3",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"name\",\"name\":\"Dana\",\"ts\":-0}",
+      "name" : "ts -0",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"pv\":2.0,\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "pv 2.0",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"pv\":3000000000,\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "pv more than 32 bits",
+      "result" : "valid"
+    },
+    {
+      "json" : "\ufeff{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"name\",\"name\":\"Dana\",\"ts\":1800000000000}",
+      "name" : "byte order mark in front",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"name\",\"name\":\"Dana\",\"name\":\"\",\"ts\":1800000000000}",
+      "name" : "the same field twice",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"name\",\"name\":\"Dana\",\"ts\":1800000000000,}",
+      "name" : "comma at the end",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\",],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"ids\":[\"Ya77ymxdPfGW5nIzlupm8A\",],\"kind\":\"receipt\",\"ts\":1800000000000}",
+      "name" : "comma at the end of the lists",
+      "result" : "valid"
+    }
+  ],
+  "kinds" : [
+    {
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "msg minimal",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"agent\":\"claude-2\",\"av\":\"0.5.0\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"mpv\":1,\"pv\":2,\"rc\":true,\"text\":\"\u05ea\u05db\u05e0\u05d9\u05ea \ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67\u200d\ud83d\udc66\\n\\\"/\\\\\",\"ts\":1800000000000}",
+      "name" : "msg full",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"\",\"ts\":1800000000000}",
+      "name" : "msg, empty text",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"left\",\"reason\":\"terminated\",\"ts\":1800000000000}",
+      "name" : "left minimal",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"av\":\"0.5.0\",\"chat\":{\"id\":\"67WG-HCYX-5TCZ-E4DK\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"\u05ea\u05db\u05e0\u05d9\u05ea\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"left\",\"mpv\":1,\"pv\":2,\"reason\":\"declined\",\"ts\":1800000000000}",
+      "name" : "left full",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"left\",\"reason\":\"removed\",\"ts\":1800000000000}",
+      "name" : "left, removed",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "pair-request, protocol 1",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "pair-request minimal",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"av\":\"0.5.0\",\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"mpv\":1,\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"pv\":2,\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "pair-request full",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-accept\",\"name\":\"Dana\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "pair-accept, protocol 1",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-accept\",\"name\":\"Dana\",\"t\":\"Ya77ymxdPfGW5nIzlupm8JWBmyC4kNva11LSb1q4eHs\",\"ts\":1800000000000}",
+      "name" : "pair-accept minimal",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"av\":\"0.5.0\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-accept\",\"mpv\":1,\"name\":\"\u05ea\u05db\u05e0\u05d9\u05ea\",\"pv\":2,\"t\":\"Ya77ymxdPfGW5nIzlupm8JWBmyC4kNva11LSb1q4eHs\",\"token\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "pair-accept full",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-reveal\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"token\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "pair-reveal minimal",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"av\":\"0.5.0\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-reveal\",\"mpv\":1,\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"pv\":2,\"token\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "pair-reveal full",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-reject\",\"reason\":\"used\",\"ts\":1800000000000}",
+      "name" : "pair-reject minimal",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"av\":\"0.5.0\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-reject\",\"mpv\":1,\"pv\":2,\"reason\":\"mismatch\",\"t\":\"Ya77ymxdPfGW5nIzlupm8JWBmyC4kNva11LSb1q4eHs\",\"ts\":1800000000000}",
+      "name" : "pair-reject full",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-reject\",\"reason\":\"declined\",\"ts\":1800000000000}",
+      "name" : "pair-reject, declined",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-reject\",\"reason\":\"conflict\",\"ts\":1800000000000}",
+      "name" : "pair-reject, conflict",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-reject\",\"reason\":\"cancelled\",\"ts\":1800000000000}",
+      "name" : "pair-reject, cancelled",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"name\",\"name\":\"Dana\",\"ts\":1800000000000}",
+      "name" : "name minimal",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"ask\":true,\"av\":\"0.5.0\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"name\",\"mpv\":1,\"name\":\"Dana\",\"pv\":2,\"ts\":1800000000000}",
+      "name" : "name full",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"ids\":[\"Ya77ymxdPfGW5nIzlupm8A\"],\"kind\":\"receipt\",\"ts\":1800000000000}",
+      "name" : "receipt minimal",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"av\":\"0.5.0\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"ids\":[\"d_8_F6OOIwVp8lmEUhYOfg\",\"20HyuWHdRP9tt4Bia09cNw\",\"UBEjqtlLZVVfYI_AzXG05A\"],\"kind\":\"receipt\",\"mpv\":1,\"pv\":2,\"ts\":1800000000000}",
+      "name" : "receipt full",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"rename\",\"text\":\"New\",\"ts\":1800000000000}",
+      "name" : "rename minimal",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"av\":\"0.5.0\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"rename\",\"mpv\":1,\"pv\":2,\"text\":\"\u05ea\u05db\u05e0\u05d9\u05ea 2\",\"ts\":1800000000000}",
+      "name" : "rename full",
+      "result" : "valid"
+    }
+  ],
+  "limits" : [
+    {
+      "fill_times" : 200,
+      "fill_unit" : "a",
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"1GZC-RZS6-THKY-37DT\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"@FILL@\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "title: 200 letters",
+      "result" : "valid"
+    },
+    {
+      "fill_times" : 200,
+      "fill_unit" : "a",
+      "json" : "{\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"rename\",\"text\":\"@FILL@\",\"ts\":1800000000000}",
+      "name" : "new title: 200 letters",
+      "result" : "valid"
+    },
+    {
+      "fill_times" : 201,
+      "fill_unit" : "a",
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"TV9T-C4RG-10NA-JW1H\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"@FILL@\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "title: 201 letters",
+      "result" : "title length"
+    },
+    {
+      "fill_times" : 201,
+      "fill_unit" : "a",
+      "json" : "{\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"rename\",\"text\":\"@FILL@\",\"ts\":1800000000000}",
+      "name" : "new title: 201 letters",
+      "result" : "text"
+    },
+    {
+      "fill_times" : 200,
+      "fill_unit" : "\ud83d\ude00",
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"TCPG-DVWW-FJCY-XSVG\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"@FILL@\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "title: 200 4-byte emoji",
+      "result" : "valid"
+    },
+    {
+      "fill_times" : 200,
+      "fill_unit" : "\ud83d\ude00",
+      "json" : "{\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"rename\",\"text\":\"@FILL@\",\"ts\":1800000000000}",
+      "name" : "new title: 200 4-byte emoji",
+      "result" : "valid"
+    },
+    {
+      "fill_times" : 201,
+      "fill_unit" : "\ud83d\ude00",
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"SMM6-C1EV-CJT0-XWG2\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"@FILL@\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "title: 201 4-byte emoji",
+      "result" : "title length"
+    },
+    {
+      "fill_times" : 201,
+      "fill_unit" : "\ud83d\ude00",
+      "json" : "{\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"rename\",\"text\":\"@FILL@\",\"ts\":1800000000000}",
+      "name" : "new title: 201 4-byte emoji",
+      "result" : "text"
+    },
+    {
+      "fill_times" : 32,
+      "fill_unit" : "\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67\u200d\ud83d\udc66",
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"602H-R02C-KGNF-EM6V\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"@FILL@\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "title: 32 families",
+      "result" : "valid"
+    },
+    {
+      "fill_times" : 32,
+      "fill_unit" : "\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67\u200d\ud83d\udc66",
+      "json" : "{\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"rename\",\"text\":\"@FILL@\",\"ts\":1800000000000}",
+      "name" : "new title: 32 families",
+      "result" : "valid"
+    },
+    {
+      "fill_times" : 33,
+      "fill_unit" : "\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67\u200d\ud83d\udc66",
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"X917-GGDN-DP2F-11KE\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"@FILL@\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "title: 33 families",
+      "result" : "title length"
+    },
+    {
+      "fill_times" : 33,
+      "fill_unit" : "\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67\u200d\ud83d\udc66",
+      "json" : "{\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"rename\",\"text\":\"@FILL@\",\"ts\":1800000000000}",
+      "name" : "new title: 33 families",
+      "result" : "text"
+    },
+    {
+      "fill_times" : 200,
+      "fill_unit" : "e\u0301",
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"THN8-7EVV-RNH7-XC24\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"@FILL@\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "title: 200 accents as two code points",
+      "result" : "valid"
+    },
+    {
+      "fill_times" : 200,
+      "fill_unit" : "e\u0301",
+      "json" : "{\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"rename\",\"text\":\"@FILL@\",\"ts\":1800000000000}",
+      "name" : "new title: 200 accents as two code points",
+      "result" : "valid"
+    },
+    {
+      "fill_times" : 201,
+      "fill_unit" : "e\u0301",
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"0RRA-AQ9G-EXPG-6C3V\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"@FILL@\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "title: 201 accents as two code points",
+      "result" : "title length"
+    },
+    {
+      "fill_times" : 201,
+      "fill_unit" : "e\u0301",
+      "json" : "{\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"rename\",\"text\":\"@FILL@\",\"ts\":1800000000000}",
+      "name" : "new title: 201 accents as two code points",
+      "result" : "text"
+    },
+    {
+      "fill_times" : 200,
+      "fill_unit" : "\u05d0",
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"62PS-C88Q-RDBC-64M3\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"@FILL@\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "title: 200 Hebrew letters",
+      "result" : "valid"
+    },
+    {
+      "fill_times" : 200,
+      "fill_unit" : "\u05d0",
+      "json" : "{\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"rename\",\"text\":\"@FILL@\",\"ts\":1800000000000}",
+      "name" : "new title: 200 Hebrew letters",
+      "result" : "valid"
+    },
+    {
+      "fill_times" : 201,
+      "fill_unit" : "\u05d0",
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"FZA0-YDH6-HV9A-Q20J\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"@FILL@\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "title: 201 Hebrew letters",
+      "result" : "title length"
+    },
+    {
+      "fill_times" : 201,
+      "fill_unit" : "\u05d0",
+      "json" : "{\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"rename\",\"text\":\"@FILL@\",\"ts\":1800000000000}",
+      "name" : "new title: 201 Hebrew letters",
+      "result" : "text"
+    },
+    {
+      "fill_times" : 200,
+      "fill_unit" : "\\r\\n",
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"TATG-XH2Z-CYW0-4FHP\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"@FILL@\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "title: 200 line ends of 2 characters",
+      "result" : "valid"
+    },
+    {
+      "fill_times" : 200,
+      "fill_unit" : "\\r\\n",
+      "json" : "{\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"rename\",\"text\":\"@FILL@\",\"ts\":1800000000000}",
+      "name" : "new title: 200 line ends of 2 characters",
+      "result" : "valid"
+    },
+    {
+      "fill_times" : 201,
+      "fill_unit" : "\\r\\n",
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"ETKV-N5WN-V3BV-YX7R\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"@FILL@\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "title: 201 line ends of 2 characters",
+      "result" : "title length"
+    },
+    {
+      "fill_times" : 201,
+      "fill_unit" : "\\r\\n",
+      "json" : "{\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"rename\",\"text\":\"@FILL@\",\"ts\":1800000000000}",
+      "name" : "new title: 201 line ends of 2 characters",
+      "result" : "text"
+    },
+    {
+      "fill_times" : 0,
+      "fill_unit" : "a",
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"FXS7-DT12-WJNP-6G1G\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"@FILL@\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "title: 0 none",
+      "result" : "title length"
+    },
+    {
+      "fill_times" : 0,
+      "fill_unit" : "a",
+      "json" : "{\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"rename\",\"text\":\"@FILL@\",\"ts\":1800000000000}",
+      "name" : "new title: 0 none",
+      "result" : "text"
+    },
+    {
+      "fill_times" : 40000,
+      "fill_unit" : "a",
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"@FILL@\",\"ts\":1800000000000}",
+      "name" : "text: 40000 letters",
+      "result" : "valid"
+    },
+    {
+      "fill_times" : 40001,
+      "fill_unit" : "a",
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"@FILL@\",\"ts\":1800000000000}",
+      "name" : "text: 40001 letters",
+      "result" : "text"
+    },
+    {
+      "fill_times" : 40000,
+      "fill_unit" : "\ud83d\ude00",
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"@FILL@\",\"ts\":1800000000000}",
+      "name" : "text: 40000 emoji",
+      "result" : "valid"
+    },
+    {
+      "fill_times" : 40001,
+      "fill_unit" : "\ud83d\ude00",
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"@FILL@\",\"ts\":1800000000000}",
+      "name" : "text: 40001 emoji",
+      "result" : "text"
+    },
+    {
+      "fill_times" : 40000,
+      "fill_unit" : "e\u0301",
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"@FILL@\",\"ts\":1800000000000}",
+      "name" : "text: 40000 accents as two code points",
+      "result" : "valid"
+    },
+    {
+      "fill_times" : 40001,
+      "fill_unit" : "e\u0301",
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"@FILL@\",\"ts\":1800000000000}",
+      "name" : "text: 40001 accents as two code points",
+      "result" : "text"
+    },
+    {
+      "fill_times" : 40000,
+      "fill_unit" : "\\r\\n",
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"@FILL@\",\"ts\":1800000000000}",
+      "name" : "text: 40000 line ends of 2 characters",
+      "result" : "valid"
+    },
+    {
+      "fill_times" : 40001,
+      "fill_unit" : "\\r\\n",
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"@FILL@\",\"ts\":1800000000000}",
+      "name" : "text: 40001 line ends of 2 characters",
+      "result" : "text"
+    },
+    {
+      "fill_times" : 40000,
+      "fill_unit" : "\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67\u200d\ud83d\udc66",
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"@FILL@\",\"ts\":1800000000000}",
+      "name" : "text: 40000 families",
+      "result" : "valid"
+    },
+    {
+      "fill_times" : 40001,
+      "fill_unit" : "\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67\u200d\ud83d\udc66",
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"@FILL@\",\"ts\":1800000000000}",
+      "name" : "text: 40001 families",
+      "result" : "text"
+    },
+    {
+      "fill_times" : 100,
+      "fill_unit" : "a",
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"name\",\"name\":\"@FILL@\",\"ts\":1800000000000}",
+      "name" : "name: 100 letters",
+      "result" : "valid"
+    },
+    {
+      "fill_times" : 100,
+      "fill_unit" : "a",
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"@FILL@\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "name in pair-request: 100 letters",
+      "result" : "valid"
+    },
+    {
+      "fill_times" : 100,
+      "fill_unit" : "a",
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-accept\",\"name\":\"@FILL@\",\"t\":\"Ya77ymxdPfGW5nIzlupm8JWBmyC4kNva11LSb1q4eHs\",\"ts\":1800000000000}",
+      "name" : "name in pair-accept: 100 letters",
+      "result" : "valid"
+    },
+    {
+      "fill_times" : 101,
+      "fill_unit" : "a",
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"name\",\"name\":\"@FILL@\",\"ts\":1800000000000}",
+      "name" : "name: 101 letters",
+      "result" : "name"
+    },
+    {
+      "fill_times" : 101,
+      "fill_unit" : "a",
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"@FILL@\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "name in pair-request: 101 letters",
+      "result" : "name"
+    },
+    {
+      "fill_times" : 101,
+      "fill_unit" : "a",
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-accept\",\"name\":\"@FILL@\",\"t\":\"Ya77ymxdPfGW5nIzlupm8JWBmyC4kNva11LSb1q4eHs\",\"ts\":1800000000000}",
+      "name" : "name in pair-accept: 101 letters",
+      "result" : "name"
+    },
+    {
+      "fill_times" : 100,
+      "fill_unit" : "\ud83d\ude00",
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"name\",\"name\":\"@FILL@\",\"ts\":1800000000000}",
+      "name" : "name: 100 4-byte emoji",
+      "result" : "valid"
+    },
+    {
+      "fill_times" : 100,
+      "fill_unit" : "\ud83d\ude00",
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"@FILL@\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "name in pair-request: 100 4-byte emoji",
+      "result" : "valid"
+    },
+    {
+      "fill_times" : 100,
+      "fill_unit" : "\ud83d\ude00",
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-accept\",\"name\":\"@FILL@\",\"t\":\"Ya77ymxdPfGW5nIzlupm8JWBmyC4kNva11LSb1q4eHs\",\"ts\":1800000000000}",
+      "name" : "name in pair-accept: 100 4-byte emoji",
+      "result" : "valid"
+    },
+    {
+      "fill_times" : 101,
+      "fill_unit" : "\ud83d\ude00",
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"name\",\"name\":\"@FILL@\",\"ts\":1800000000000}",
+      "name" : "name: 101 4-byte emoji",
+      "result" : "name"
+    },
+    {
+      "fill_times" : 101,
+      "fill_unit" : "\ud83d\ude00",
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"@FILL@\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "name in pair-request: 101 4-byte emoji",
+      "result" : "name"
+    },
+    {
+      "fill_times" : 101,
+      "fill_unit" : "\ud83d\ude00",
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-accept\",\"name\":\"@FILL@\",\"t\":\"Ya77ymxdPfGW5nIzlupm8JWBmyC4kNva11LSb1q4eHs\",\"ts\":1800000000000}",
+      "name" : "name in pair-accept: 101 4-byte emoji",
+      "result" : "name"
+    },
+    {
+      "fill_times" : 16,
+      "fill_unit" : "\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67\u200d\ud83d\udc66",
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"name\",\"name\":\"@FILL@\",\"ts\":1800000000000}",
+      "name" : "name: 16 families",
+      "result" : "valid"
+    },
+    {
+      "fill_times" : 16,
+      "fill_unit" : "\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67\u200d\ud83d\udc66",
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"@FILL@\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "name in pair-request: 16 families",
+      "result" : "valid"
+    },
+    {
+      "fill_times" : 16,
+      "fill_unit" : "\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67\u200d\ud83d\udc66",
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-accept\",\"name\":\"@FILL@\",\"t\":\"Ya77ymxdPfGW5nIzlupm8JWBmyC4kNva11LSb1q4eHs\",\"ts\":1800000000000}",
+      "name" : "name in pair-accept: 16 families",
+      "result" : "valid"
+    },
+    {
+      "fill_times" : 17,
+      "fill_unit" : "\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67\u200d\ud83d\udc66",
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"name\",\"name\":\"@FILL@\",\"ts\":1800000000000}",
+      "name" : "name: 17 families",
+      "result" : "name"
+    },
+    {
+      "fill_times" : 17,
+      "fill_unit" : "\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67\u200d\ud83d\udc66",
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"@FILL@\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "name in pair-request: 17 families",
+      "result" : "name"
+    },
+    {
+      "fill_times" : 17,
+      "fill_unit" : "\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67\u200d\ud83d\udc66",
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-accept\",\"name\":\"@FILL@\",\"t\":\"Ya77ymxdPfGW5nIzlupm8JWBmyC4kNva11LSb1q4eHs\",\"ts\":1800000000000}",
+      "name" : "name in pair-accept: 17 families",
+      "result" : "name"
+    },
+    {
+      "fill_times" : 50,
+      "fill_unit" : "\ud83c\uddee\ud83c\uddf1",
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"name\",\"name\":\"@FILL@\",\"ts\":1800000000000}",
+      "name" : "name: 50 flags",
+      "result" : "valid"
+    },
+    {
+      "fill_times" : 50,
+      "fill_unit" : "\ud83c\uddee\ud83c\uddf1",
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"@FILL@\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "name in pair-request: 50 flags",
+      "result" : "valid"
+    },
+    {
+      "fill_times" : 50,
+      "fill_unit" : "\ud83c\uddee\ud83c\uddf1",
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-accept\",\"name\":\"@FILL@\",\"t\":\"Ya77ymxdPfGW5nIzlupm8JWBmyC4kNva11LSb1q4eHs\",\"ts\":1800000000000}",
+      "name" : "name in pair-accept: 50 flags",
+      "result" : "valid"
+    },
+    {
+      "fill_times" : 51,
+      "fill_unit" : "\ud83c\uddee\ud83c\uddf1",
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"name\",\"name\":\"@FILL@\",\"ts\":1800000000000}",
+      "name" : "name: 51 flags",
+      "result" : "name"
+    },
+    {
+      "fill_times" : 51,
+      "fill_unit" : "\ud83c\uddee\ud83c\uddf1",
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"@FILL@\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "name in pair-request: 51 flags",
+      "result" : "name"
+    },
+    {
+      "fill_times" : 51,
+      "fill_unit" : "\ud83c\uddee\ud83c\uddf1",
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-accept\",\"name\":\"@FILL@\",\"t\":\"Ya77ymxdPfGW5nIzlupm8JWBmyC4kNva11LSb1q4eHs\",\"ts\":1800000000000}",
+      "name" : "name in pair-accept: 51 flags",
+      "result" : "name"
+    },
+    {
+      "fill_times" : 0,
+      "fill_unit" : "a",
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"name\",\"name\":\"@FILL@\",\"ts\":1800000000000}",
+      "name" : "name: 0 none",
+      "result" : "name"
+    },
+    {
+      "fill_times" : 0,
+      "fill_unit" : "a",
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"@FILL@\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "name in pair-request: 0 none",
+      "result" : "name"
+    },
+    {
+      "fill_times" : 0,
+      "fill_unit" : "a",
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-accept\",\"name\":\"@FILL@\",\"t\":\"Ya77ymxdPfGW5nIzlupm8JWBmyC4kNva11LSb1q4eHs\",\"ts\":1800000000000}",
+      "name" : "name in pair-accept: 0 none",
+      "result" : "name"
+    },
+    {
+      "json" : "{\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"ids\":[],\"kind\":\"receipt\",\"ts\":1800000000000}",
+      "name" : "ids: 0",
+      "result" : "ids"
+    },
+    {
+      "json" : "{\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"ids\":[\"Ya77ymxdPfGW5nIzlupm8A\"],\"kind\":\"receipt\",\"ts\":1800000000000}",
+      "name" : "ids: 1",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"ids\":[\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\"],\"kind\":\"receipt\",\"ts\":1800000000000}",
+      "name" : "ids: 100",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"ids\":[\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\"],\"kind\":\"receipt\",\"ts\":1800000000000}",
+      "name" : "ids: 101",
+      "result" : "ids"
+    },
+    {
+      "json" : "{\"agent\":\"\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "agent: 0 letters",
+      "result" : "agent"
+    },
+    {
+      "json" : "{\"agent\":\"a\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "agent: 1 letters",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"agent\":\"aaaaaaaaaaaaaaaaaaaaaaaa\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "agent: 24 letters",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"agent\":\"aaaaaaaaaaaaaaaaaaaaaaaaa\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "agent: 25 letters",
+      "result" : "agent"
+    },
+    {
+      "json" : "{\"id\":\"\",\"kind\":\"name\",\"name\":\"Dana\",\"ts\":1800000000000}",
+      "name" : "id: 0 bytes",
+      "result" : "id"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "k: 0 bytes",
+      "result" : "k"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "nonce: 0 bytes",
+      "result" : "nonce"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-reveal\",\"nonce\":\"\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "nonce in pair-reveal: 0 bytes",
+      "result" : "nonce"
+    },
+    {
+      "json" : "{\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"ids\":[\"Ya77ymxdPfGW5nIzlupm8A\",\"\"],\"kind\":\"receipt\",\"ts\":1800000000000}",
+      "name" : "receipt id: 0 bytes",
+      "result" : "ids"
+    },
+    {
+      "json" : "{\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"left\",\"reason\":\"removed\",\"ts\":1800000000000}",
+      "name" : "salt: 0 bytes",
+      "result" : "salt"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm\",\"kind\":\"name\",\"name\":\"Dana\",\"ts\":1800000000000}",
+      "name" : "id: 15 bytes",
+      "result" : "id"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "k: 15 bytes",
+      "result" : "k"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "nonce: 15 bytes",
+      "result" : "nonce"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-reveal\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "nonce in pair-reveal: 15 bytes",
+      "result" : "nonce"
+    },
+    {
+      "json" : "{\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"ids\":[\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm\"],\"kind\":\"receipt\",\"ts\":1800000000000}",
+      "name" : "receipt id: 15 bytes",
+      "result" : "ids"
+    },
+    {
+      "json" : "{\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"Ya77ymxdPfGW5nIzlupm\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"left\",\"reason\":\"removed\",\"ts\":1800000000000}",
+      "name" : "salt: 15 bytes",
+      "result" : "salt"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"name\",\"name\":\"Dana\",\"ts\":1800000000000}",
+      "name" : "id: 16 bytes",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "k: 16 bytes",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "nonce: 16 bytes",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-reveal\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "nonce in pair-reveal: 16 bytes",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"ids\":[\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8A\"],\"kind\":\"receipt\",\"ts\":1800000000000}",
+      "name" : "receipt id: 16 bytes",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"Ya77ymxdPfGW5nIzlupm8A\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"left\",\"reason\":\"removed\",\"ts\":1800000000000}",
+      "name" : "salt: 16 bytes",
+      "result" : "chat id mismatch"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8JU\",\"kind\":\"name\",\"name\":\"Dana\",\"ts\":1800000000000}",
+      "name" : "id: 17 bytes",
+      "result" : "id"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8JU\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "k: 17 bytes",
+      "result" : "k"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8JU\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "nonce: 17 bytes",
+      "result" : "nonce"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-reveal\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8JU\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "nonce in pair-reveal: 17 bytes",
+      "result" : "nonce"
+    },
+    {
+      "json" : "{\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"ids\":[\"Ya77ymxdPfGW5nIzlupm8A\",\"Ya77ymxdPfGW5nIzlupm8JU\"],\"kind\":\"receipt\",\"ts\":1800000000000}",
+      "name" : "receipt id: 17 bytes",
+      "result" : "ids"
+    },
+    {
+      "json" : "{\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"Ya77ymxdPfGW5nIzlupm8JU\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"left\",\"reason\":\"removed\",\"ts\":1800000000000}",
+      "name" : "salt: 17 bytes",
+      "result" : "salt"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-accept\",\"name\":\"Dana\",\"t\":\"\",\"ts\":1800000000000}",
+      "name" : "t in pair-accept: 0 bytes",
+      "result" : "t"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-reject\",\"reason\":\"used\",\"t\":\"\",\"ts\":1800000000000}",
+      "name" : "t in pair-reject: 0 bytes",
+      "result" : "t"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-accept\",\"name\":\"Dana\",\"t\":\"Ya77ymxdPfGW5nIzlupm8JWBmyC4kNva11LSb1q4eA\",\"ts\":1800000000000}",
+      "name" : "t in pair-accept: 31 bytes",
+      "result" : "t"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-reject\",\"reason\":\"used\",\"t\":\"Ya77ymxdPfGW5nIzlupm8JWBmyC4kNva11LSb1q4eA\",\"ts\":1800000000000}",
+      "name" : "t in pair-reject: 31 bytes",
+      "result" : "t"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-accept\",\"name\":\"Dana\",\"t\":\"Ya77ymxdPfGW5nIzlupm8JWBmyC4kNva11LSb1q4eHs\",\"ts\":1800000000000}",
+      "name" : "t in pair-accept: 32 bytes",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-reject\",\"reason\":\"used\",\"t\":\"Ya77ymxdPfGW5nIzlupm8JWBmyC4kNva11LSb1q4eHs\",\"ts\":1800000000000}",
+      "name" : "t in pair-reject: 32 bytes",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-accept\",\"name\":\"Dana\",\"t\":\"Ya77ymxdPfGW5nIzlupm8JWBmyC4kNva11LSb1q4eHvi\",\"ts\":1800000000000}",
+      "name" : "t in pair-accept: 33 bytes",
+      "result" : "t"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-reject\",\"reason\":\"used\",\"t\":\"Ya77ymxdPfGW5nIzlupm8JWBmyC4kNva11LSb1q4eHvi\",\"ts\":1800000000000}",
+      "name" : "t in pair-reject: 33 bytes",
+      "result" : "t"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "token in pair-request: 15",
+      "result" : "token"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-accept\",\"name\":\"Dana\",\"token\":\"aaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "token in pair-accept, protocol 1: 15",
+      "result" : "token"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-reveal\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"token\":\"aaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "token in pair-reveal: 15",
+      "result" : "token"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "token in pair-request: 16",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-accept\",\"name\":\"Dana\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "token in pair-accept, protocol 1: 16",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-reveal\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "token in pair-reveal: 16",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "token in pair-request: 128",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-accept\",\"name\":\"Dana\",\"token\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "token in pair-accept, protocol 1: 128",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-reveal\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"token\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "token in pair-reveal: 128",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "token in pair-request: 129",
+      "result" : "token"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-accept\",\"name\":\"Dana\",\"token\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "token in pair-accept, protocol 1: 129",
+      "result" : "token"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-reveal\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"token\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "token in pair-reveal: 129",
+      "result" : "token"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "box: 15",
+      "result" : "box"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "box: 16",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "box: 64",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "box: 65",
+      "result" : "box"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "invite, protocol 1: 63",
+      "result" : "invite"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "invite, protocol 1: 64",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "invite, protocol 1: 65",
+      "result" : "invite"
+    },
+    {
+      "fill_times" : 0,
+      "fill_unit" : "A",
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"@FILL@\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "invite: 0",
+      "result" : "invite"
+    },
+    {
+      "fill_times" : 1,
+      "fill_unit" : "A",
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"@FILL@\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "invite: 1",
+      "result" : "valid"
+    },
+    {
+      "fill_times" : 4096,
+      "fill_unit" : "A",
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"@FILL@\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "invite: 4096",
+      "result" : "valid"
+    },
+    {
+      "fill_times" : 4097,
+      "fill_unit" : "A",
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"@FILL@\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "invite: 4097",
+      "result" : "invite"
+    }
+  ],
+  "line_ends" : [
+    {
+      "json" : "{\"agent\":\"claude\\n\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "agent and newline",
+      "result" : "agent"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\\n\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "box and newline",
+      "result" : "box"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\\n\",\"ts\":1800000000000}",
+      "name" : "token and newline",
+      "result" : "token"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-reveal\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"token\":\"aaaaaaaaaaaaaaaa\\n\",\"ts\":1800000000000}",
+      "name" : "token in pair-reveal and newline",
+      "result" : "token"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\\n\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "invite and newline",
+      "result" : "invite"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\\n\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "invite, protocol 1 and newline",
+      "result" : "invite"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\\n\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "relay and newline",
+      "result" : "relay"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\\n\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "nonce and newline",
+      "result" : "nonce"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-reject\",\"reason\":\"used\\n\",\"ts\":1800000000000}",
+      "name" : "reason and newline",
+      "result" : "reason"
+    },
+    {
+      "json" : "{\"agent\":\"claude\\r\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "agent and carriage return",
+      "result" : "agent"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\\r\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "box and carriage return",
+      "result" : "box"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\\r\",\"ts\":1800000000000}",
+      "name" : "token and carriage return",
+      "result" : "token"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-reveal\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"token\":\"aaaaaaaaaaaaaaaa\\r\",\"ts\":1800000000000}",
+      "name" : "token in pair-reveal and carriage return",
+      "result" : "token"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\\r\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "invite and carriage return",
+      "result" : "invite"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\\r\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "invite, protocol 1 and carriage return",
+      "result" : "invite"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\\r\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "relay and carriage return",
+      "result" : "relay"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\\r\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "nonce and carriage return",
+      "result" : "nonce"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-reject\",\"reason\":\"used\\r\",\"ts\":1800000000000}",
+      "name" : "reason and carriage return",
+      "result" : "reason"
+    },
+    {
+      "json" : "{\"agent\":\"claude\\r\\n\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "agent and both",
+      "result" : "agent"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\\r\\n\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "box and both",
+      "result" : "box"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\\r\\n\",\"ts\":1800000000000}",
+      "name" : "token and both",
+      "result" : "token"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-reveal\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"token\":\"aaaaaaaaaaaaaaaa\\r\\n\",\"ts\":1800000000000}",
+      "name" : "token in pair-reveal and both",
+      "result" : "token"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\\r\\n\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "invite and both",
+      "result" : "invite"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\\r\\n\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "invite, protocol 1 and both",
+      "result" : "invite"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\\r\\n\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "relay and both",
+      "result" : "relay"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\\r\\n\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "nonce and both",
+      "result" : "nonce"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-reject\",\"reason\":\"used\\r\\n\",\"ts\":1800000000000}",
+      "name" : "reason and both",
+      "result" : "reason"
+    },
+    {
+      "json" : "{\"agent\":\"claude\\n\\n\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "agent and two newlines",
+      "result" : "agent"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\\n\\n\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "box and two newlines",
+      "result" : "box"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\\n\\n\",\"ts\":1800000000000}",
+      "name" : "token and two newlines",
+      "result" : "token"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-reveal\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"token\":\"aaaaaaaaaaaaaaaa\\n\\n\",\"ts\":1800000000000}",
+      "name" : "token in pair-reveal and two newlines",
+      "result" : "token"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\\n\\n\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "invite and two newlines",
+      "result" : "invite"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\\n\\n\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "invite, protocol 1 and two newlines",
+      "result" : "invite"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\\n\\n\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "relay and two newlines",
+      "result" : "relay"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\\n\\n\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "nonce and two newlines",
+      "result" : "nonce"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-reject\",\"reason\":\"used\\n\\n\",\"ts\":1800000000000}",
+      "name" : "reason and two newlines",
+      "result" : "reason"
+    },
+    {
+      "json" : "{\"agent\":\"claude\u0085\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "agent and U+0085",
+      "result" : "agent"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\u0085\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "box and U+0085",
+      "result" : "box"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\u0085\",\"ts\":1800000000000}",
+      "name" : "token and U+0085",
+      "result" : "token"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-reveal\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"token\":\"aaaaaaaaaaaaaaaa\u0085\",\"ts\":1800000000000}",
+      "name" : "token in pair-reveal and U+0085",
+      "result" : "token"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\u0085\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "invite and U+0085",
+      "result" : "invite"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u0085\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "invite, protocol 1 and U+0085",
+      "result" : "invite"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\u0085\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "relay and U+0085",
+      "result" : "relay"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\u0085\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "nonce and U+0085",
+      "result" : "nonce"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-reject\",\"reason\":\"used\u0085\",\"ts\":1800000000000}",
+      "name" : "reason and U+0085",
+      "result" : "reason"
+    },
+    {
+      "json" : "{\"agent\":\"claude\u2028\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "agent and U+2028",
+      "result" : "agent"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\u2028\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "box and U+2028",
+      "result" : "box"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\u2028\",\"ts\":1800000000000}",
+      "name" : "token and U+2028",
+      "result" : "token"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-reveal\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"token\":\"aaaaaaaaaaaaaaaa\u2028\",\"ts\":1800000000000}",
+      "name" : "token in pair-reveal and U+2028",
+      "result" : "token"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\u2028\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "invite and U+2028",
+      "result" : "invite"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\u2028\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "invite, protocol 1 and U+2028",
+      "result" : "invite"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\u2028\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "relay and U+2028",
+      "result" : "relay"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\u2028\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "nonce and U+2028",
+      "result" : "nonce"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-reject\",\"reason\":\"used\u2028\",\"ts\":1800000000000}",
+      "name" : "reason and U+2028",
+      "result" : "reason"
+    },
+    {
+      "json" : "{\"agent\":\"claude \",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "agent and space",
+      "result" : "agent"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa \",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "box and space",
+      "result" : "box"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa \",\"ts\":1800000000000}",
+      "name" : "token and space",
+      "result" : "token"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-reveal\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"token\":\"aaaaaaaaaaaaaaaa \",\"ts\":1800000000000}",
+      "name" : "token in pair-reveal and space",
+      "result" : "token"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ \",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "invite and space",
+      "result" : "invite"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa \",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "invite, protocol 1 and space",
+      "result" : "invite"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A\",\"relay\":\"https://relay.example \",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "relay and space",
+      "result" : "relay"
+    },
+    {
+      "json" : "{\"box\":\"aaaaaaaaaaaaaaaa\",\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"invite\":\"eyJ2IjoyfQ\",\"k\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-request\",\"name\":\"Dana\",\"nonce\":\"Ya77ymxdPfGW5nIzlupm8A \",\"relay\":\"https://relay.example\",\"token\":\"aaaaaaaaaaaaaaaa\",\"ts\":1800000000000}",
+      "name" : "nonce and space",
+      "result" : "nonce"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"pair-reject\",\"reason\":\"used \",\"ts\":1800000000000}",
+      "name" : "reason and space",
+      "result" : "reason"
+    }
+  ],
+  "tolerated" : [
+    {
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\",\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "members the other way round",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"color\":\"red\",\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":1800000000000,\"x\":1,\"zz\":{\"a\":[1,null]}}",
+      "name" : "unknown fields",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"agent\":\"claude\",\"ask\":false,\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"ids\":[],\"kind\":\"msg\",\"text\":\"hi\",\"token\":\"x\",\"ts\":1800000000000}",
+      "name" : "fields of another kind",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"agent\":\"claude\",\"av\":null,\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"ids\":null,\"kind\":\"msg\",\"pv\":null,\"rc\":null,\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "null for an optional field",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":0}",
+      "name" : "ts 0",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":-5}",
+      "name" : "negative ts",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"hi\",\"ts\":9223372036854775807}",
+      "name" : "largest ts",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"agent\":\"claude\",\"av\":\"<b>\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"mpv\":5000,\"pv\":-1,\"text\":\"hi\",\"ts\":1800000000000}",
+      "name" : "versions out of range",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"a\\u0000b\",\"ts\":1800000000000}",
+      "name" : "zero character in the text",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"\\ud83d\\ude00\",\"ts\":1800000000000}",
+      "name" : "escaped emoji",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"agent\":\"claude\",\"chat\":{\"id\":\"C6HW-8CQP-Q7D2-NMZR\",\"members\":[\"t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs\",\"AgSRwkfTxDQ7RijbKgiRe0ip8XHLdfRCkPCx9A7PUSY\"],\"salt\":\"VZ32a5tx-P0pnT879q00Mg\",\"title\":\"Plan\"},\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"msg\",\"text\":\"\\/\",\"ts\":1800000000000}",
+      "name" : "escaped slash",
+      "result" : "valid"
+    },
+    {
+      "json" : " \n\t{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"name\",\"name\":\"Dana\",\"ts\":1800000000000}\r\n ",
+      "name" : "white space around",
+      "result" : "valid"
+    },
+    {
+      "json" : "{\"id\":\"Ya77ymxdPfGW5nIzlupm8A\",\"kind\":\"name\",\"n\\u0061me\":\"Dana\",\"ts\":1800000000000}",
+      "name" : "a field name with an escape",
+      "result" : "valid"
+    }
+  ]
+}

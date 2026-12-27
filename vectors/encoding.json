@@ -1,0 +1,561 @@
+{
+  "base32" : [
+    {
+      "bits" : 0,
+      "hex" : "914864e1ea7d39d6dd4e6db8d9f6d979f95e038d21d1cb03a2e10583d3915430",
+      "name" : "0 bits",
+      "out" : ""
+    },
+    {
+      "bits" : 1,
+      "hex" : "914864e1ea7d39d6dd4e6db8d9f6d979f95e038d21d1cb03a2e10583d3915430",
+      "name" : "1 bits",
+      "out" : "G"
+    },
+    {
+      "bits" : 3,
+      "hex" : "914864e1ea7d39d6dd4e6db8d9f6d979f95e038d21d1cb03a2e10583d3915430",
+      "name" : "3 bits",
+      "out" : "G"
+    },
+    {
+      "bits" : 4,
+      "hex" : "914864e1ea7d39d6dd4e6db8d9f6d979f95e038d21d1cb03a2e10583d3915430",
+      "name" : "4 bits",
+      "out" : "J"
+    },
+    {
+      "bits" : 5,
+      "hex" : "914864e1ea7d39d6dd4e6db8d9f6d979f95e038d21d1cb03a2e10583d3915430",
+      "name" : "5 bits",
+      "out" : "J"
+    },
+    {
+      "bits" : 6,
+      "hex" : "914864e1ea7d39d6dd4e6db8d9f6d979f95e038d21d1cb03a2e10583d3915430",
+      "name" : "6 bits",
+      "out" : "J0"
+    },
+    {
+      "bits" : 7,
+      "hex" : "914864e1ea7d39d6dd4e6db8d9f6d979f95e038d21d1cb03a2e10583d3915430",
+      "name" : "7 bits",
+      "out" : "J0"
+    },
+    {
+      "bits" : 8,
+      "hex" : "914864e1ea7d39d6dd4e6db8d9f6d979f95e038d21d1cb03a2e10583d3915430",
+      "name" : "8 bits",
+      "out" : "J4"
+    },
+    {
+      "bits" : 9,
+      "hex" : "914864e1ea7d39d6dd4e6db8d9f6d979f95e038d21d1cb03a2e10583d3915430",
+      "name" : "9 bits",
+      "out" : "J4"
+    },
+    {
+      "bits" : 10,
+      "hex" : "914864e1ea7d39d6dd4e6db8d9f6d979f95e038d21d1cb03a2e10583d3915430",
+      "name" : "10 bits",
+      "out" : "J5"
+    },
+    {
+      "bits" : 11,
+      "hex" : "914864e1ea7d39d6dd4e6db8d9f6d979f95e038d21d1cb03a2e10583d3915430",
+      "name" : "11 bits",
+      "out" : "J50"
+    },
+    {
+      "bits" : 13,
+      "hex" : "914864e1ea7d39d6dd4e6db8d9f6d979f95e038d21d1cb03a2e10583d3915430",
+      "name" : "13 bits",
+      "out" : "J54"
+    },
+    {
+      "bits" : 16,
+      "hex" : "914864e1ea7d39d6dd4e6db8d9f6d979f95e038d21d1cb03a2e10583d3915430",
+      "name" : "16 bits",
+      "out" : "J540"
+    },
+    {
+      "bits" : 24,
+      "hex" : "914864e1ea7d39d6dd4e6db8d9f6d979f95e038d21d1cb03a2e10583d3915430",
+      "name" : "24 bits",
+      "out" : "J5468"
+    },
+    {
+      "bits" : 33,
+      "hex" : "914864e1ea7d39d6dd4e6db8d9f6d979f95e038d21d1cb03a2e10583d3915430",
+      "name" : "33 bits",
+      "out" : "J5469RC"
+    },
+    {
+      "bits" : 40,
+      "hex" : "914864e1ea7d39d6dd4e6db8d9f6d979f95e038d21d1cb03a2e10583d3915430",
+      "name" : "40 bits",
+      "out" : "J5469RFA"
+    },
+    {
+      "bits" : 64,
+      "hex" : "914864e1ea7d39d6dd4e6db8d9f6d979f95e038d21d1cb03a2e10583d3915430",
+      "name" : "64 bits",
+      "out" : "J5469RFAFMWXC"
+    },
+    {
+      "bits" : 79,
+      "hex" : "914864e1ea7d39d6dd4e6db8d9f6d979f95e038d21d1cb03a2e10583d3915430",
+      "name" : "79 bits",
+      "out" : "J5469RFAFMWXDQAE"
+    },
+    {
+      "bits" : 80,
+      "hex" : "914864e1ea7d39d6dd4e6db8d9f6d979f95e038d21d1cb03a2e10583d3915430",
+      "name" : "80 bits",
+      "out" : "J5469RFAFMWXDQAE"
+    },
+    {
+      "bits" : 81,
+      "hex" : "914864e1ea7d39d6dd4e6db8d9f6d979f95e038d21d1cb03a2e10583d3915430",
+      "name" : "81 bits",
+      "out" : "J5469RFAFMWXDQAE0"
+    },
+    {
+      "bits" : 127,
+      "hex" : "914864e1ea7d39d6dd4e6db8d9f6d979f95e038d21d1cb03a2e10583d3915430",
+      "name" : "127 bits",
+      "out" : "J5469RFAFMWXDQAEDPWDKXPSF0"
+    },
+    {
+      "bits" : 128,
+      "hex" : "914864e1ea7d39d6dd4e6db8d9f6d979f95e038d21d1cb03a2e10583d3915430",
+      "name" : "128 bits",
+      "out" : "J5469RFAFMWXDQAEDPWDKXPSF4"
+    },
+    {
+      "bits" : 255,
+      "hex" : "914864e1ea7d39d6dd4e6db8d9f6d979f95e038d21d1cb03a2e10583d3915430",
+      "name" : "255 bits",
+      "out" : "J5469RFAFMWXDQAEDPWDKXPSF7WNW0WD478WP0X2W42R7MWHAGR"
+    },
+    {
+      "bits" : 256,
+      "hex" : "914864e1ea7d39d6dd4e6db8d9f6d979f95e038d21d1cb03a2e10583d3915430",
+      "name" : "256 bits",
+      "out" : "J5469RFAFMWXDQAEDPWDKXPSF7WNW0WD478WP0X2W42R7MWHAGR0"
+    },
+    {
+      "bits" : 300,
+      "hex" : "914864e1ea7d39d6dd4e6db8d9f6d979f95e038d21d1cb03a2e10583d3915430",
+      "name" : "300 bits",
+      "out" : "J5469RFAFMWXDQAEDPWDKXPSF7WNW0WD478WP0X2W42R7MWHAGR0"
+    },
+    {
+      "bits" : 9,
+      "hex" : "ffff",
+      "name" : "all ones, 9 bits",
+      "out" : "ZY"
+    },
+    {
+      "bits" : 80,
+      "hex" : "",
+      "name" : "no data",
+      "out" : ""
+    }
+  ],
+  "base64url" : [
+    {
+      "hex" : "",
+      "in" : "",
+      "name" : "0 bytes"
+    },
+    {
+      "hex" : "6d",
+      "in" : "bQ",
+      "name" : "1 bytes"
+    },
+    {
+      "hex" : "6ddc",
+      "in" : "bdw",
+      "name" : "2 bytes"
+    },
+    {
+      "hex" : "6ddc05",
+      "in" : "bdwF",
+      "name" : "3 bytes"
+    },
+    {
+      "hex" : "6ddc05fd",
+      "in" : "bdwF_Q",
+      "name" : "4 bytes"
+    },
+    {
+      "hex" : "6ddc05fdcf",
+      "in" : "bdwF_c8",
+      "name" : "5 bytes"
+    },
+    {
+      "hex" : "6ddc05fdcfb8",
+      "in" : "bdwF_c-4",
+      "name" : "6 bytes"
+    },
+    {
+      "hex" : "6ddc05fdcfb807",
+      "in" : "bdwF_c-4Bw",
+      "name" : "7 bytes"
+    },
+    {
+      "hex" : "6ddc05fdcfb80715",
+      "in" : "bdwF_c-4BxU",
+      "name" : "8 bytes"
+    },
+    {
+      "hex" : "fbfffe01",
+      "in" : "-__-AQ",
+      "name" : "both url characters"
+    },
+    {
+      "hex" : null,
+      "in" : "AR",
+      "name" : "one stray bit, 2 characters"
+    },
+    {
+      "hex" : null,
+      "in" : "AAB",
+      "name" : "one stray bit, 3 characters"
+    },
+    {
+      "hex" : null,
+      "in" : "__",
+      "name" : "all stray bits"
+    },
+    {
+      "hex" : null,
+      "in" : "A",
+      "name" : "1 character"
+    },
+    {
+      "hex" : null,
+      "in" : "AAAAA",
+      "name" : "5 characters"
+    },
+    {
+      "hex" : null,
+      "in" : "AQ==",
+      "name" : "padding"
+    },
+    {
+      "hex" : null,
+      "in" : "AAA=",
+      "name" : "one padding character"
+    },
+    {
+      "hex" : null,
+      "in" : "=",
+      "name" : "only padding"
+    },
+    {
+      "hex" : null,
+      "in" : "a+bb",
+      "name" : "standard plus"
+    },
+    {
+      "hex" : null,
+      "in" : "a/bb",
+      "name" : "standard slash"
+    },
+    {
+      "hex" : null,
+      "in" : "AA AA",
+      "name" : "space inside"
+    },
+    {
+      "hex" : null,
+      "in" : " AAAA ",
+      "name" : "space around"
+    },
+    {
+      "hex" : null,
+      "in" : "AAAA\n",
+      "name" : "newline at the end"
+    },
+    {
+      "hex" : null,
+      "in" : "AA\nAA",
+      "name" : "newline inside"
+    },
+    {
+      "hex" : null,
+      "in" : "AAA,",
+      "name" : "comma"
+    },
+    {
+      "hex" : null,
+      "in" : "AAA\u00e9",
+      "name" : "accented letter"
+    },
+    {
+      "hex" : null,
+      "in" : "AAAA\u0301",
+      "name" : "letter with a mark"
+    },
+    {
+      "hex" : null,
+      "in" : "AAA\uff21",
+      "name" : "full-width letter"
+    },
+    {
+      "hex" : null,
+      "in" : "AAA\u0000",
+      "name" : "zero byte"
+    },
+    {
+      "hex" : null,
+      "in" : "AAA\u212a",
+      "name" : "Kelvin sign"
+    },
+    {
+      "hex" : null,
+      "in" : "AAA@",
+      "name" : "at sign"
+    },
+    {
+      "hex" : null,
+      "in" : "AAA[",
+      "name" : "bracket"
+    },
+    {
+      "hex" : null,
+      "in" : "AAA`",
+      "name" : "backtick"
+    },
+    {
+      "hex" : null,
+      "in" : "AAA{",
+      "name" : "brace"
+    }
+  ],
+  "display_chat_id" : [
+    {
+      "in" : "",
+      "name" : "0: 0 characters",
+      "out" : ""
+    },
+    {
+      "in" : "A",
+      "name" : "1: 1 characters",
+      "out" : "A"
+    },
+    {
+      "in" : "ABC",
+      "name" : "2: 3 characters",
+      "out" : "ABC"
+    },
+    {
+      "in" : "ABCD",
+      "name" : "3: 4 characters",
+      "out" : "ABCD"
+    },
+    {
+      "in" : "ABCDE",
+      "name" : "4: 5 characters",
+      "out" : "ABCD-E"
+    },
+    {
+      "in" : "463S4AFC9SKGW8RA",
+      "name" : "5: 16 characters",
+      "out" : "463S-4AFC-9SKG-W8RA"
+    },
+    {
+      "in" : "463S4AFC9SKGW8RAX",
+      "name" : "6: 17 characters",
+      "out" : "463S-4AFC-9SKG-W8RA-X"
+    },
+    {
+      "in" : "463S-4AFC-9SKG-W8RA",
+      "name" : "7: 19 characters",
+      "out" : "463S--4AF-C-9S-KG-W-8RA"
+    },
+    {
+      "in" : "\ud83d\ude00\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67\u200d\ud83d\udc66abe\u0301",
+      "name" : "8: 5 characters",
+      "out" : "\ud83d\ude00\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67\u200d\ud83d\udc66ab-e\u0301"
+    }
+  ],
+  "normalize_code" : [
+    {
+      "in" : "",
+      "name" : "empty",
+      "out" : ""
+    },
+    {
+      "in" : "oOiIlL",
+      "name" : "letters that look like digits",
+      "out" : "001111"
+    },
+    {
+      "in" : " ab-cd - ef ",
+      "name" : "spaces and dashes",
+      "out" : "ABCDEF"
+    },
+    {
+      "in" : "a\tb",
+      "name" : "tab stays",
+      "out" : "A\tB"
+    },
+    {
+      "in" : "a\u00a0b",
+      "name" : "no-break space stays",
+      "out" : "A\u00a0B"
+    },
+    {
+      "in" : "a\u2013b",
+      "name" : "en dash stays",
+      "out" : "A\u2013B"
+    },
+    {
+      "in" : "\u0130",
+      "name" : "dotted capital I",
+      "out" : "\u0130"
+    },
+    {
+      "in" : "I\u0301O\u0308",
+      "name" : "I with an accent is another letter",
+      "out" : "I\u0301O\u0308"
+    },
+    {
+      "in" : "a \u0301b",
+      "name" : "space with a mark stays",
+      "out" : "A \u0301B"
+    },
+    {
+      "in" : "\u03c2\u03c3",
+      "name" : "Greek final sigma",
+      "out" : "\u03a3\u03a3"
+    },
+    {
+      "in" : "\u05ea\u05db\u05e0\u05d9\u05ea",
+      "name" : "Hebrew",
+      "out" : "\u05ea\u05db\u05e0\u05d9\u05ea"
+    },
+    {
+      "in" : "\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67\u200d\ud83d\udc66o",
+      "name" : "emoji",
+      "out" : "\ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67\u200d\ud83d\udc660"
+    },
+    {
+      "in" : "0123456789abcdefghjkmnpqrstvwxyz",
+      "name" : "all of the alphabet",
+      "out" : "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+    },
+    {
+      "in" : "u",
+      "name" : "u is not in the alphabet",
+      "out" : "U"
+    }
+  ],
+  "parse_chat_id" : [
+    {
+      "in" : "463S-4AFC-9SKG-W8RA",
+      "name" : "dashed",
+      "out" : "463S4AFC9SKGW8RA"
+    },
+    {
+      "in" : "463S4AFC9SKGW8RA",
+      "name" : "plain",
+      "out" : "463S4AFC9SKGW8RA"
+    },
+    {
+      "in" : "463s-4afc-9skg-w8ra",
+      "name" : "lower case",
+      "out" : "463S4AFC9SKGW8RA"
+    },
+    {
+      "in" : "4 6 3 S 4 A F C 9 S K G W 8 R A",
+      "name" : "spaces",
+      "out" : "463S4AFC9SKGW8RA"
+    },
+    {
+      "in" : "OIL0-oil0-1111-AAAA",
+      "name" : "look-alikes",
+      "out" : "011001101111AAAA"
+    },
+    {
+      "in" : "463S4AFC9SKGW8R",
+      "name" : "15 characters",
+      "out" : null
+    },
+    {
+      "in" : "463S4AFC9SKGW8RA0",
+      "name" : "17 characters",
+      "out" : null
+    },
+    {
+      "in" : "U63S4AFC9SKGW8RA",
+      "name" : "a letter outside the alphabet",
+      "out" : null
+    },
+    {
+      "in" : "",
+      "name" : "empty",
+      "out" : null
+    },
+    {
+      "in" : "----",
+      "name" : "only dashes",
+      "out" : null
+    },
+    {
+      "in" : "463S4AFC9SKGW8RA\n",
+      "name" : "newline at the end",
+      "out" : null
+    },
+    {
+      "in" : "463S4AFC9SKGW8RA\t",
+      "name" : "tab at the end",
+      "out" : null
+    },
+    {
+      "in" : "\uff1163S4AFC9SKGW8RA",
+      "name" : "full-width digit",
+      "out" : null
+    },
+    {
+      "in" : "\u066163S4AFC9SKGW8RA",
+      "name" : "Arabic digit",
+      "out" : null
+    },
+    {
+      "in" : "463S4AFC9SKGW8RA\u0301",
+      "name" : "a mark on the last character",
+      "out" : null
+    },
+    {
+      "in" : "463S4AFC9SKGW8RA\u200b",
+      "name" : "invisible character",
+      "out" : null
+    },
+    {
+      "in" : "463S4AFC_9SKGW8RA",
+      "name" : "underscore",
+      "out" : null
+    }
+  ],
+  "parse_chat_id_odd" : [
+    {
+      "in" : "\u00df463S4AFC9SKGW8",
+      "name" : "sharp s",
+      "out" : "SS463S4AFC9SKGW8"
+    },
+    {
+      "in" : "\ufb06463S4AFC9SKGW8",
+      "name" : "ligature",
+      "out" : "ST463S4AFC9SKGW8"
+    },
+    {
+      "in" : "\u013163S4AFC9SKGW8RA",
+      "name" : "dotless i",
+      "out" : "163S4AFC9SKGW8RA"
+    }
+  ]
+}

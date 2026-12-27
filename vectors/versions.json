@@ -1,0 +1,170 @@
+{
+  "constants" : [
+    {
+      "name" : "Proto.current",
+      "value" : 2
+    },
+    {
+      "name" : "Proto.minPeer",
+      "value" : 1
+    },
+    {
+      "name" : "Proto.legacy",
+      "value" : 1
+    },
+    {
+      "name" : "AMCrypto.padBlock",
+      "value" : 1024
+    },
+    {
+      "name" : "Envelope.maxBytes",
+      "value" : 65536
+    },
+    {
+      "name" : "Payload.maxReceiptIds",
+      "value" : 100
+    },
+    {
+      "name" : "InviteV2.linkPrefix",
+      "value" : "agents-messager://pair#"
+    },
+    {
+      "name" : "InviteV2.webBase",
+      "value" : "https://roypadina.github.io/agents-messager/"
+    },
+    {
+      "name" : "InviteV2.olderVersion",
+      "value" : "This invite is from an older version of Agents Messager. Ask for a new one."
+    },
+    {
+      "name" : "Identity.defaultRelay",
+      "value" : "https://agents-messager-relay.roypadina.workers.dev"
+    },
+    {
+      "name" : "Enc.alphabet",
+      "value" : "0123456789ABCDEFGHJKMNPQRSTVWXYZ"
+    },
+    {
+      "name" : "PeerCompat.ok",
+      "value" : "ok"
+    },
+    {
+      "name" : "PeerCompat.peerOutOfDate",
+      "value" : "peer-out-of-date"
+    },
+    {
+      "name" : "PeerCompat.updateRequired",
+      "value" : "update-required"
+    }
+  ],
+  "peek" : [
+    {
+      "av" : "1.0.0",
+      "decodes" : true,
+      "json" : "{\"id\":\"x\",\"ts\":1800000000000,\"kind\":\"hologram\",\"pv\":3,\"av\":\"1.0.0\",\"mpv\":3}",
+      "mpv" : 3,
+      "name" : "unknown kind",
+      "pv" : 3,
+      "ts" : 1800000000000
+    },
+    {
+      "av" : "2.0.0",
+      "decodes" : true,
+      "json" : "{\"id\":5,\"ts\":1800000000000,\"kind\":{\"a\":1},\"chat\":[1],\"text\":7,\"pv\":4,\"av\":\"2.0.0\",\"mpv\":2}",
+      "mpv" : 2,
+      "name" : "unknown kind with fields of other types",
+      "pv" : 4,
+      "ts" : 1800000000000
+    },
+    {
+      "av" : null,
+      "decodes" : true,
+      "json" : "{\"id\":\"x\",\"ts\":5,\"kind\":\"hologram\"}",
+      "mpv" : null,
+      "name" : "no version fields (0.2.1 and older)",
+      "pv" : null,
+      "ts" : 5
+    },
+    {
+      "av" : null,
+      "decodes" : true,
+      "json" : "{}",
+      "mpv" : null,
+      "name" : "empty object",
+      "pv" : null,
+      "ts" : null
+    },
+    {
+      "av" : null,
+      "decodes" : true,
+      "json" : "{\"pv\":2}",
+      "mpv" : null,
+      "name" : "only pv",
+      "pv" : 2,
+      "ts" : null
+    },
+    {
+      "av" : null,
+      "decodes" : true,
+      "json" : "{\"ts\":null,\"pv\":null,\"av\":null,\"mpv\":null}",
+      "mpv" : null,
+      "name" : "nulls",
+      "pv" : null,
+      "ts" : null
+    },
+    {
+      "av" : "<script>",
+      "decodes" : true,
+      "json" : "{\"ts\":-1,\"pv\":-7,\"av\":\"<script>\",\"mpv\":100000}",
+      "mpv" : 100000,
+      "name" : "values that are cleaned later",
+      "pv" : -7,
+      "ts" : -1
+    },
+    {
+      "decodes" : false,
+      "json" : "{\"ts\":1,\"pv\":\"3\"}",
+      "name" : "pv as text"
+    },
+    {
+      "decodes" : false,
+      "json" : "{\"ts\":1,\"av\":3}",
+      "name" : "av a number"
+    },
+    {
+      "decodes" : false,
+      "json" : "{\"ts\":1,\"mpv\":true}",
+      "name" : "mpv true"
+    },
+    {
+      "decodes" : false,
+      "json" : "{\"ts\":\"1\",\"pv\":3}",
+      "name" : "ts as text"
+    },
+    {
+      "decodes" : false,
+      "json" : "{\"pv\":2.5}",
+      "name" : "pv 2.5"
+    },
+    {
+      "decodes" : false,
+      "json" : "[]",
+      "name" : "a list"
+    },
+    {
+      "decodes" : false,
+      "json" : "null",
+      "name" : "null"
+    },
+    {
+      "decodes" : false,
+      "json" : "",
+      "name" : "empty"
+    },
+    {
+      "decodes" : false,
+      "json" : "{\"pv\":2",
+      "name" : "cut"
+    }
+  ]
+}

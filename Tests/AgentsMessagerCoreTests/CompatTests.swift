@@ -7,7 +7,7 @@ import AgentsMessagerTestSupport
 /// `Payload` of every release from 0.1.0 to 0.2.1 (Wire.swift was unchanged across them): a STRICT `Kind` enum, so an unknown
 /// kind fails the decode; unknown fields are ignored. Their `validate()` is the current one minus `receipt` and does not look at
 /// the version fields. Never edit this copy: it is what is installed on people's Macs.
-private struct Payload021: Decodable {
+struct Payload021: Decodable {
     enum Kind: String, Decodable { case msg, left, pairRequest = "pair-request", pairAccept = "pair-accept", pairReveal = "pair-reveal", pairReject = "pair-reject", name }
     struct Chat: Decodable { var id: String; var salt: String; var members: [String]; var title: String }
     var id: String
@@ -78,6 +78,21 @@ final class CompatTests: EngineTestCase {
 
     func conn(_ p: Peer, _ other: Peer) async -> Connection? { await p.e.connections().first { $0.key == other.pub } }
 
+    /// Right after pairing both sides announce their version, and a first hello is answered. Until that is through, it counts as a
+    /// frame on the relay and can overwrite what a test sends. Two rounds, along the way the frames take.
+    func hellosDone(_ a: Peer, _ b: Peer) async {
+        await eventually("the hellos are through") {
+            for _ in 0..<2 {
+                for (from, to) in [(a, b), (b, a)] {
+                    let left = await from.e.s.outbox.count
+                    if left != 0 || !self.relay.waiting(box: to.box).isEmpty { return false }
+                }
+            }
+            let x = await self.conn(a, b)?.pv, y = await self.conn(b, a)?.pv
+            return x == Proto.current && y == Proto.current
+        }
+    }
+
     func cfg(proto: Int = Proto.current, minPeer: Int = Proto.minPeer, app: String = agentsMessagerVersion) -> EngineConfig {
         var c = config()
         c.proto = proto; c.minPeerProto = minPeer; c.appVersion = app
@@ -138,6 +153,7 @@ final class CompatTests: EngineTestCase {
 
     func testFramesWithoutVersionFieldsAreProtocol1AndWorkWithoutDrops() async throws {
         let (a, b) = try await paired()
+        await hellosDone(a, b)
         let i = info(a, b)
         // exactly what 0.2.1 sends: built by the pinned old shape, no pv/av/mpv/rc
         await rawJSON(b, a, ["id": Enc.b64u(Enc.random(16)), "ts": clock.ms, "kind": "msg", "agent": "claude", "text": "from 0.2.1",
@@ -347,6 +363,7 @@ final class CompatTests: EngineTestCase {
         await hello(b)
         let made = try await b.e.create(alias: "alice", title: "Plan", text: "before", session: "s1")
         await eventually("a has it") { await a.e.chats().count == 1 }
+        await hellosDone(a, b)
         await a.e.stop()
         relay.minimum = (proto: 3, app: "0.0.0")  // the relay now needs protocol 3
         let a2 = try await peer("Alice", home: a.home)
