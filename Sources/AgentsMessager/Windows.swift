@@ -120,11 +120,27 @@ final class NameWindow {
     }
 }
 
+/// The window of a pop-up. A click in its first moment was meant for what stood there before, most often as the second click of a double click
+/// on the pop-up before it: it does nothing.
+class PopupWindow: NSPanel {
+    private let clock: () -> TimeInterval, since: TimeInterval
+
+    init(contentRect: NSRect, styleMask: NSWindow.StyleMask, clock: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
+        (self.clock, since) = (clock, clock())
+        super.init(contentRect: contentRect, styleMask: styleMask, backing: .buffered, defer: false)
+    }
+
+    override func sendEvent(_ event: NSEvent) {
+        if [.leftMouseDown, .leftMouseUp].contains(event.type), clock() - since < 0.7 { return }
+        super.sendEvent(event)
+    }
+}
+
 /// The window of a notification at the top right: it never takes focus from what the user is typing. Only a click into it does, and then Escape closes it
 /// (`onEscape`). The card draws its own shape and shadow, the rest of the window is transparent and lets clicks through.
 @MainActor
 private final class NoticeWindow {
-    private final class Panel: NSPanel {
+    private final class Panel: PopupWindow {
         var onEscape: (() -> Void)?
         override var canBecomeKey: Bool { true }
         override func cancelOperation(_ sender: Any?) { onEscape?() }
@@ -137,7 +153,7 @@ private final class NoticeWindow {
         let style = PDNoticeStyle.island, screen = NSScreen.main?.visibleFrame ?? .zero
         let size = CGSize(width: style.windowSize.width, height: min(style.windowSize.height, max(screen.height - 24, 100)))
         panel = Panel(contentRect: NSRect(x: screen.maxX - size.width + 12, y: screen.maxY - size.height - 12, width: size.width, height: size.height),
-                      styleMask: [.nonactivatingPanel, .borderless], backing: .buffered, defer: false)
+                      styleMask: [.nonactivatingPanel, .borderless])
         panel.onEscape = onEscape
         panel.title = "Agents Messager"
         panel.level = .floating
@@ -219,7 +235,7 @@ final class CardPanel {
         guard let card = model.card else { panel?.orderOut(nil); panel = nil; shown = nil; return }
         if panel != nil, shown == ObjectIdentifier(card) { return }  // the hosted view observes the card model itself
         shown = ObjectIdentifier(card)
-        let p = NSPanel(contentRect: .zero, styleMask: [.titled, .nonactivatingPanel, .utilityWindow], backing: .buffered, defer: false)
+        let p = PopupWindow(contentRect: .zero, styleMask: [.titled, .nonactivatingPanel, .utilityWindow])
         p.title = "Agents Messager"
         p.level = .floating
         p.hidesOnDeactivate = false

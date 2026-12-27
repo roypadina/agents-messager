@@ -31,9 +31,10 @@ struct PairingSheet: View {
         case .choose: return "Add connection"
         case .invite: return "Invite ready"
         case .pairing: return model.info?.needsCode == true ? "Compare the code" : "Pair with " + plain(model.info?.peerName ?? "")
-        case .done: return "Connected"
+        case .done(let m): return Self.doneTitle(m)
         }
     }
+    static func doneTitle(_ message: String) -> String { message.hasPrefix("Connected to") ? "Connected" : "Not connected" }
 
     private func reasonText(_ r: String?, _ n: String) -> String {
         switch r {
