@@ -127,7 +127,9 @@ extension Engine {
 
     /// Throws `ApprovalWait` unless the agent may use this session. One pending request per agent and session.
     func requireApproved(_ sid: String, chat: String) throws {
-        guard approvalOn, let st = sessions[sid], !isAllowed(st, chat) else { return }
+        guard approvalOn else { return }
+        guard let st = sessions[sid] else { throw AMError("unknown session") }  // it can end between an op's first check and this one: nobody approved it
+        guard !isAllowed(st, chat) else { return }
         let alias = s.chats[chat].flatMap { s.connections[$0.with] }.map { $0.alias.isEmpty ? $0.name : $0.alias } ?? "removed"
         try hold(st, token: chat, chat: chat, topic: s.chats[chat].map { $0.topicName ?? $0.title } ?? "", with: alias, subject: "session \(chat)")
     }

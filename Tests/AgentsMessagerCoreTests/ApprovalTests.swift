@@ -94,6 +94,12 @@ final class ApprovalTests: EngineTestCase {
         await expectWait(b, chat, "sb")
     }
 
+    func testASessionThatIsGoneIsNotTakenAsApproved() async throws {
+        let (_, b, chat) = try await setup()  // the agent's session can end between an op's first check and this one
+        do { try await b.e.requireApproval(chat: chat, session: "gone"); XCTFail("let through") } catch let e as AMError { XCTAssertEqual(e, AMError("unknown session")) }
+        do { try await b.e.requireApprovalForAll(session: "gone"); XCTFail("let through") } catch let e as AMError { XCTAssertEqual(e, AMError("unknown session")) }
+    }
+
     // MARK: timed
 
     func testTimedApprovalExpires() async throws {
