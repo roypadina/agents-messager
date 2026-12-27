@@ -100,6 +100,26 @@ final class AllowedAgentsTests: EngineTestCase {
         XCTAssertTrue(after.isEmpty)
     }
 
+    func testRevokeEndsAReadThatIsCollectingABurst() async throws {
+        var cfg = config(); cfg.burstQuiet = 0.6
+        let (a, b) = try await paired(config: cfg)
+        await hello(a)
+        let chat = try await a.e.create(alias: "bob", title: "Release plan", text: "start", session: "s1").chatId
+        await eventually("on b") { await !b.e.chats().isEmpty }
+        try await b.e.setApprovalGate(true)
+        try await allow(b, claude("sb", stable: "burst-1"), chat, .always)
+        _ = try await b.e.read(chat: chat, session: "sb")
+        let waiting = Task { try await b.e.read(chat: chat, session: "sb", wait: 10) }
+        await pause()
+        _ = try await a.e.send(chat: chat, text: "one", agent: "x", session: "s1")
+        await eventually("one arrived") { (try? await b.e.transcript(chat: chat))?.contains { $0.text == "one" } == true }
+        let l = await b.e.allowedAgents()
+        try await b.e.revokeAllowed(id: try XCTUnwrap(l.first).id)
+        _ = try await a.e.send(chat: chat, text: "after the revoke", agent: "x", session: "s1")
+        let r = try await waiting.value
+        XCTAssertEqual(r.messages.map(\.text), ["one"])
+    }
+
     func testRevokingAOneTimeApprovalWorksForASessionIdWithBars() async throws {
         let (b, chat) = try await setup()
         try await allow(b, claude("team|build|7", stable: "bars-agent-1"), chat, .once)

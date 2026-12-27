@@ -670,7 +670,7 @@ extension Engine {
         let end = Date().addingTimeInterval(config.burstMax)
         while Date() < end, !Task.isCancelled {
             try? await Task.sleep(nanoseconds: UInt64(config.burstQuiet * 1e9))
-            guard let ch = s.chats[id] else { break }
+            guard let ch = s.chats[id], allowed(sid, id) else { break }  // the user may take the approval back meanwhile
             let m = unread(ch, sid)
             if m.isEmpty { break }
             markRead(sid, id, m)
