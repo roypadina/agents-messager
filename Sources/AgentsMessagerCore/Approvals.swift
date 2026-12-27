@@ -73,6 +73,8 @@ struct ApprovalGrant: Codable, Equatable {
     var ephemeral: Bool?
     var stable: String?  // optional: older records have none
     var cwd: String?  // optional: the folder the agent was launched in, for the allowed-agents list; older records have none
+    /// The agent's own session id. Older records have it only in the key, after the first bar (a label has no bar, an id may).
+    var ownId: String? { stable ?? (ephemeral == true ? nil : String(key.drop { $0 != "|" }.dropFirst())) }
 }
 
 /// `<home>/approvals.json`: its own file, so an older version's settings save can never drop it and an older version ignores it.
@@ -118,9 +120,9 @@ extension Engine {
     /// A dormant session (its process is gone) can be woken for a chat only when a saved approval names its agent id.
     func dormantAllowed(_ d: Dormant, _ chat: String) -> Bool {
         guard approvalOn else { return true }
-        guard let t = d.stable else { return false }
+        guard let t = d.stable, !t.isEmpty else { return false }
         let now = nowMs
-        return grants.contains { $0.chat == chat && $0.key.hasSuffix("|\(t)") && ($0.until.map { $0 > now } ?? true) }
+        return grants.contains { $0.chat == chat && $0.ownId == t && ($0.until.map { $0 > now } ?? true) }
     }
 
     // MARK: Holding an agent
@@ -272,7 +274,7 @@ extension Engine {
             guard g.until.map({ $0 > now }) ?? true, let ch = s.chats[g.chat] else { return nil }
             let alias = s.connections[ch.with].map { $0.alias.isEmpty ? $0.name : $0.alias } ?? "removed"
             return SavedApproval(id: g.id, agent: g.agent, name: g.name, chatId: g.chat, topic: ch.topicName ?? ch.title, with: alias,
-                                 until: g.until.map { Date(timeIntervalSince1970: Double($0) / 1000) }, remembers: g.ephemeral != true, stable: g.stable ?? (g.ephemeral == true ? nil : String(g.key.drop { $0 != "|" }.dropFirst())))
+                                 until: g.until.map { Date(timeIntervalSince1970: Double($0) / 1000) }, remembers: g.ephemeral != true, stable: g.ownId)
         }
     }
 
@@ -305,7 +307,7 @@ extension Engine {
             guard g.until.map({ $0 > now }) ?? true, let ch = s.chats[g.chat], ch.state != .closed else { continue }
             let running = sessions.values.first { Self.agentKey($0.info).key == g.key }
             covered.insert("\(g.key)|\(g.chat)")
-            out.append(AllowedAgent(id: g.id, chatId: g.chat, agent: g.agent, name: running.map(displayName) ?? g.name, stable: g.stable ?? (g.ephemeral == true ? nil : String(g.key.drop { $0 != "|" }.dropFirst())),
+            out.append(AllowedAgent(id: g.id, chatId: g.chat, agent: g.agent, name: running.map(displayName) ?? g.name, stable: g.ownId,
                                     cwd: running?.info.cwd ?? g.cwd, kind: g.until.map { .until(Date(timeIntervalSince1970: Double($0) / 1000)) } ?? .always,
                                     remembers: g.ephemeral != true, live: running != nil))
         }

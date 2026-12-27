@@ -177,6 +177,30 @@ final class ApprovalTests: EngineTestCase {
         XCTAssertTrue(saved.isEmpty)
     }
 
+    func testASleepingAgentIsWokenOnlyThroughItsOwnApproval() async throws {
+        let rung = Recorder()
+        let a = try await peer("Alice"), b = try await peer("Bob", ghostex: { ref, _ in rung.attempt(ref) })
+        try await pair(a, b)
+        await hello(a)
+        let chat = try await a.e.create(alias: "bob", title: "Release plan", text: "start", session: "s1").chatId
+        await eventually("on b") { await !b.e.chats().isEmpty }
+        for (id, own) in [("one", "x|y"), ("two", "y")] {  // the second id is the end of the first
+            await b.e.hello(SessionInfo(id: id, agent: "claude", cwd: "/tmp/agents-messager-test", wake: [.ghostex("ref-" + id)], stable: own))
+            _ = try await b.e.join(chat: chat, session: id)
+            _ = try await b.e.read(chat: chat, session: id)
+        }
+        try await b.e.setApprovalGate(true)
+        let asked = await b.e.approvalRequests()
+        try await b.e.decideApproval(id: try XCTUnwrap(asked.first { $0.sessionId == "one" }).id, .always)
+        await b.e.disconnect("one"); await b.e.disconnect("two")
+        await pause()
+        let before = rung.all.count
+        _ = try await a.e.send(chat: chat, text: "wake up", agent: "x", session: "s1")
+        await eventually("the approved agent is woken") { rung.all.count > before }
+        await pause()
+        XCTAssertEqual(Array(rung.all.dropFirst(before)), ["ref-one"])
+    }
+
     // MARK: deny
 
     func testDenyIsFinalForTheLiveSessionAndTheAgentIsTold() async throws {

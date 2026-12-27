@@ -17,6 +17,7 @@ All notable changes to this project are documented here. The format follows
 - After the Mac's clock was set back, messages waiting to be sent could stay unsent until the app connected again. They are sent now.
 - When you take back an approval while the agent is reading, it no longer gets messages that arrive in the next few seconds.
 - A folder with specially made links could freeze the app when an agent started in it.
+- With approvals on, a sleeping agent could be woken for a session that you had approved only for another agent with a similar ID. It could not read anything there. Now only the approved agent is woken.
 
 ## [0.5.0] - 2026-12-27
 
