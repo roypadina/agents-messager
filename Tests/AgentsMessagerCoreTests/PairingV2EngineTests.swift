@@ -355,6 +355,36 @@ final class PairingV2EngineTests: EngineTestCase {
         await active(a, b)
     }
 
+    func testAnInviteWhoseRequestWasNeverLoggedCanBeOpenedAgainAfterARestart() async throws {
+        let a = try await peer("Alice"), b = try await peer("Bob")
+        let inv = try await a.e.createInvite(for: "bob")
+        relay.failPosts = true  // the request never leaves
+        _ = try await b.e.openInvite(link: inv.link)
+        await b.e.stop()
+        // a crash while waiting for the relay leaves only the `pairing` and `cap` records
+        try LogFile(url: b.home.url.appendingPathComponent("log.jsonl")).rewriteLines { l in
+            Array(l.prefix { !["conn", "post"].contains((try? JSONDecoder().decode(Rec.self, from: $0))?.t ?? "") })
+        }
+        relay.failPosts = false
+        let b2 = try await peer("Bob", home: b.home)
+        _ = try await b2.e.openInvite(link: inv.link)
+        await eventually("code on b") { await b2.e.pairings().first?.state == "revealed" }
+    }
+
+    /// The other side of the same check: a request that is logged and still waiting to be sent stays.
+    func testAnInviteWhoseRequestIsStillWaitingSurvivesARestart() async throws {
+        let a = try await peer("Alice"), b = try await peer("Bob")
+        let inv = try await a.e.createInvite(for: "bob")
+        relay.failPosts = true
+        let opened = try await b.e.openInvite(link: inv.link)
+        await b.e.stop()
+        relay.failPosts = false
+        let b2 = try await peer("Bob", home: b.home)
+        await eventually("code on b") { await b2.e.pairings().first?.state == "revealed" }
+        let id = await b2.e.pairings().first?.id
+        XCTAssertEqual(id, opened.id)
+    }
+
     func testInviteDurations() async throws {
         let a = try await peer("Alice")
         do { _ = try await a.e.createInvite(expiresIn: 60); XCTFail() } catch {}

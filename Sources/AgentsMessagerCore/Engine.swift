@@ -160,6 +160,7 @@ public actor Engine {
         transport.onRelayVersion = { [weak self] v in Task { await self?.relayVersion(v) } }
         transport.start(box: identity.box, readToken: identity.readToken) { [weak self] m in await self?.receive(m) }
         expire()
+        dropUnsentRequests()
         resumePairings()
         if !v1.marker { v1Todo = (v1.hashes, v1.any); startMigration() }
         sendHellos()

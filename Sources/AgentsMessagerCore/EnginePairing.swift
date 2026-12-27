@@ -542,6 +542,14 @@ extension Engine {
         }
     }
 
+    /// At start: an opened invite whose request was never logged (its pending connection is written just before) has nothing to send. It goes, so
+    /// the link can be opened again. A pairing that replaces a connection has no such trace: the user cancels that one.
+    func dropUnsentRequests() {
+        for pr in s.pairings.values where pr.role == .acceptor && pr.state == .requested && pr.replacesActive == nil && s.connections[pr.peerKey] == nil {
+            teardown(pr, reason: nil)
+        }
+    }
+
     func resumePairings() {
         for pr in s.pairings.values where pr.myConfirmAt != nil && pr.peerAcceptName != nil { finishInBackground(pr.id) }
         // a crash between "request acked" and "reveal posted" left the acceptor waiting: send the reveal now
