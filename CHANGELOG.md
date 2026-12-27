@@ -5,6 +5,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Taking back a one-time approval now works for every agent. For agents whose session ID has a "|" in it, it showed an error and the agent stayed allowed.
+- When taking back an approval cannot be saved (for example, the disk is full), the approval stays in the list and you see an error, so you can try again. Before, it left the list but came back after a restart.
+
 ## [0.5.0] - 2026-12-27
 
 ### Changed

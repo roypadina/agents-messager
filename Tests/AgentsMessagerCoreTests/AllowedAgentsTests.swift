@@ -100,6 +100,30 @@ final class AllowedAgentsTests: EngineTestCase {
         XCTAssertTrue(after.isEmpty)
     }
 
+    func testRevokingAOneTimeApprovalWorksForASessionIdWithBars() async throws {
+        let (b, chat) = try await setup()
+        try await allow(b, claude("team|build|7", stable: "bars-agent-1"), chat, .once)
+        let l = await b.e.allowedAgents()
+        try await b.e.revokeAllowed(id: try XCTUnwrap(l.first).id)
+        do { _ = try await b.e.join(chat: chat, session: "team|build|7"); XCTFail("still allowed") } catch is ApprovalWait {}
+    }
+
+    func testAFailedSaveKeepsTheApprovalSoRevokeCanBeTriedAgain() async throws {
+        let (b, chat) = try await setup()
+        try await allow(b, claude("sb", stable: "disk-full-1"), chat, .always)
+        await b.e.revokeOnceFixture(session: "sb", chat: chat)  // once-allowed as well as saved
+        let before = await b.e.allowedAgents()
+        chmod(b.home.url.path, 0o500)
+        defer { chmod(b.home.url.path, 0o700) }
+        do { try await b.e.revokeAllowed(id: try XCTUnwrap(before.first).id); XCTFail("the save failed, the user must see it") } catch {}
+        let after = await b.e.allowedAgents()
+        XCTAssertEqual(after, before, "still listed, as it is after a restart")
+        chmod(b.home.url.path, 0o700)
+        try await b.e.revokeAllowed(id: try XCTUnwrap(after.first).id)
+        do { _ = try await b.e.join(chat: chat, session: "sb"); XCTFail("still allowed") } catch is ApprovalWait {}
+        XCTAssertEqual(ApprovalFile.load(home: b.home).grants, [])
+    }
+
     func testSavedApprovalKeepsFolderAcrossARestartAnd() async throws {
         let (b, chat) = try await setup()
         try await allow(b, claude("sb", stable: "keep-me-1", cwd: "/tmp/agents-messager-test/kept"), chat, .always)

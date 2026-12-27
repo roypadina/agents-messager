@@ -277,8 +277,9 @@ extension Engine {
     /// Takes a saved approval back. The agent is asked again the next time it uses the session.
     public func revokeApproval(id: String) throws {
         guard let g = grants.first(where: { $0.id == id }) else { throw AMError("no such saved approval") }
+        let before = grants
         grants.removeAll { $0.id == id }
-        try saveApprovals()
+        do { try saveApprovals() } catch { grants = before; throw error }
         for sid in Array(sessions.keys) where Self.agentKey(sessions[sid]!.info).key == g.key {
             sessions[sid]?.allowedOnce.remove(g.chat)  // a one-time approval of the same agent would keep the door open
             tellRevoked(sid, chat: g.chat)
@@ -319,13 +320,14 @@ extension Engine {
 
     /// The user takes an allowed agent back (the app's button only; no op or tool reaches it). The agent is told, as for any revoke.
     public func revokeAllowed(id: String) throws {
-        let parts = id.split(separator: "|", maxSplits: 2).map(String.init)
-        guard parts.count == 3, parts[0] == "once" else { return try revokeApproval(id: id) }
-        guard let st = sessions[parts[1]], st.allowedOnce.contains(parts[2]) else { throw AMError("this agent is no longer allowed") }
+        guard id.hasPrefix("once|") else { return try revokeApproval(id: id) }
+        let row = id.dropFirst(5), bar = row.lastIndex(of: "|") ?? row.startIndex  // the last bar: an agent picks its session id, which may hold bars
+        let chat = String(row[bar...].dropFirst())
+        guard let st = sessions[String(row[..<bar])], st.allowedOnce.contains(chat) else { throw AMError("this agent is no longer allowed") }
         let key = Self.agentKey(st.info).key  // the row stands for the agent: a twin session of it (resume, same own id) would keep the door open
         for sid in Array(sessions.keys) where Self.agentKey(sessions[sid]!.info).key == key {
-            sessions[sid]?.allowedOnce.remove(parts[2])
-            tellRevoked(sid, chat: parts[2])
+            sessions[sid]?.allowedOnce.remove(chat)
+            tellRevoked(sid, chat: chat)
         }
         onChange?()
     }
