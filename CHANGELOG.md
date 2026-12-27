@@ -5,16 +5,17 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-27
+
 ### Changed
 
-- Settings, the first-run name window, the pairing sheets, Session settings and About have the same look as the rest of the app, with the current macOS switches and buttons. Same settings and words; the Settings window can now be made taller.
+- Settings, the first-run window, the pairing sheets, Session settings and About now match the rest of the app. The Settings window can be made taller.
 
 ### Fixed
-- The Guide and What's New windows use the app's own colours again, and the example text in the feedback form's title field is light again.
 
-- With the keyboard you can open a session from the menu-bar panel (Space) and pick a time under "Allow for…".
+- The keyboard opens a session from the panel (Space) and picks a time under "Allow for…" again.
 - The session and approval pop-ups can be dragged again.
-- Click the session ID or an error in the new-session pop-up to copy it, and "Shared topic" in Session settings can be selected.
+- A click on the session ID or an error in the new-session pop-up copies it, and "Shared topic" in Session settings can be selected.
 - VoiceOver says "Warning" on invite alerts again.
 
 ## [0.4.0] - 2026-12-26

@@ -21,7 +21,7 @@ enum GuideApp {
     static func present(_ window: NSWindow) { AccessoryWindows.shared.show(window) }
 
     /// A release with Added/Changed entries that deliberately gets no What's New page: set to that version.
-    static let reviewedFor = "0.3.6"
+    static let reviewedFor = "0.5.0"
 
     static let tour: [GuidePage] = [
         GuidePage(tour: "menu-bar", introduced: "0.1.0", updated: "0.3.0", changed: "The icon now counts your active connections",
@@ -76,10 +76,10 @@ enum GuideApp {
                   title: "A new look",
                   text: "The menu-bar panel and the window now start with one sentence, such as \"2 of 4 need you\". What needs you comes first, with its button. Menus and shortcuts are where they were.",
                   picture: "The menu-bar panel saying 2 of 4 need you, with a session card that waits for an agent and its Send to agent button.", art: .newLook),
-        GuidePage(news: "fixes", introduced: "0.3.0", updated: "0.3.6", changed: "Terminate, Clear history and Remove connection work again",
+        GuidePage(news: "fixes", introduced: "0.3.0", updated: "0.5.0", changed: "Lists the fixes in this update",
                   title: "Fixes in this update",
-                  text: "Confirming Terminate, Clear history or Remove connection did nothing. It works now: if you did one, check it and do it again. A rename now shows the new topic everywhere.",
-                  picture: "The session menu with Terminate session and Remove connection, and an Excluded folders list.", art: .safety)
+                  text: "Space opens a session in the panel, and Allow for… works from the keyboard. You can drag the session and approval pop-ups, and a click on the session ID copies it. VoiceOver says Warning on invite alerts.",
+                  picture: "An approval pop-up for an agent with the buttons Allow once, Allow for and Always allow.", art: .approvals)
     ]
 }
 
