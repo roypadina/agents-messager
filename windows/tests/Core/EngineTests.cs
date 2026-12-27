@@ -526,6 +526,7 @@ public sealed class EnginePushTests : EngineTestCase
         await b.E.Hello(late);
         await b.E.Join(chat: chat, session: "cx2");
         await Send(a, chat, "m3");
+        await Eventually("third batch", () => rec.All.Length == 3);
         await Pause();
         Assert.Equal(3, rec.All.Length);  // Only cx has a thread yet.
         var known = late with { Wake = [WakeSpec.Codex("thread-2")] };
