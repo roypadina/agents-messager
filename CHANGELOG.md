@@ -16,6 +16,7 @@ All notable changes to this project are documented here. The format follows
 - If the app stopped just as you opened an invite, the other person never got your request, and opening the link again did nothing. After a restart you can open the link again.
 - After the Mac's clock was set back, messages waiting to be sent could stay unsent until the app connected again. They are sent now.
 - When you take back an approval while the agent is reading, it no longer gets messages that arrive in the next few seconds.
+- A folder with specially made links could freeze the app when an agent started in it.
 
 ## [0.5.0] - 2026-12-27
 

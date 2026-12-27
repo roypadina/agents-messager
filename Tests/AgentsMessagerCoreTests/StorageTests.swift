@@ -64,6 +64,29 @@ final class StorageTests: XCTestCase {
         XCTAssertNotEqual(Home.resolved(base).path, Home.resolved(target).path)
     }
 
+    func testResolvingAFolderOfCraftedLinksIsQuick() throws {
+        let base = tmp(), real = base.appendingPathComponent("r"), n = 14  // every link asks for the next one twice: 2^14 without a total limit
+        try FileManager.default.createDirectory(at: real, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+        for i in 0...n {
+            let to = i == n ? real.path : base.path + "/a\(i + 1)/l\(i + 1)"
+            try FileManager.default.createSymbolicLink(atPath: base.path + "/a\(i)", withDestinationPath: to)
+            try FileManager.default.createSymbolicLink(atPath: real.path + "/l\(i)", withDestinationPath: to)
+        }
+        let t0 = Date()
+        _ = Home.resolved(base.appendingPathComponent("a0"))
+        XCTAssertLessThan(Date().timeIntervalSince(t0), 1)
+    }
+
+    /// 32 links in a row, as many as macOS follows, with a target that does not exist, in a folder that is behind a link itself (/tmp).
+    func testResolvedFollowsALongChain() throws {
+        let base = URL(fileURLWithPath: "/tmp/am-links-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+        for i in 1...32 { try FileManager.default.createSymbolicLink(atPath: base.path + "/l\(i)", withDestinationPath: i == 32 ? "end" : "l\(i + 1)") }
+        XCTAssertEqual(Home.resolved(base.appendingPathComponent("l1")).path, Home.resolved(base.appendingPathComponent("end")).path)
+    }
+
     func testIdentityReadErrorKeepsFile() throws {
         let dir = tmp()
         defer { chmod(dir.appendingPathComponent("identity.json").path, 0o600); try? FileManager.default.removeItem(at: dir) }

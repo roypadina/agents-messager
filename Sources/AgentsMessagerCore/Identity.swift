@@ -46,12 +46,21 @@ public struct Home {
     }
 
     /// Like `resolvingSymlinksInPath`, but also follows symlinks whose target does not exist yet (that call leaves them alone).
-    static func resolved(_ u: URL, depth: Int = 0) -> URL {
+    static func resolved(_ u: URL) -> URL {
+        var links = 0
+        return resolved(u, &links)
+    }
+
+    /// `links`: all links followed so far (macOS itself follows 32). A limit by depth alone lets crafted links double the work with each one.
+    private static func resolved(_ u: URL, _ links: inout Int) -> URL {
         var cur = URL(fileURLWithPath: "/")
         for c in u.standardizedFileURL.pathComponents.dropFirst() {
             let next = cur.appendingPathComponent(c)
-            if depth < 40, let dest = try? FileManager.default.destinationOfSymbolicLink(atPath: next.path) {
-                cur = resolved(dest.hasPrefix("/") ? URL(fileURLWithPath: dest) : cur.appendingPathComponent(dest), depth: depth + 1)
+            if links < 40, let dest = try? FileManager.default.destinationOfSymbolicLink(atPath: next.path),
+               case let to = (dest.hasPrefix("/") ? URL(fileURLWithPath: dest) : cur.appendingPathComponent(dest)).standardizedFileURL,
+               to.path != next.path {  // equal for /tmp and /var: Foundation drops the /private they point to
+                links += 1
+                cur = resolved(to, &links)
             } else { cur = next }
         }
         // Real links are gone; this normalises what is left (firmlinks) for the part that exists.
