@@ -334,6 +334,27 @@ final class PairingV2EngineTests: EngineTestCase {
         XCTAssertEqual(timedOut?.state, "revealed")
     }
 
+    func testConfirmCanBePressedAgainAfterItsSecondRecordFailed() async throws {
+        let a = try await peer("Alice"), b = try await peer("Bob")
+        let (pa, pb) = try await openAndReveal(a, b)
+        await eventually("reveal marked sent") { await a.e.s.pairings[pa.id]?.revealSent == true }
+        await pause()
+        let log = a.home.url.appendingPathComponent("log.jsonl"), aside = a.home.url.appendingPathComponent("aside")
+        // the first record of the confirm reaches the disk, then the log cannot be opened any more
+        await a.e.setObservers(onChange: {
+            guard !FileManager.default.fileExists(atPath: aside.path) else { return }
+            try? FileManager.default.moveItem(at: log, to: aside)
+            try? FileManager.default.createDirectory(at: log, withIntermediateDirectories: false)
+        }, onRequest: nil)
+        do { try await a.e.confirmPairing(id: pa.id, code: pa.code, alias: "bob"); XCTFail("the log cannot be written") } catch is AMError {}
+        await a.e.setObservers(onChange: nil, onRequest: nil)
+        try FileManager.default.removeItem(at: log)
+        try FileManager.default.moveItem(at: aside, to: log)
+        try await b.e.confirmPairing(id: pb.id, code: pb.code, alias: "alice")
+        try await a.e.confirmPairing(id: pa.id, code: pa.code, alias: "bob")  // the person presses again
+        await active(a, b)
+    }
+
     func testInviteDurations() async throws {
         let a = try await peer("Alice")
         do { _ = try await a.e.createInvite(expiresIn: 60); XCTFail() } catch {}

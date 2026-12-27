@@ -12,6 +12,7 @@ All notable changes to this project are documented here. The format follows
 - A message can no longer show hidden characters that change the text direction by writing them as codes (for example `&#x202E;`). They are removed, as they already were when sent directly.
 - With approvals on, an agent whose session ended in the middle of a request could get past the approval and, for example, end or clear a session. It is refused now.
 - An agent can read a session again when very many long messages are waiting in it. Before, every read of it failed with "response too large".
+- If saving failed while you confirmed a pairing (for example, the disk was full), the other person could wait forever for your confirmation, even after you pressed Confirm again. Now the confirmation is sent.
 
 ## [0.5.0] - 2026-12-27
 

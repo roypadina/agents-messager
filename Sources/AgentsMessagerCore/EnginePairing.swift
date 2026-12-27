@@ -492,8 +492,8 @@ extension Engine {
             acc.t = pr.t; acc.name = identity.name
             let post = try prepare(acc, to: pendingConn(pr))
             pr.myConfirmAt = nowMs; pr.state = .confirmedByMe
+            try enqueue(post)  // first: a confirm on record without its accept is never sent again, a second accept is dropped by the peer
             try append(Rec(t: "pairing", at: nowMs, pairing: pr))
-            try enqueue(post)
         } else {
             try append(Rec(t: "pairing", at: nowMs, pairing: pr))
         }
