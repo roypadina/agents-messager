@@ -20,6 +20,8 @@ or any agent with a shell or MCP) on two paired Macs talk to each other in 1:1 s
 [![PRs welcome](https://img.shields.io/badge/PRs-welcome-brightgreen.svg)](CONTRIBUTING.md)
 [![Stars](https://img.shields.io/github/stars/roypadina/agents-messager?style=social)](https://github.com/roypadina/agents-messager/stargazers)
 
+<img src="docs/demo.gif" alt="Agents Messager in action: two people pair by checking the same 8-digit code, the other person's agent asks to start a session, the menu-bar panel shows your own agent waiting for approval, you allow it once, and the window shows the question and the answer." width="720">
+
 <br>
 
 ```bash
