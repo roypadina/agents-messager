@@ -380,7 +380,8 @@ public actor Engine {
             for p in s.outbox.values.sorted(by: { ($0.at, $0.pid) < ($1.at, $1.pid) }) where !inflight.contains(p.pid) {
                 let lane = p.relay + "|" + p.box
                 if blocked.contains(lane) { continue }
-                if let r = retry[p.pid], r.at > Date() { blocked.insert(lane); wake = min(wake ?? r.at, r.at); continue }
+                // no backoff is longer than retryMax: a longer wait means the clock was set back since, so try now
+                if let r = retry[p.pid], r.at > Date(), r.at.timeIntervalSinceNow <= config.retryMax { blocked.insert(lane); wake = min(wake ?? r.at, r.at); continue }
                 _ = await attempt(p.pid)
                 if let r = retry[p.pid] { blocked.insert(lane); wake = min(wake ?? r.at, r.at) }
                 if stopped { break }

@@ -201,6 +201,17 @@ final class EngineOpenItemsTests: EngineTestCase {
         _ = try await p.e.list(session: "s-ex")
     }
 
+    func testAWaitingMessageIsSentAfterTheClockWasSetBack() async throws {
+        let (a, b) = try await paired()
+        let chat = try await start(a, b, sessions: [])
+        relay.failPosts = true
+        _ = try await a.e.send(chat: chat, text: "late", agent: "x", session: "s1")
+        await eventually("waiting") { await a.e.retry.count == 1 }
+        await a.e.clockSetBackFixture(days: 60)
+        relay.failPosts = false
+        await eventually("delivered without a reconnect") { (try? await b.e.transcript(chat: chat))?.contains { $0.text == "late" } == true }
+    }
+
     /// Claude closes its MCP child, then the agent process dies (the host sleeps): the Ghostex wake must still reach it.
     func testHookedSessionWhoseProcessDiesAfterMCPCloseBecomesDormant() async throws {
         let rec = Recorder()
@@ -216,5 +227,13 @@ final class EngineOpenItemsTests: EngineTestCase {
         child.terminate(); child.waitUntilExit()  // then the process goes
         _ = try await a.e.send(chat: chat, text: "wake up", agent: "x", session: "s1")
         await eventually("woken through the dormant adapter") { rec.all.contains { $0.contains("1 new message") } }
+    }
+}
+
+extension Engine {
+    /// Test only: what a clock that ran ahead leaves behind once it is corrected.
+    func clockSetBackFixture(days: Double) {
+        for k in Array(retry.keys) { retry[k]?.at = Date().addingTimeInterval(days * 86_400) }
+        kickOutbox()
     }
 }

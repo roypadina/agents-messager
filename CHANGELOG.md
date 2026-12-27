@@ -14,6 +14,7 @@ All notable changes to this project are documented here. The format follows
 - An agent can read a session again when very many long messages are waiting in it. Before, every read of it failed with "response too large".
 - If saving failed while you confirmed a pairing (for example, the disk was full), the other person could wait forever for your confirmation, even after you pressed Confirm again. Now the confirmation is sent.
 - If the app stopped just as you opened an invite, the other person never got your request, and opening the link again did nothing. After a restart you can open the link again.
+- After the Mac's clock was set back, messages waiting to be sent could stay unsent until the app connected again. They are sent now.
 
 ## [0.5.0] - 2026-12-27
 
