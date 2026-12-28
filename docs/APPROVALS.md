@@ -30,7 +30,7 @@ unless there is a good line for the last column.
 | `connections.list` | free | Names and states. No messages. |
 | `connections.block` | asks | It silences every open session with that person. |
 | `connections.unblock` | asks | It undoes a block you set. |
-| `connections.rename` | free | Only your local name for them. An approval pop-up shows their own name next to it. Logged. |
+| `connections.rename` | free | Only your local name for them. An approval pop-up shows their own name next to it, and your answer counts for that person, not for the name. Logged. |
 | `connections.reset-name` | free | Back to their own name. Logged. |
 | `connections.remove` | asks | It ends every open session with that person. |
 | `chats.list` | free | Session IDs, shared topics and counts. Not your private names, instructions or messages. |

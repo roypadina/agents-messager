@@ -104,6 +104,16 @@ final class ApprovalRulesTests: EngineTestCase {
         let known = await b.e.sessionMatching(pids: [mine]); XCTAssertEqual(known?.id, "fixed")
     }
 
+    /// Every process runs below process 1, so an agent recorded with it (its server's parent had ended) must not make everyone that agent.
+    func testASessionRecordedWithProcessOneLetsNobodyIn() async throws {
+        let (b, _) = try await world()
+        await b.e.hello(agent("orphan", pid: 1))
+        for mcp in [true, false] {
+            let got = await b.e.admitted(agent("orphan", pid: Int(getpid())), mcp: mcp)
+            XCTAssertNil(got, "mcp \(mcp)")
+        }
+    }
+
     func testTheSessionOfAnAgentThatUsesCommandsOnlyIsItsOwnToo() async throws {
         let (b, _) = try await world()
         var s = SessionInfo(id: "cli-\(getpid())", agent: "agent", cwd: "/tmp/agents-messager-test", pid: Int(getpid())); s.transient = true
@@ -334,6 +344,29 @@ final class ApprovalRulesTests: EngineTestCase {
         for sid in ["x", "y"] { let q = await asked(b, sid); XCTAssertEqual(q.first?.with, "Dana (own name: Alice)", sid) }
         let q = await asked(b, "y"); try await b.e.decideApproval(id: q[0].id, .once)
         let made = try await op(b, "chats.create", agent("y"), ["user": "Dana", "title": "Budget"]); XCTAssertEqual(made.exit, 0, made.text)
+    }
+
+    /// Any agent may rename a connection: a yes or a no is for the person the user saw, not for whoever has that name later.
+    func testAnApprovalStaysWithThePersonWhenNamesAreSwapped() async throws {
+        let (b, _) = try await world(), mallory = try await peer("Mallory"), people = await b.e.connections(), alice = try XCTUnwrap(people.first).key
+        try await b.e.renameConnection(key: alice, to: "Dana")
+        try await pair(mallory, b)
+        let all = await b.e.connections(), other = try XCTUnwrap(all.first { $0.key != alice }).key
+        func create(_ name: String) async throws -> Int32 { Int32(try await op(b, "chats.create", agent("x"), ["user": name, "title": "Budget"]).exit) }
+        func budgets() async -> [String] { await b.e.chats().filter { $0.info.title == "Budget" }.map(\.with) }
+        let first = try await create("Dana"); XCTAssertEqual(first, 6)
+        try await b.e.renameConnection(key: alice, to: "Zed"); try await b.e.renameConnection(key: other, to: "Dana")
+        let q = await asked(b); XCTAssertEqual(q.map(\.with), ["Dana (own name: Alice)"])
+        try await b.e.decideApproval(id: q[0].id, .once)
+        let swapped = try await create("Dana"); XCTAssertEqual(swapped, 6, "the yes was for the other person")
+        let none = await budgets(); XCTAssertEqual(none, [])
+        let q2 = await asked(b); XCTAssertEqual(q2.map(\.with), ["Dana (own name: Mallory)"])
+        try await b.e.decideApproval(id: try XCTUnwrap(q2.first).id, .deny)
+        try await b.e.renameConnection(key: other, to: "Mel")
+        _ = try await create("Mel")
+        let q3 = await asked(b); XCTAssertEqual(q3, [], "a new name is no reason to ask again after a no")
+        let right = try await create("Zed"); XCTAssertEqual(right, 0, "the yes still counts for the person it was for")
+        let made = await budgets(); XCTAssertEqual(made, [alice])
     }
 
     // MARK: Damaged file, queued instructions, names

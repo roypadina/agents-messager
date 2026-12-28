@@ -80,7 +80,7 @@ public sealed partial class Engine
         if (!ApprovalOn || !Sessions.TryGetValue(sid, out var st))
             return null;
         // One spelling of the same title, so a denied agent cannot ask again by typing an accent another way.
-        var token = Text.Canonical($"{NewPrefix}{alias.ToLowerInvariant()}|{title}");
+        var token = Text.Canonical($"{NewPrefix}{c.Key}|{title}");  // the person, not the name: names can be swapped
         if (st.Permits.TryGetValue(token, out var permit))
         {
             Sessions[sid] = st with { Permits = st.Permits.Remove(token) };

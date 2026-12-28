@@ -16,7 +16,7 @@ public enum ApprovalChoice: Equatable, Sendable {
 public struct ApprovalRequest: Equatable, Sendable, Identifiable {
     public let id: String
     public let sessionId: String
-    public let token: String  // chat id, or "new|alias|title"
+    public let token: String  // chat id, "new|<the person's key>|title", or the change's token. Never a name: any agent may rename a connection
     public let agent: String  // the agent's label
     public let name: String  // its local display name
     public let cwd: String
@@ -172,7 +172,7 @@ extension Engine {
     /// `create_chat`: the agent starts a new session. The approved request leaves a permit the retry spends (one create per approval).
     func spendCreatePermit(_ sid: String, alias: String, with c: Connection, title: String) throws -> ApprovalChoice? {
         guard approvalOn, let st = sessions[sid] else { return nil }
-        let token = "\(Self.newPrefix)\(alias.lowercased())|\(title)"
+        let token = "\(Self.newPrefix)\(c.key)|\(title)"  // the person, not the name: names can be swapped
         if let p = sessions[sid]?.permits.removeValue(forKey: token) { return p }
         try hold(st, token: token, topic: title, with: Self.who(c), subject: "starting the new session \"\(Self.promptText(title, max: 60))\" with \(Self.promptText(alias, max: 40))")
         return nil
@@ -299,6 +299,7 @@ extension Engine {
         guard approvalOn, let p = i.pid, let st = sessions[i.id], let old = st.info.pid, p != old, !Self.pidDead(old) else { return i }
         /// `from` runs below `to`, and none of the processes before `to` is another agent's.
         func below(_ from: Int, _ to: Int) -> Bool {
+            guard to > 1 else { return false }  // everything runs below process 1
             let way = [from] + CLISession.processChain(from: from).map(\.pid)
             guard let n = way.firstIndex(of: to) else { return false }
             return !way[..<n].contains { q in sessions.values.contains { $0.info.id != i.id && $0.info.pid == q } }

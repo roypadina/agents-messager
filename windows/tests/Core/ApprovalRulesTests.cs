@@ -245,6 +245,34 @@ public sealed class ApprovalRulesTests : EngineTestCase
         Assert.Equal(0, (await Set("Rob")).Exit);  // approvals off: as before
     }
 
+    /// <summary>Any agent may rename a connection: a yes or a no is for the person the user saw, not for whoever has that name later.</summary>
+    [Fact] public async Task AnApprovalStaysWithThePersonWhenNamesAreSwapped()
+    {
+        var (b, _) = await World();
+        var alice = (await b.E.Connections()).Single().Key;
+        await b.E.RenameConnection(alice, "Dana");
+        await Pair(await Peer("Mallory"), b);
+        var other = (await b.E.Connections()).Single(c => c.Key != alice).Key;
+        async Task<int> Create(string name) => (await Op(b, "chats.create", Agent("x"), new JsonObject { ["user"] = name, ["title"] = "Budget" })).Exit;
+        async Task<string[]> Budgets() => [.. (await b.E.Chats()).Where(c => c.Info.Title == "Budget").Select(c => c.With)];
+        Assert.Equal(6, await Create("Dana"));
+        await b.E.RenameConnection(alice, "Zed");
+        await b.E.RenameConnection(other, "Dana");
+        var first = (await Asked(b)).Single();
+        Assert.Equal("Dana (own name: Alice)", first.With);
+        await b.E.DecideApproval(first.Id, ApprovalChoice.Once);
+        Assert.Equal(6, await Create("Dana"));  // the yes was for the other person
+        Assert.Empty(await Budgets());
+        var second = (await Asked(b)).Single();
+        Assert.Equal("Dana (own name: Mallory)", second.With);
+        await b.E.DecideApproval(second.Id, ApprovalChoice.Deny);
+        await b.E.RenameConnection(other, "Mel");
+        await Create("Mel");
+        Assert.Empty(await Asked(b));  // a new name is no reason to ask again after a no
+        Assert.Equal(0, await Create("Zed"));  // the yes still counts for the person it was for
+        Assert.Equal([alice], await Budgets());
+    }
+
     /// <summary>Any agent may rename a connection, so a request must also show the name the person uses.</summary>
     [Fact] public async Task ARequestShowsWhoItReallyIs()
     {

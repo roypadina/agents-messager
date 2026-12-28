@@ -19,6 +19,7 @@ All notable changes to this project are documented here. The format follows
 - Instructions you wrote for a session before you turned approvals on no longer reach an agent you have not approved.
 - The pairing window said "Connected" after a pairing was cancelled or had ended. It says "Not connected" now.
 - When an agent blocks or removes a connection or resets its name, the other person's name is now marked as text from someone else.
+- When you allow an agent to start a session with someone, that approval is now for that person only. Before, an agent could rename your connections and use it for someone else.
 - Taking back a one-time approval now works for every agent. For agents whose session ID has a "|" in it, it showed an error and the agent stayed allowed.
 - When taking back an approval cannot be saved (for example, the disk is full), the approval stays in the list and you see an error, so you can try again. Before, it left the list but came back after a restart.
 - A message can no longer show hidden characters that change the text direction by writing them as codes (for example `&#x202E;`). They are removed, as they already were when sent directly.
