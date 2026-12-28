@@ -145,34 +145,26 @@ extension Engine {
     func isAllowed(_ st: SessionState, _ chat: String) -> Bool {
         guard approvalOn else { return true }
         if st.allowedOnce.contains(chat) { return true }
+        if st.denied.contains(chat) { return false }  // a saved approval of the id it has now does not undo a no
         let key = Self.agentKey(st.info).key, now = nowMs
         return grants.contains { $0.key == key && $0.chat == chat && ($0.until.map { $0 > now } ?? true) } && !hasTwin(st)
     }
 
-    struct Running { var id: String, key: String, pid: Int?, mcp: Bool, hooked: Bool }
+    /// `own`: it has a session id of its own.
+    struct Running { var id: String, key: String, pid: Int?, own: Bool }
 
     /// Another running agent has the same identity, which an agent's hook only claims: a saved approval counts for neither, the user is asked.
-    /// The same agent: the same process, or a helper below it (a hook started through a shell, an MCP server behind a wrapper) that has only
-    /// what the agent's own process lacks, with no other known agent in between. When it cannot tell, they are two. `parents`: nearest first.
-    static func hasTwin(_ me: Running, _ all: [Running], parents: (Int) -> [Int]) -> Bool {
-        let others = all.filter { $0.id != me.id && $0.key == me.key }
-        func helps(_ x: Running, _ y: Running) -> Bool {
-            guard let p = x.pid, let q = y.pid, q > 1, !(x.mcp && y.mcp), !(x.hooked && y.hooked) else { return false }
-            let way = parents(p)
-            guard let n = way.firstIndex(of: q) else { return false }
-            return !way[..<n].contains { r in all.contains { $0.pid == r } }
-        }
-        return others.contains { o in
-            !(o.pid != nil && o.pid == me.pid) && !helps(me, o) && !helps(o, me)
-                && (me.mcp && o.mcp || !others.contains { $0.id != o.id && helps(me, $0) && helps(o, $0) })  // several hooks may help one agent, it has one server
-        }
+    /// Only the same process is the same agent. A process with several agents in it (threads) proves nothing, nor does a missing number.
+    static func hasTwin(_ me: Running, _ all: [Running]) -> Bool {
+        let shared = all.contains { $0.own && $0.key != me.key && $0.pid == me.pid }
+        return all.contains { $0.id != me.id && $0.key == me.key && ($0.pid == nil || $0.pid != me.pid || shared) }
     }
 
     func hasTwin(_ st: SessionState) -> Bool {
-        func running(_ x: SessionState) -> Running { Running(id: x.info.id, key: Self.agentKey(x.info).key, pid: x.info.pid, mcp: x.mcp, hooked: x.hooked) }
+        func running(_ x: SessionState) -> Running { let k = Self.agentKey(x.info); return Running(id: x.info.id, key: k.key, pid: x.info.pid, own: !k.ephemeral) }
         let me = running(st)
         guard sessions.values.contains(where: { $0.info.id != me.id && Self.agentKey($0.info).key == me.key }) else { return false }
-        return Self.hasTwin(me, sessions.values.filter { !Self.gone($0) }.map(running)) { CLISession.processChain(from: $0).map(\.pid) }
+        return Self.hasTwin(me, sessions.values.filter { !Self.gone($0) }.map(running))
     }
 
     func allowed(_ sid: String, _ chat: String) -> Bool { sessions[sid].map { isAllowed($0, chat) } ?? false }
@@ -269,18 +261,21 @@ extension Engine {
                                 chatId: chat, topic: topic, with: with, remembers: !Self.agentKey(st.info).ephemeral, at: clock(), stable: st.info.stable, change: change)
         requests[r.id] = r
         onChange?()
-        if hasTwin(st) { watchTwins() }
+        watchTwins()
         return r
     }
 
     /// Nothing tells the app that a process ended: while a question waits because of a twin, look again.
-    private func watchTwins() {
-        guard !watchingTwins else { return }
-        watchingTwins = true
+    func watchTwins() {
+        guard approvalOn, !watchingTwins else { return }
         var shown = approvalRequests()
+        guard shown.contains(where: \.twin) else { return }
+        watchingTwins = true
+        onChange?()  // an open pop-up says why from now on
         Task {
             while !stopped, shown.contains(where: \.twin) {
                 try? await Task.sleep(nanoseconds: 2_000_000_000)
+                if stopped { break }
                 dropDeadHookSessions()
                 dropAnswered()
                 let now = approvalRequests()
@@ -357,19 +352,13 @@ extension Engine {
     /// Who a hook or MCP server speaks for. nil: it names the session of another agent whose process still runs. Taking it in would make the
     /// caller's process that session's, and give it the agent's approvals. A restarted agent passes (the old process is gone), so does a call without a pid.
     /// A host may start hooks through a shell: a process below the agent, with no other agent in between, is the agent, and the agent's own process stays on record.
-    func admitted(_ i: SessionInfo, mcp: Bool) -> SessionInfo? {
+    func admitted(_ i: SessionInfo) -> SessionInfo? {
         guard approvalOn, let p = i.pid, let st = sessions[i.id], let old = st.info.pid, p != old, !Self.gone(st) else { return i }
-        /// `from` runs below `to`, and none of the processes before `to` is another agent's.
-        func below(_ from: Int, _ to: Int) -> Bool {
-            guard to > 1 else { return false }  // everything runs below process 1
-            let way = [from] + CLISession.processChain(from: from).map(\.pid)
-            guard let n = way.firstIndex(of: to) else { return false }
-            return !way[..<n].contains { q in sessions.values.contains { $0.info.id != i.id && $0.info.pid == q } }
-        }
-        if below(p, old) { var own = i; own.pid = old; return own }
-        // The hook came first, through a shell; now the agent's own server connects.
-        let taken = sessions.values.contains { $0.info.id != i.id && $0.info.pid == p }
-        return mcp && !st.mcp && !taken && below(old, p) ? i : nil
+        let way = [p] + CLISession.processChain(from: p).map(\.pid)
+        guard old > 1, let n = way.firstIndex(of: old),  // everything runs below process 1
+              !way[..<n].contains(where: { q in sessions.values.contains { $0.info.id != i.id && $0.info.pid == q } }) else { return nil }
+        var own = i; own.pid = old
+        return own
     }
 
     // MARK: The app's side

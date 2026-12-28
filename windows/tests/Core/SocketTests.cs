@@ -67,7 +67,7 @@ public sealed class SocketTests
         c1.Dispose();
 
         var end = DateTime.UtcNow.AddSeconds(5);
-        while (cancelled.All.Length == 0 && DateTime.UtcNow < end)
+        while ((cancelled.All.Length == 0 || closed.All.Length == 0) && DateTime.UtcNow < end)
             await Task.Delay(20, TestContext.Current.CancellationToken);
         Assert.Equal(["slow"], cancelled.All);
         Assert.NotEmpty(closed.All);

@@ -198,7 +198,8 @@ extension Engine {
 
     static func pidDead(_ pid: Int?) -> Bool {
         guard let p = pid, p > 1 else { return false }
-        return kill(pid_t(p), 0) == -1 && errno == ESRCH
+        guard let n = pid_t(exactly: p) else { return true }  // no process has such a number
+        return kill(n, 0) == -1 && errno == ESRCH
     }
 
     /// When the process with this number started, and whether it only waits to be reaped. nil: there is none.
@@ -276,6 +277,7 @@ extension Engine {
         }
         dropAnswered()
         requestHeld(i.id)
+        watchTwins()
         return sessions[i.id]?.excluded == false
     }
 

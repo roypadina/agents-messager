@@ -83,8 +83,11 @@ public sealed partial class Engine
         DropDeadHookSessions();
         foreach (var pid in pids)
         {
-            var hit = Sessions.Values.Where(st => st.Info.Pid == pid)
-                .MaxBy(st => (!st.IsTransient, st.LastSeen));
+            var here = Sessions.Values.Where(st => st.Info.Pid == pid).ToArray();
+            // Several agents in one process (threads): with approvals on nobody can say which one calls, so none of them speaks.
+            if (ApprovalOn && here.Select(st => st.Info.Stable).OfType<string>().Distinct().Count() > 1)
+                return null;
+            var hit = here.MaxBy(st => (!st.IsTransient, st.LastSeen));
             if (hit is not null)
                 return hit.Info;
         }

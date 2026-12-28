@@ -348,8 +348,11 @@ final class PairingV2EngineTests: EngineTestCase {
         }, onRequest: nil)
         do { try await a.e.confirmPairing(id: pa.id, code: pa.code, alias: "bob"); XCTFail("the log cannot be written") } catch is AMError {}
         await a.e.setObservers(onChange: nil, onRequest: nil)
-        try FileManager.default.removeItem(at: log)
-        try FileManager.default.moveItem(at: aside, to: log)
+        // the engine may write in between and make a new log: then once more
+        await eventually("the log is back") {
+            try? FileManager.default.removeItem(at: log)
+            return (try? FileManager.default.moveItem(at: aside, to: log)) != nil
+        }
         try await b.e.confirmPairing(id: pb.id, code: pb.code, alias: "alice")
         try await a.e.confirmPairing(id: pa.id, code: pa.code, alias: "bob")  // the person presses again
         await active(a, b)

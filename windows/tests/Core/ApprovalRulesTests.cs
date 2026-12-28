@@ -95,28 +95,6 @@ public sealed class ApprovalRulesTests : EngineTestCase
         ? System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ping", "-n 60 127.0.0.1") { RedirectStandardOutput = true, UseShellExecute = false })!
         : System.Diagnostics.Process.Start("sleep", "60");
 
-    /// <summary>A hook started through a shell may reach the app before the agent's own server does.</summary>
-    [Fact] public async Task AServerMayFollowItsOwnEarlierHook()
-    {
-        var (b, _) = await World();
-        var h = new AgentHost(b.E);
-        var mine = Environment.ProcessId;
-        using var shell = Below();
-        try
-        {
-            foreach (var (op, pid) in new[] { ("hook-stop", shell.Id), ("hello", mine) })
-            {
-                var o = JsonNode.Parse(await h.Handle(5, Encoding.UTF8.GetBytes(new JsonObject
-                {
-                    ["op"] = op, ["session"] = new JsonObject { ["id"] = "fixed", ["agent"] = "claude", ["cwd"] = Session.Cwd, ["pid"] = pid },
-                }.ToJsonString())))!;
-                Assert.True((bool)o["ok"]!, $"{op}: {o.ToJsonString()}");
-            }
-            Assert.Equal("fixed", (await b.E.SessionMatching([mine]))?.Id);
-        }
-        finally { shell.Kill(); }
-    }
-
     [Fact] public async Task TheSessionOfAnAgentThatUsesCommandsOnlyIsItsOwnToo()
     {
         var (b, _) = await World();
@@ -365,36 +343,72 @@ public sealed class ApprovalRulesTests : EngineTestCase
         finally { started.ForEach(End); }
     }
 
-    /// <summary>The host starts hooks through a shell, or the MCP server behind a wrapper: other processes, the same agent.</summary>
-    [Fact] public async Task HelpersBelowAnAgentAreTheAgent()
+    /// <summary>
+    /// Above, below or unknown: only the agent's own process is the agent. Family ties prove nothing: an agent can start another one, and a
+    /// program that starts commands for anyone (a terminal) is above them all.
+    /// </summary>
+    [Fact] public async Task OnlyTheSameProcessIsTheSameAgent()
     {
-        SessionInfo Me(string id) => Same(id, null) with { Pid = Environment.ProcessId };
-        foreach (var hooksBelow in new[] { true, false })
+        var (b, chat) = await World();
+        var above = ProcessFacts.Current.ProcessChain(Environment.ProcessId).First(p => p.Pid != Environment.ProcessId).Pid;
+        System.Diagnostics.Process below = Below(), child = Below();
+        try
         {
-            var (b, chat) = await World();
-            System.Diagnostics.Process below = Below(), second = Below(), child = Below();
-            try
+            await Approved(b, chat, Same("a", null) with { Pid = Environment.ProcessId }, ApprovalChoice.Always);
+            var up = Same("above", null) with { Pid = above };
+            foreach (var (other, hook) in new[] { (Same("below", below), true), (Same("child", child), false), (up, true), (up with { Id = "above-server" }, false), (Same("unknown", null), false) })
             {
-                if (hooksBelow)
-                {
-                    await Approved(b, chat, Me("a"), ApprovalChoice.Always);
-                    await b.E.HookStop(Same("hook-1", below));
-                    await b.E.HookStop(Same("hook-2", second));
-                }
+                if (hook)
+                    await b.E.HookStop(other);
                 else
-                {
-                    await Approved(b, chat, Same("a", below), ApprovalChoice.Always);
-                    await b.E.HookStop(Me("hooks"));
-                }
-                Assert.True(await MayUse(b, chat, "a"), $"hooks below {hooksBelow}");
-                // An agent that this agent started has a server of its own: another agent. So is one whose process nobody knows.
-                await b.E.Hello(Same("child", child));
-                await b.E.Hello(Same("unknown", null));
-                Assert.False(await MayUse(b, chat, "child"));
-                Assert.False(await MayUse(b, chat, "unknown"));
+                    await b.E.Hello(other);
+                Assert.False(await MayUse(b, chat, other.Id), $"{other.Id} {hook}");
+                Assert.False(await MayUse(b, chat, "a"), $"a, {other.Id} {hook}");
+                await b.E.HookStop(other with { Stable = "its-own" });  // it takes its own id back
+                Assert.True(await MayUse(b, chat, "a"), other.Id);
             }
-            finally { End(below); End(second); End(child); }
+            // By name: a server below that terminal may not become the agent's session either.
+            Assert.Null(await b.E.Admitted(Same("a", null) with { Pid = above }));
         }
+        finally { End(below); End(child); }
+    }
+
+    /// <summary>Several agents in one process (threads): the app cannot say which one calls.</summary>
+    [Fact] public async Task AgentsInOneProcessDoNotShareAnApproval()
+    {
+        var (b, chat) = await World();
+        var h = new AgentHost(b.E);
+        async Task<JsonObject> Cli(string name) => (JsonObject)JsonNode.Parse(await h.Handle(9, Encoding.UTF8.GetBytes(new JsonObject
+        {
+            ["op"] = "cli", ["name"] = name, ["args"] = new JsonObject { ["chat_id"] = chat }, ["ancestors"] = new JsonArray(Environment.ProcessId),
+            ["session"] = new JsonObject { ["id"] = "cli-1", ["agent"] = "agent", ["cwd"] = Session.Cwd, ["transient"] = true },
+        }.ToJsonString())))!;
+        var one = Same("t1", null) with { Pid = Environment.ProcessId };
+        await Approved(b, chat, one, ApprovalChoice.Always);
+        Assert.Equal("t1", (string)(await Cli("whoami"))["session"]!);
+        await b.E.Hello(one with { Id = "t2", Stable = "two-id" });
+        Assert.True(await MayUse(b, chat, "t1"));  // its own server still speaks for it
+        Assert.Equal(6, (int)(await Cli("read"))["exit"]!);
+        await b.E.HookStop(one with { Id = "fake" });
+        Assert.False(await MayUse(b, chat, "fake"));
+        Assert.False(await MayUse(b, chat, "t1"));
+    }
+
+    [Fact] public async Task ANoLastsWhenTheOtherAgentEnds()
+    {
+        var (b, chat) = await World();
+        System.Diagnostics.Process one = Below(), two = Below();
+        try
+        {
+            await Approved(b, chat, Same("a", one), ApprovalChoice.Always);
+            await b.E.Hello(Same("b", two));
+            Assert.False(await MayUse(b, chat, "b"));
+            await b.E.DecideApproval((await Asked(b, "b")).Single().Id, ApprovalChoice.Deny);
+            End(one);
+            Assert.False(await MayUse(b, chat, "b"));
+            Assert.Empty(await Asked(b, "b"));  // and nobody is asked again
+        }
+        finally { End(one); End(two); }
     }
 
     /// <summary>A process number is used again, most of all after a restart of the computer: that program is not the agent.</summary>

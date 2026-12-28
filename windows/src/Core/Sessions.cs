@@ -201,6 +201,7 @@ public sealed partial class Engine
         }
         DropAnswered();
         RequestHeld(i.Id);
+        WatchTwins();
         return Sessions.TryGetValue(i.Id, out var current) && !current.Excluded;
     }
 

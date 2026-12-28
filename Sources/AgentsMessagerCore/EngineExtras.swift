@@ -85,7 +85,10 @@ extension Engine {
     public func sessionMatching(pids: [Int]) -> SessionInfo? {
         dropDeadHookSessions()
         for p in pids {
-            let hit = sessions.values.filter { $0.info.pid == p }.max { ($0.isTransient ? 0 : 1, $0.lastSeen) < ($1.isTransient ? 0 : 1, $1.lastSeen) }
+            let here = sessions.values.filter { $0.info.pid == p }
+            // Several agents in one process (threads): with approvals on nobody can say which one calls, so none of them speaks.
+            if approvalOn, Set(here.compactMap(\.info.stable)).count > 1 { return nil }
+            let hit = here.max { ($0.isTransient ? 0 : 1, $0.lastSeen) < ($1.isTransient ? 0 : 1, $1.lastSeen) }
             if let h = hit { return h.info }
         }
         return nil

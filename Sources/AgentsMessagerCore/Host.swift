@@ -43,7 +43,7 @@ public final class AgentHost: @unchecked Sendable {
         if op == "tool" { return await tool(conn, o) }
         if op == "cli" { return await cli(conn, o) }
         guard let named = Self.session(o) else { return Self.fail("bad-request", "missing or invalid session") }
-        guard let info = await engine.admitted(named, mcp: op == "hello" || op == "identify") else { return Self.openElsewhere }
+        guard let info = await engine.admitted(named) else { return Self.openElsewhere }
         switch op {
         case "hello", "identify":
             let ok = await engine.hello(info)

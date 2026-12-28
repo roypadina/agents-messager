@@ -46,7 +46,8 @@ public enum CLISession {
     }
 
     static func parent(of pid: Int) -> Int? {
-        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, Int32(pid)]
+        guard let n = Int32(exactly: pid) else { return nil }
+        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, n]
         var info = kinfo_proc(), size = MemoryLayout<kinfo_proc>.stride
         guard sysctl(&mib, 4, &info, &size, nil, 0) == 0, size > 0 else { return nil }
         return Int(info.kp_eproc.e_ppid)

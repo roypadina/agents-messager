@@ -40,40 +40,39 @@ public sealed partial class Engine
     {
         if (!ApprovalOn || st.AllowedOnce.Contains(chat))
             return true;
+        if (st.Denied.Contains(chat))
+            return false;  // a saved approval of the id it has now does not undo a no
         var key = AgentKey(st.Info).Key;
         var now = NowMs;
         return Grants.Any(g => g.Key == key && g.Chat == chat && InForce(g, now)) && !HasTwin(st);
     }
 
-    internal sealed record Running(string Id, string Key, long? Pid, bool Mcp, bool Hooked);
+    /// <summary>`Own`: it has a session id of its own.</summary>
+    internal sealed record Running(string Id, string Key, long? Pid, bool Own)
+    {
+        public override string ToString() => nameof(Running);
+    }
 
     /// <summary>
     /// Another running agent has the same identity, which an agent's hook only claims: a saved approval counts for neither, the user is asked.
-    /// The same agent: the same process, or a helper below it (a hook started through a shell, an MCP server behind a wrapper) that has only
-    /// what the agent's own process lacks, with no other known agent in between. When it cannot tell, they are two. `parents`: nearest first.
+    /// Only the same process is the same agent. A process with several agents in it (threads) proves nothing, nor does a missing number.
     /// </summary>
-    internal static bool HasTwin(Running me, IReadOnlyCollection<Running> all, Func<long, long[]> parents)
+    internal static bool HasTwin(Running me, IReadOnlyCollection<Running> all)
     {
-        var others = all.Where(o => o.Id != me.Id && o.Key == me.Key).ToArray();
-        bool Helps(Running x, Running y)
-        {
-            if (x.Pid is not { } p || y.Pid is not { } q || q <= 1 || (x.Mcp && y.Mcp) || (x.Hooked && y.Hooked))
-                return false;
-            var way = parents(p);
-            var n = Array.IndexOf(way, q);
-            return n >= 0 && !way[..n].Any(r => all.Any(o => o.Pid == r));
-        }
-        return others.Any(o => !(o.Pid is not null && o.Pid == me.Pid) && !Helps(me, o) && !Helps(o, me) &&
-            (me.Mcp && o.Mcp || !others.Any(c => c.Id != o.Id && Helps(me, c) && Helps(o, c))));  // several hooks may help one agent, it has one server
+        var shared = all.Any(o => o.Own && o.Key != me.Key && o.Pid == me.Pid);
+        return all.Any(o => o.Id != me.Id && o.Key == me.Key && (o.Pid is null || o.Pid != me.Pid || shared));
     }
 
     private bool HasTwin(SessionState st)
     {
-        static Running Of(SessionState x) => new(x.Info.Id, AgentKey(x.Info).Key, x.Info.Pid, x.Mcp, x.Hooked);
+        static Running Of(SessionState x)
+        {
+            var (key, ephemeral) = AgentKey(x.Info);
+            return new(x.Info.Id, key, x.Info.Pid, !ephemeral);
+        }
         var me = Of(st);
         return Sessions.Values.Any(o => o.Info.Id != me.Id && AgentKey(o.Info).Key == me.Key) &&
-            HasTwin(me, [.. Sessions.Values.Where(o => !PidDead(o)).Select(Of)],
-                p => p is < 1 or > int.MaxValue ? [] : [.. ProcessFacts.Current.ProcessChain((int)p).Select(q => (long)q.Pid)]);
+            HasTwin(me, [.. Sessions.Values.Where(o => !PidDead(o)).Select(Of)]);
     }
 
     internal bool Allowed(string sid, string chat) => Sessions.TryGetValue(sid, out var st) && IsAllowed(st, chat);
@@ -190,23 +189,30 @@ public sealed partial class Engine
             chat, topic, @with, Remembers: !AgentKey(st.Info).Ephemeral, At: Clock(), st.Info.Stable, change);
         Requests[r.Id] = r;
         OnChange?.Invoke();
-        if (HasTwin(st) && !watchingTwins)
-        {
-            watchingTwins = true;
-            Spawn(WatchTwins);
-        }
+        WatchTwins();
         return r;
     }
 
     private bool watchingTwins;
 
     /// <summary>Nothing tells the app that a process ended: while a question waits because of a twin, look again.</summary>
-    private async Task WatchTwins()
+    internal void WatchTwins()
+    {
+        if (!ApprovalOn || watchingTwins || !Shown().Any(r => r.Twin))
+            return;
+        watchingTwins = true;
+        OnChange?.Invoke();  // an open pop-up says why from now on
+        Spawn(LookAgain);
+    }
+
+    private async Task LookAgain()
     {
         var shown = Shown();
         while (!Stopped && shown.Any(r => r.Twin))
         {
             await Task.Delay(TimeSpan.FromSeconds(2));
+            if (Stopped)
+                break;
             DropDeadHookSessions();
             DropAnswered();
             var now = Shown();
@@ -314,24 +320,13 @@ public sealed partial class Engine
     /// caller's process that session's, and give it the agent's approvals. A restarted agent passes (the old process is gone), so does a call without a pid.
     /// A host may start hooks through a shell: a process below the agent, with no other agent in between, is the agent, and the agent's own process stays on record.
     /// </summary>
-    internal Task<SessionInfo?> Admitted(SessionInfo i, bool mcp) => On<SessionInfo?>(() =>
+    internal Task<SessionInfo?> Admitted(SessionInfo i) => On<SessionInfo?>(() =>
     {
         if (!ApprovalOn || i.Pid is not { } p || !Sessions.TryGetValue(i.Id, out var st) || st.Info.Pid is not { } old || p == old || PidDead(st))
             return i;
-        bool Others(long pid) => Sessions.Values.Any(o => o.Info.Id != i.Id && o.Info.Pid == pid);
-        // `from` runs below `to`, and none of the processes before `to` is another agent's.
-        bool Below(long from, long to)
-        {
-            if (from is < 1 or > int.MaxValue)
-                return false;
-            long[] way = [from, .. ProcessFacts.Current.ProcessChain((int)from).Select(q => (long)q.Pid)];
-            var n = Array.IndexOf(way, to);
-            return n >= 0 && !way[..n].Any(Others);
-        }
-        if (Below(p, old))
-            return i with { Pid = old };
-        // The hook came first, through a shell; now the agent's own server connects.
-        return mcp && !st.Mcp && !Others(p) && Below(old, p) ? i : null;
+        long[] way = p is < 1 or > int.MaxValue ? [] : [p, .. ProcessFacts.Current.ProcessChain((int)p).Select(q => (long)q.Pid)];
+        var n = Array.IndexOf(way, old);
+        return n >= 0 && !way[..n].Any(q => Sessions.Values.Any(o => o.Info.Id != i.Id && o.Info.Pid == q)) ? i with { Pid = old } : null;
     });
 
     // MARK: The app's side

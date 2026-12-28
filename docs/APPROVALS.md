@@ -4,14 +4,22 @@ This applies only while approvals are on (Settings > Agent approvals, off by def
 its command ([CLI.md](CLI.md)). The commands `wait`, `hook` and `mcp` are not ops: they tell the app which agent is calling. `asks` = the call waits for your answer in the app. `free` = it works without asking, and the last column says why that is
 fine. `only you` = no agent can ever do it, approved or not.
 
-"Always" and timed approvals are kept for the agent's own session ID. While another running agent has the same ID, they count for neither,
-and the app asks again: only "Allow once" or "Deny". A new process of the same agent (resume, another account, an app restart) and its own
-helpers (hooks, MCP server) are not another agent.
+"Always" and timed approvals are kept for the agent's own session ID, which the agent's hook or MCP server gives. While another running
+agent has the same ID, they count for neither, and the app asks again: only "Allow once" or "Deny". "Running" and "another" are decided by
+the process: only the same process is the same agent. A new process of an agent whose old one ended (resume, another account, an app restart)
+is the same agent. When the app cannot tell, it asks.
 
-Known limits. The app gets the ID from the agent's hook. An agent that hands in the ID of an agent that is **not running**, or that has not
-called the app since the app started, is taken for that agent. A program that you did not start as an agent, but that runs as your user, can
-do more: it can speak to the app's local socket as someone else, or change the app's files. Approvals stop agents that act on their own,
-not a program made to get around them.
+What approvals do not stop:
+
+- **An agent that is not running.** Another agent can give its ID and gets its saved approvals. The same goes for an agent that has not called
+  the app since the app started.
+- **A program the app does not know, started by an approved agent.** It counts as the agent that started it. That is also so for an agent
+  whose own Agents Messager server ended.
+- **A program made to get around them.** Everything runs as your user, so it can speak to the app's local socket as someone else, or change the
+  app's files.
+
+Two cases ask although nothing is wrong: the same session open in two windows, and another agent host that an agent started and that passes
+on the first one's session ID.
 
 The tests of both apps read this table: an op that is missing here, or that behaves differently, fails them. A new op starts as `asks`
 unless there is a good line for the last column.

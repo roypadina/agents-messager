@@ -60,7 +60,7 @@ public sealed class AgentHost
             return await Cli(conn, o, cancellationToken);
         if (Session(o) is not { } named)
             return Fail("bad-request", "missing or invalid session");
-        if (await Engine.Admitted(named, mcp: op is "hello" or "identify") is not { } info)
+        if (await Engine.Admitted(named) is not { } info)
             return OpenElsewhere;
 
         var ctx = SocketJson.Bool(o["ctx"]) == true;

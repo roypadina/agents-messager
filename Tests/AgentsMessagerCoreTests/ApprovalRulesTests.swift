@@ -89,29 +89,11 @@ final class ApprovalRulesTests: EngineTestCase {
         let off = try await send("hook-stop", "bob1", pid: stranger); XCTAssertEqual(off["ok"] as? Bool, true, "approvals off: as before")
     }
 
-    /// A hook started through a shell may reach the app before the agent's own server does.
-    func testAServerMayFollowItsOwnEarlierHook() async throws {
-        let (b, _) = try await world()
-        let h = AgentHost(engine: b.e), mine = Int(getpid())
-        let shell = Process(); shell.executableURL = URL(fileURLWithPath: "/bin/sleep"); shell.arguments = ["60"]
-        try shell.run(); defer { shell.terminate() }
-        for (op, pid) in [("hook-stop", Int(shell.processIdentifier)), ("hello", mine)] {
-            let s: [String: Any] = ["id": "fixed", "agent": "claude", "cwd": "/tmp/agents-messager-test", "pid": pid]
-            let reply = await h.handle(conn: 5, line: try JSONSerialization.data(withJSONObject: ["op": op, "session": s] as [String: Any]))
-            let o = try XCTUnwrap(JSONSerialization.jsonObject(with: reply) as? [String: Any])
-            XCTAssertEqual(o["ok"] as? Bool, true, "\(op): \(o)")
-        }
-        let known = await b.e.sessionMatching(pids: [mine]); XCTAssertEqual(known?.id, "fixed")
-    }
-
     /// Every process runs below process 1, so an agent recorded with it (its server's parent had ended) must not make everyone that agent.
     func testASessionRecordedWithProcessOneLetsNobodyIn() async throws {
         let (b, _) = try await world()
         await b.e.hello(agent("orphan", pid: 1))
-        for mcp in [true, false] {
-            let got = await b.e.admitted(agent("orphan", pid: Int(getpid())), mcp: mcp)
-            XCTAssertNil(got, "mcp \(mcp)")
-        }
+        let got = await b.e.admitted(agent("orphan", pid: Int(getpid()))); XCTAssertNil(got)
     }
 
     func testTheSessionOfAnAgentThatUsesCommandsOnlyIsItsOwnToo() async throws {
@@ -454,26 +436,57 @@ final class ApprovalRulesTests: EngineTestCase {
         }
     }
 
-    /// The host starts hooks through a shell, or the MCP server behind a wrapper: other processes, the same agent.
-    func testHelpersBelowAnAgentAreTheAgent() async throws {
-        let mine = Int(getpid())
-        func me(_ id: String) -> SessionInfo { var i = same(id, nil); i.pid = mine; return i }
-        for hooksBelow in [true, false] {
-            let (b, chat) = try await world(), below = try process(), second = try process()
-            if hooksBelow {
-                try await approved(b, chat, me("a"))
-                for (sid, p) in [("hook-1", below), ("hook-2", second)] { _ = await b.e.hookStop(same(sid, p)) }
-            } else {
-                try await approved(b, chat, same("a", below))
-                _ = await b.e.hookStop(me("hooks"))
-            }
-            let may = try await mayUse(b, chat, "a"); XCTAssertTrue(may, "hooks below \(hooksBelow)")
-            // An agent that this agent started has a server of its own: another agent. So is one whose process nobody knows.
-            let child = try process()
-            await b.e.hello(same("child", child)); await b.e.hello(same("unknown", nil))
-            for sid in ["child", "unknown"] { let c = try await mayUse(b, chat, sid); XCTAssertFalse(c, sid) }
-            await b.e.stop()
+    /// Above, below or unknown: only the agent's own process is the agent. Family ties prove nothing: an agent can start another one, and a
+    /// program that starts commands for anyone (a terminal) is above them all.
+    func testOnlyTheSameProcessIsTheSameAgent() async throws {
+        let (b, chat) = try await world(), mine = Int(getpid())
+        var me = same("a", nil); me.pid = mine
+        try await approved(b, chat, me)
+        var above = same("above", nil), server = same("above-server", nil); above.pid = Int(getppid()); server.pid = above.pid
+        for (other, hook) in [(same("below", try process()), true), (same("child", try process()), false), (above, true), (server, false), (same("unknown", nil), false)] {
+            if hook { _ = await b.e.hookStop(other) } else { await b.e.hello(other) }
+            for sid in [other.id, "a"] { let may = try await mayUse(b, chat, sid); XCTAssertFalse(may, "\(other.id) \(hook): \(sid)") }
+            var gone = other; gone.stable = "its-own"  // it takes its own id back
+            _ = await b.e.hookStop(gone)
+            let again = try await mayUse(b, chat, "a"); XCTAssertTrue(again, other.id)
         }
+        // By name: a server below that terminal may not become the agent's session either.
+        var thief = same("a", nil); thief.pid = Int(getppid())
+        let got = await b.e.admitted(thief); XCTAssertNil(got)
+    }
+
+    /// Several agents in one process (threads): the app cannot say which one calls.
+    func testAgentsInOneProcessDoNotShareAnApproval() async throws {
+        let (b, chat) = try await world(), h = AgentHost(engine: b.e), mine = Int(getpid())
+        var one = same("t1", nil), two = same("t2", nil)
+        one.pid = mine; two.pid = mine; two.stable = "two-id"
+        try await approved(b, chat, one)
+        let alone = try await cli(h, "whoami", "x", ancestors: [mine]); XCTAssertEqual(alone["session"] as? String, "t1")
+        await b.e.hello(two)
+        let may = try await mayUse(b, chat, "t1"); XCTAssertTrue(may, "its own server still speaks for it")
+        let o = try await cli(h, "read", "cli-1", ancestors: [mine], args: ["chat_id": chat]); XCTAssertEqual(o["exit"] as? Int, 6, "\(o)")
+        var fake = one; fake.id = "fake"
+        _ = await b.e.hookStop(fake)
+        for sid in ["fake", "t1"] { let m = try await mayUse(b, chat, sid); XCTAssertFalse(m, sid) }
+    }
+
+    func testANoLastsWhenTheOtherAgentEnds() async throws {
+        let (b, chat) = try await world(), one = try process()
+        try await approved(b, chat, same("a", one))
+        await b.e.hello(same("b", try process()))
+        let held = try await mayUse(b, chat, "b"); XCTAssertFalse(held)
+        let q = await asked(b, "b"); try await b.e.decideApproval(id: try XCTUnwrap(q.first).id, .deny)
+        one.terminate(); one.waitUntilExit()
+        let may = try await mayUse(b, chat, "b"); XCTAssertFalse(may)
+        let none = await asked(b, "b"); XCTAssertEqual(none, [], "and nobody is asked again")
+    }
+
+    func testAnImpossibleProcessNumberDoesNoHarm() async throws {
+        let (b, _) = try await world()
+        var i = same("big", nil); i.pid = 1 << 40
+        for _ in 0..<2 { _ = await b.e.hookStop(i) }
+        let live = await b.e.liveSessions(); XCTAssertFalse(live.contains { $0.id == "big" })
+        XCTAssertEqual(CLISession.processChain(from: 1 << 40), [])
     }
 
     /// A process number is used again, most of all after a restart of the computer: that program is not the agent.
