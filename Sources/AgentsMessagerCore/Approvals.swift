@@ -28,6 +28,7 @@ public struct ApprovalRequest: Equatable, Sendable, Identifiable {
     public let stable: String?  // the agent's own session id (Claude Code session id, Codex thread id), when it has one: tells sessions of one folder apart
     public var change: ApprovalChange? = nil  // set: the agent wants to change this (`chatId` is nil then)
     public var twin = false  // another running agent has the same session id: only "once" or "no" makes sense
+    public var person: String? = nil  // the other person's key; nil for a change
 }
 
 /// A change to the user's own settings that needs a yes, once per change.
@@ -67,10 +68,25 @@ public struct SavedApproval: Equatable, Sendable, Identifiable {
     public let stable: String?  // the agent's own session id; nil for approvals saved before it was kept
 }
 
+/// What a wide approval lets every agent on this computer use. Never a name: a person is their key.
+public enum ApprovalScope: Hashable, Sendable {
+    case session(String)  // chat id
+    case person(String)  // every session with the person of this key, later ones too, and starting new ones
+}
+
+/// "Every agent on this computer", for one session or one person. Set and taken back by the user in the app only.
+public struct WideApproval: Equatable, Sendable, Identifiable {
+    public let id: String
+    public let scope: ApprovalScope
+    public let topic: String  // of a session; remote text unless the user named it
+    public let with: String
+    public let until: Date?  // nil = always
+}
+
 /// One agent session that may use one session of the user right now, for the "Allowed agents" list (session view, menu-bar popover).
 public struct AllowedAgent: Equatable, Sendable, Identifiable {
-    public enum Kind: Equatable, Sendable { case once, until(Date), always }
-    public let id: String  // a saved approval's id, or "once|<local session id>|<chat id>"; `revokeAllowed` takes it
+    public enum Kind: Equatable, Sendable { case once, until(Date), always, wide(ApprovalScope) }  // wide: in it because every agent may; the user takes back the wide approval, not this row
+    public let id: String  // a saved approval's id, or "once|<local session id>|<chat id>"; `revokeAllowed` takes it. "wide|…" for `wide`
     public let chatId: String
     public let agent: String
     public let name: String  // local display name of the agent session
@@ -103,12 +119,42 @@ struct ApprovalGrant: Codable, Equatable {
     var ownId: String? { stable ?? (ephemeral == true ? nil : String(key.drop { $0 != "|" }.dropFirst())) }
 }
 
+/// A wide approval as stored. A scope this version does not know allows nothing, so a later version can add a narrower one.
+struct ApprovalRule: Codable, Equatable {
+    static let session = "session", everySession = "person"
+    var id: String
+    var scope: String
+    var person: String  // their key, for a session too: the rule ends with the connection
+    var chat: String?  // of a `session`
+    var until: Int64?  // ms; nil = always
+    var at: Int64
+
+    /// `chat` nil: a new session with that person.
+    func covers(chat c: String?, person p: String, now: Int64) -> Bool {
+        guard person == p, until.map({ $0 > now }) ?? true else { return false }
+        switch scope {
+        case Self.session: return chat != nil && chat == c
+        case Self.everySession: return chat == nil
+        default: return false
+        }
+    }
+    var target: ApprovalScope? {
+        switch scope {
+        case Self.session: return chat.map(ApprovalScope.session)
+        case Self.everySession: return chat == nil ? .person(person) : nil
+        default: return nil
+        }
+    }
+}
+
 /// `<home>/approvals.json`: its own file, so an older version's settings save can never drop it and an older version ignores it.
+/// `rules` stands apart from `grants`: a version before wide approvals reads the grants, knows nothing of the rules, and asks.
 struct ApprovalFile: Codable {
     var enabled: Bool?
     var grants: [ApprovalGrant]?
+    var rules: [ApprovalRule]?
     var damaged = false  // not in the file: it is there but cannot be read
-    enum CodingKeys: String, CodingKey { case enabled, grants }
+    enum CodingKeys: String, CodingKey { case enabled, grants, rules }
 
     static func url(_ home: Home) -> URL { home.url.appendingPathComponent("approvals.json") }
     static func load(home: Home) -> ApprovalFile {
@@ -142,12 +188,24 @@ extension Engine {
         return ("\(i.wireLabel)|sid:\(i.id)", true)
     }
 
-    func isAllowed(_ st: SessionState, _ chat: String) -> Bool {
-        guard approvalOn else { return true }
-        if st.allowedOnce.contains(chat) { return true }
-        if st.denied.contains(chat) { return false }  // a saved approval of the id it has now does not undo a no
+    /// Through which approval an agent may use a session.
+    enum Way: Equatable { case once, saved(always: Bool), wide(ApprovalRule) }
+
+    func way(_ st: SessionState, _ chat: String) -> Way? {
+        if st.allowedOnce.contains(chat) { return .once }
+        if st.denied.contains(chat) { return nil }  // a saved approval of the id it has now does not undo a no
         let key = Self.agentKey(st.info).key, now = nowMs
-        return grants.contains { $0.key == key && $0.chat == chat && ($0.until.map { $0 > now } ?? true) } && !hasTwin(st)
+        if let g = grants.first(where: { $0.key == key && $0.chat == chat && ($0.until.map { $0 > now } ?? true) }), !hasTwin(st) { return .saved(always: g.until == nil) }
+        return s.chats[chat].flatMap { rule(chat: chat, person: $0.with) }.map(Way.wide)  // for every agent, so it does not matter which one this is
+    }
+
+    func isAllowed(_ st: SessionState, _ chat: String) -> Bool { !approvalOn || way(st, chat) != nil }
+
+    /// The wide approval that lets every agent use this session, or start one with this person (`chat` nil). A session's own one first.
+    func rule(chat: String?, person: String) -> ApprovalRule? {
+        guard let c = s.connections[person], c.state == .active, c.blocked != true else { return nil }
+        let now = nowMs
+        return rules.filter { $0.covers(chat: chat, person: person, now: now) }.min { ($0.chat == nil ? 1 : 0) < ($1.chat == nil ? 1 : 0) }
     }
 
     /// `own`: it has a session id of its own.
@@ -172,6 +230,7 @@ extension Engine {
     /// A dormant session (its process is gone) can be woken for a chat only when a saved approval names its agent id.
     func dormantAllowed(_ d: Dormant, _ chat: String) -> Bool {
         guard approvalOn else { return true }
+        if let c = s.chats[chat], rule(chat: chat, person: c.with) != nil { return true }
         guard let t = d.stable, !t.isEmpty else { return false }
         let now = nowMs
         return grants.contains { $0.chat == chat && $0.ownId == t && ($0.until.map { $0 > now } ?? true) }
@@ -185,7 +244,7 @@ extension Engine {
         guard let st = sessions[sid] else { throw AMError("unknown session") }  // it can end between an op's first check and this one: nobody approved it
         guard !isAllowed(st, chat) else { return }
         let alias = s.chats[chat].flatMap { s.connections[$0.with] }.map(Self.who) ?? "removed"
-        try hold(st, token: chat, chat: chat, topic: s.chats[chat].map { $0.topicName ?? $0.title } ?? "", with: alias, subject: "session \(chat)")
+        try hold(st, token: chat, chat: chat, topic: s.chats[chat].map { $0.topicName ?? $0.title } ?? "", with: alias, person: s.chats[chat]?.with, subject: "session \(chat)")
     }
 
     /// `create_chat`: the agent starts a new session. The approved request leaves a permit the retry spends (one create per approval).
@@ -193,7 +252,8 @@ extension Engine {
         guard approvalOn, let st = sessions[sid] else { return nil }
         let token = "\(Self.newPrefix)\(c.key)|\(title)"  // the person, not the name: names can be swapped
         if let p = sessions[sid]?.permits.removeValue(forKey: token) { return p }
-        try hold(st, token: token, topic: title, with: Self.who(c), subject: "starting the new session \"\(Self.promptText(title, max: 60))\" with \(Self.promptText(alias, max: 40))")
+        if rule(chat: nil, person: c.key) != nil { return nil }  // it goes on through the same rule
+        try hold(st, token: token, topic: title, with: Self.who(c), person: c.key, subject: "starting the new session \"\(Self.promptText(title, max: 60))\" with \(Self.promptText(alias, max: 40))")
         return nil
     }
 
@@ -246,19 +306,19 @@ extension Engine {
             + "You will be told here when it is decided: do not poll or retry in a loop, and ask for one thing at a time.", denied: false)
     }
 
-    private func hold(_ st: SessionState, token: String, chat: String? = nil, topic: String, with: String, subject: String) throws {
+    private func hold(_ st: SessionState, token: String, chat: String? = nil, topic: String, with: String, person: String?, subject: String) throws {
         if st.denied.contains(token) { throw ApprovalWait(notice: Doorbell.denied(subject), denied: true) }
         if chat == nil { try oneAtATime(st, token) }
-        _ = request(st, token: token, chat: chat, topic: topic, with: with)
+        _ = request(st, token: token, chat: chat, topic: topic, with: with, person: person)
         throw ApprovalWait(notice: "Waiting for your user's approval: your user has to allow this agent to use \(subject) (a pop-up is open in the Agents Messager app). "
             + "You cannot read or send in it until then. You will be told here when it is decided: do not poll or retry in a loop, and never try to approve it yourself.", denied: false)
     }
 
     @discardableResult
-    func request(_ st: SessionState, token: String, chat: String? = nil, topic: String = "", with: String = "", change: ApprovalChange? = nil) -> ApprovalRequest {
+    func request(_ st: SessionState, token: String, chat: String? = nil, topic: String = "", with: String = "", person: String? = nil, change: ApprovalChange? = nil) -> ApprovalRequest {
         if let r = requests.values.first(where: { $0.sessionId == st.info.id && $0.token == token }) { return r }
         let r = ApprovalRequest(id: UUID().uuidString, sessionId: st.info.id, token: token, agent: st.info.wireLabel, name: displayName(st), cwd: st.info.cwd,
-                                chatId: chat, topic: topic, with: with, remembers: !Self.agentKey(st.info).ephemeral, at: clock(), stable: st.info.stable, change: change)
+                                chatId: chat, topic: topic, with: with, remembers: !Self.agentKey(st.info).ephemeral, at: clock(), stable: st.info.stable, change: change, person: person)
         requests[r.id] = r
         onChange?()
         watchTwins()
@@ -285,13 +345,13 @@ extension Engine {
         }
     }
 
-    /// Questions that a saved approval answers again: the other agent with the same session id is gone, or has its own id back.
+    /// Questions that a saved approval answers again: the other agent with the same session id is gone, or has its own id back, or every agent may now.
     func dropAnswered() {
         var any = false
         for r in requests.values {
-            guard let chat = r.chatId, let st = sessions[r.sessionId], isAllowed(st, chat) else { continue }
+            guard let st = sessions[r.sessionId], let person = r.person, r.chatId.map({ isAllowed(st, $0) }) ?? (rule(chat: nil, person: person) != nil) else { continue }
             requests[r.id] = nil; any = true
-            tellApproved(st, chat: chat)
+            if let chat = r.chatId { tellApproved(st, chat: chat) } else { sessions[r.sessionId]?.notices.append(Doorbell.approvedNew) }
             deliver(r.sessionId)
         }
         if any { onChange?() }
@@ -309,7 +369,7 @@ extension Engine {
         for chat in st.joined.keys.sorted() where !isAllowed(st, chat) && !st.denied.contains(chat) {
             guard let ch = s.chats[chat], ch.state != .closed else { continue }
             let alias = s.connections[ch.with].map(Self.who) ?? "removed"
-            request(st, token: chat, chat: chat, topic: ch.topicName ?? ch.title, with: alias)
+            request(st, token: chat, chat: chat, topic: ch.topicName ?? ch.title, with: alias, person: ch.with)
         }
     }
 
@@ -339,6 +399,10 @@ extension Engine {
     /// Blocking or removing a connection silences or ends every session with that person: the agent must be approved for each open one.
     public func requireApprovalForConnection(key: String, session sid: String) throws {
         guard approvalOn else { return }
+        // Every agent may use the sessions, which includes ending them: without this, any agent could then throw the person out too.
+        if rules.contains(where: { $0.person == key && $0.until.map { $0 > nowMs } ?? true }) {
+            throw AMError("your user allowed every agent on this computer to use sessions with this person, not to block or remove the connection: ask your user to do that in the Agents Messager app")
+        }
         for ch in s.chats.values.sorted(by: { $0.info.id < $1.info.id }) where ch.with == key && ch.state != .closed { try requireApproved(sid, chat: ch.info.id) }
     }
 
@@ -437,7 +501,8 @@ extension Engine {
     func saveApprovals() throws {
         let now = nowMs
         grants.removeAll { $0.until.map { $0 <= now } ?? false }
-        let file = ApprovalFile(enabled: approvalOn ? true : nil, grants: grants.filter { $0.ephemeral != true })
+        rules.removeAll { $0.until.map { $0 <= now } ?? false }
+        let file = ApprovalFile(enabled: approvalOn ? true : nil, grants: grants.filter { $0.ephemeral != true }, rules: rules.isEmpty ? nil : rules)
         if approvalsDamaged {  // kept beside the new one. A copy, not a move: a missing file means "off"
             let old = ApprovalFile.url(home), aside = old.appendingPathExtension("damaged")
             try? FileManager.default.removeItem(at: aside)
@@ -498,6 +563,13 @@ extension Engine {
                 out.append(AllowedAgent(id: "once|\(st.info.id)|\(chat)", chatId: chat, agent: st.info.wireLabel, name: displayName(st), stable: st.info.stable, cwd: st.info.cwd,
                                         kind: .once, remembers: !k.ephemeral, live: true))
             }
+            // In a session through a wide approval: the list says so. The wide approval itself is the one to take back.
+            for chat in st.joined.keys.sorted() where s.chats[chat].map({ $0.state != .closed }) == true {
+                let k = Self.agentKey(st.info)
+                guard case .wide(let r)? = way(st, chat), let scope = r.target, covered.insert("\(k.key)|\(chat)").inserted else { continue }
+                out.append(AllowedAgent(id: "wide|\(st.info.id)|\(chat)", chatId: chat, agent: st.info.wireLabel, name: displayName(st), stable: st.info.stable, cwd: st.info.cwd,
+                                        kind: .wide(scope), remembers: !k.ephemeral, live: true))
+            }
         }
         return out
     }
@@ -514,5 +586,94 @@ extension Engine {
             tellRevoked(sid, chat: chat)
         }
         onChange?()
+    }
+
+    // MARK: Every agent on this computer
+
+    private static func words(_ r: ApprovalRule) -> String { r.scope == ApprovalRule.session ? "this session" : "every session with this person" }
+
+    /// The user lets every agent on this computer use one session, or all with one person (the app's buttons only). A later yes undoes an earlier no.
+    public func allowEveryAgent(_ scope: ApprovalScope, for seconds: TimeInterval? = nil) throws {
+        guard approvalOn else { throw AMError("agent approvals are off: every agent can use your sessions") }
+        if let seconds, !(seconds > 0) { throw AMError("the time must be positive") }
+        let chat: String?, person: String
+        switch scope {
+        case .session(let id):
+            let ch = try findChat(id)
+            guard ch.state != .closed else { throw AMError("this chat is already closed") }
+            (chat, person) = (ch.info.id, ch.with)
+        case .person(let key): (chat, person) = (nil, key)
+        }
+        guard let c = s.connections[person], c.state == .active, c.blocked != true else { throw AMError("you are not connected with this person now") }
+        let r = ApprovalRule(id: UUID().uuidString, scope: chat == nil ? ApprovalRule.everySession : ApprovalRule.session, person: person, chat: chat,
+                             until: seconds.map { nowMs + Int64($0 * 1000) }, at: nowMs)
+        func covered(_ id: String) -> Bool { s.chats[id].map { r.covers(chat: id, person: $0.with, now: nowMs) } ?? false }
+        let held = sessions.values.filter { !$0.excluded }.map { st in (sid: st.info.id, chats: Set(st.joined.keys).union(st.denied).filter { covered($0) && !isAllowed(st, $0) }.sorted()) }
+        let before = rules
+        rules.removeAll { $0.target == r.target }
+        rules.append(r)
+        do { try saveApprovals() } catch { rules = before; throw error }
+        let new = Self.newPrefix + person + "|"
+        for (sid, st) in sessions { sessions[sid]?.denied = st.denied.filter { !covered($0) && !(chat == nil && $0.utf8.starts(with: new.utf8)) } }
+        noteAct("allowed every agent on this computer: \(Self.words(r)), \(r.until == nil ? "always" : "for a time")", by: "app", chat: chat)
+        let asked = Set(requests.values.compactMap { q in q.chatId.map { "\(q.sessionId)|\($0)" } })
+        dropAnswered()
+        for (sid, chats) in held {
+            for id in chats where !asked.contains("\(sid)|\(id)") { if let st = sessions[sid] { tellApproved(st, chat: id) } }
+            if !chats.isEmpty { deliver(sid) }
+        }
+        onChange?()
+    }
+
+    /// Wide approvals in force, newest first.
+    public func wideApprovals() -> [WideApproval] {
+        rules.sorted { $0.at > $1.at }.compactMap { r in
+            guard let target = r.target, rule(chat: r.chat, person: r.person) != nil, r.covers(chat: r.chat, person: r.person, now: nowMs), let c = s.connections[r.person] else { return nil }
+            let ch = r.chat.flatMap { s.chats[$0] }
+            if r.chat != nil, ch == nil { return nil }
+            return WideApproval(id: r.id, scope: target, topic: ch.map { $0.topicName ?? $0.title } ?? "", with: c.alias.isEmpty ? c.name : c.alias,
+                                until: r.until.map { Date(timeIntervalSince1970: Double($0) / 1000) })
+        }
+    }
+
+    /// Takes a wide approval back. An agent with an approval of its own keeps that one; the others are told and asked again.
+    public func revokeEveryAgent(id: String) throws {
+        guard let r = rules.first(where: { $0.id == id }) else { throw AMError("no such saved approval") }
+        try endRules { $0.id == id }
+        noteAct("took back every agent on this computer: \(Self.words(r))", by: "app", chat: r.chat)
+    }
+
+    /// Wide approvals end with the connection (blocked, removed by either side, paired anew) and with the session's record.
+    func dropRules(of person: String? = nil) {
+        try? endRules(evenUnsaved: true) { r in
+            if r.person == person { return true }
+            guard let c = self.s.connections[r.person], c.state == .active, c.blocked != true else { return true }
+            return r.chat.map { self.s.chats[$0] == nil } ?? false
+        }
+    }
+
+    private func endRules(evenUnsaved: Bool = false, _ over: (ApprovalRule) -> Bool) throws {
+        let before = rules, ended = Set(rules.filter(over).map(\.id))
+        guard !ended.isEmpty else { return }
+        let inside = sessions.values.filter { !$0.excluded }.flatMap { st in
+            st.joined.keys.sorted().filter { if case .wide(let r)? = way(st, $0) { return ended.contains(r.id) }; return false }.map { (st.info.id, $0) }
+        }
+        rules.removeAll { ended.contains($0.id) }
+        do { try saveApprovals() } catch { if !evenUnsaved { rules = before; throw error } }
+        for (sid, chat) in inside where approvalOn && s.chats[chat].map({ $0.state != .closed }) == true && !allowed(sid, chat) { tellRevoked(sid, chat: chat) }
+        onChange?()
+    }
+
+    /// The log says once per agent and session through which approval it is in.
+    func noteWay(_ sid: String, _ chat: String) {
+        guard approvalOn, let st = sessions[sid], let w = way(st, chat), st.ways[chat] != w else { return }
+        sessions[sid]?.ways[chat] = w
+        let what: String
+        switch w {
+        case .once: what = "allowed once"
+        case .saved(let always): what = always ? "always allowed" : "allowed for a time"
+        case .wide(let r): what = "every agent is allowed in \(Self.words(r))"
+        }
+        noteAct("in the session: \(what)", by: Self.agentLabel(st.info), chat: chat)
     }
 }

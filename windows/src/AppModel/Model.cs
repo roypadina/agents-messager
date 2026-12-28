@@ -52,6 +52,10 @@ public sealed class AppModel : Observable
     public bool ApprovalsOn { get; private set => Set(ref field, value); }
     /// <summary>Agent sessions the user approved, for every open session.</summary>
     public ImmutableList<AllowedAgent> Allowed { get; private set => SetList(ref field, value); } = [];
+    /// <summary>Every agent on this PC: per session or per person.</summary>
+    public ImmutableList<WideApproval> Wide { get; private set => SetList(ref field, value); } = [];
+    /// <summary>The sheet that says what it means, before it is saved.</summary>
+    public ApprovalScope? Widening { get; set => Set(ref field, value); }
     /// <summary>Chat id whose shared topic the user is renaming (the sheet in the session view).</summary>
     public string? Renaming { get; set => Set(ref field, value); }
     /// <summary>Pop-up closed with Later: still pending, still "needs you".</summary>
@@ -170,6 +174,7 @@ public sealed class AppModel : Observable
         Approvals = await Engine.ApprovalRequests();
         ApprovalsOn = await Engine.ApprovalsEnabled();
         Allowed = await Engine.AllowedAgents();
+        Wide = await Engine.WideApprovals();
         await ApprovalsChanged();
         HiddenApprovals = HiddenApprovals.Intersect(Approvals.Select(r => r.Id));
         Compat = await Engine.Compat();
@@ -390,6 +395,14 @@ public sealed class AppModel : Observable
     public Func<Task> ApprovalsChanged { get; set; } = () => Task.CompletedTask;
     public ImmutableList<AllowedAgent> AllowedIn(string chat) => [.. Allowed.Where(a => a.ChatId == chat)];
     public Task RevokeAllowed(AllowedAgent a) => Run(() => Engine.RevokeAllowed(a.Id));
+    public WideApproval? WideFor(ApprovalScope scope) => Wide.Find(w => w.Scope == scope);
+    public async Task<bool> AllowEveryAgent(ApprovalScope scope, double? seconds)
+    {
+        var done = false;
+        await Run(async () => { await Engine.AllowEveryAgent(scope, seconds); done = true; });
+        return done;
+    }
+    public Task RevokeEveryAgent(WideApproval w) => Run(() => Engine.RevokeEveryAgent(w.Id));
 
     /// <summary>The request the pop-up shows: the oldest one the user has not sent away with Later.</summary>
     public ApprovalRequest? ApprovalCard => Approvals.FirstOrDefault(r => !HiddenApprovals.Contains(r.Id));
@@ -697,6 +710,7 @@ public sealed class SettingsModel : Observable
     public int PopupSeconds { get; private set => Set(ref field, value); }
     public bool ApproveAgents { get; private set => Set(ref field, value); }
     public ImmutableList<SavedApproval> Saved { get; private set => SetList(ref field, value); } = [];
+    public ImmutableList<WideApproval> Wide { get; private set => SetList(ref field, value); } = [];
     public string? SetupOutput { get; private set => Set(ref field, value); }
     public bool SettingUp { get; private set => Set(ref field, value); }
     /// <summary>First launch: what was set up by itself, shown in the first-run window.</summary>
@@ -724,6 +738,7 @@ public sealed class SettingsModel : Observable
     {
         ApproveAgents = await Engine.ApprovalsEnabled();
         Saved = await Engine.SavedApprovals();
+        Wide = await Engine.WideApprovals();
     }
     public async Task SetApproveAgents(bool on)
     {
@@ -734,6 +749,12 @@ public sealed class SettingsModel : Observable
     public async Task Revoke(string id)
     {
         try { await Engine.RevokeApproval(id); }
+        catch (Exception e) { Message = Shown.ErrorText(e); }
+        await ReloadApprovals();
+    }
+    public async Task RevokeEveryAgent(string id)
+    {
+        try { await Engine.RevokeEveryAgent(id); }
         catch (Exception e) { Message = Shown.ErrorText(e); }
         await ReloadApprovals();
     }

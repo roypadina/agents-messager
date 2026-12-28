@@ -38,6 +38,18 @@ struct SettingsView: View {
                     ? "A pop-up asks you before any agent on this Mac joins, reads or writes in a session, or starts one. Nothing is sent to the other person."
                     : "Off: any agent on this Mac can use your sessions. Turn on to approve each agent yourself.") {
                 PDToggle("Approve agent connections to sessions", isOn: Binding(get: { model.approveAgents }, set: { on in Task { await model.setApproveAgents(on) } }))
+                ForEach(model.wide) { w in
+                    PDBlock {
+                        HStack(alignment: .firstTextBaseline) {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(ApprovalText.row(w)).lineLimit(2)
+                                Text("Every agent on this Mac, also later ones · \(ApprovalText.until(w.until))").font(PDType.meta).foregroundStyle(theme.secondaryInk)
+                            }
+                            Spacer()
+                            Button("Revoke") { Task { await model.revokeEveryAgent(w.id) } }.pdButton(small: true, tip: "Ask again for each agent. Agents that are in are told.")
+                        }
+                    }
+                }
                 ForEach(model.saved) { a in
                     PDBlock {
                         HStack(alignment: .firstTextBaseline) {

@@ -57,7 +57,7 @@ internal static class PopupCards
     }
 
     internal static PDPopupContent Approval(ApprovalRequest request, int more, Action<ApprovalChoice> decide,
-        Action copyId, Action later)
+        Action copyId, Action later, Action<ApprovalScope>? widen = null)
     {
         // A change to the user's settings: yes or no. Once it is made, there is nothing to time.
         var buttons = request.Change is not null ? new List<PDPopupButton> { new("Allow", () => decide(ApprovalChoice.Once), PDButtonKind.Filled) } : new()
@@ -68,6 +68,14 @@ internal static class PopupCards
             buttons.Add(new("Allow for…", Items: [.. ApprovalText.Durations.Select(d =>
                 new PDMenuEntry(d.Label, () => decide(ApprovalChoice.Until(d.Seconds))))]));
         if (!ApprovalText.IsNew(request) && !request.Twin) buttons.Add(new("Always allow", () => decide(ApprovalChoice.Always)));
+        if (request is { Twin: false, Person: { } person })
+        {
+            void Widen(ApprovalScope scope) => widen?.Invoke(scope);
+            var wider = new List<PDMenuEntry?>();
+            if (request.ChatId is { } chat) wider.Add(new("This session…", () => Widen(ApprovalScope.Session(chat))));
+            wider.Add(new($"All sessions with {Shown.Plain(request.With)}…", () => Widen(ApprovalScope.EverySession(person))));
+            buttons.Add(new("Every agent…", Items: wider));
+        }
         buttons.Add(new("Deny", () => decide(ApprovalChoice.Deny)));
         if (request.Stable is not null) buttons.Add(new("Copy ID", copyId, Glyph: PDGlyph.Copy, Keeps: true));
         buttons.Add(new("Later", later));
@@ -79,6 +87,22 @@ internal static class PopupCards
             Note = ApprovalText.Lasts(request),
             Pill = new PDPill("Needs you", PDGlyph.Shield, PDRole.Turn, filled: true),
             More = ApprovalText.More(more) ?? "", Buttons = buttons,
+        };
+    }
+
+    /// <summary>The second step: says what it means and asks once more. No filled button: this is never the quick answer.</summary>
+    internal static PDPopupContent EveryAgent(ApprovalRequest request, ApprovalScope scope, Action<double?> allow, Action back, Action later)
+    {
+        var target = ApprovalText.Target(scope, request.Topic, request.With);
+        return new(new PDSign(PDMark.Square, PDGlyph.Shield, 44), "Allow every agent on this PC?")
+        {
+            Text = char.ToUpperInvariant(target[0]) + target[1..],
+            Line = PanelParts.Hint($"Not only {Shown.Plain(request.Name)}, which is asking now."),
+            Note = ApprovalText.EveryAgent(scope, request.Topic, request.With),
+            Pill = new PDPill("Needs you", PDGlyph.Shield, PDRole.Turn, filled: true),
+            Buttons = [new("Back", back),
+                new("Allow every agent for…", Items: [.. ApprovalText.Durations.Select(d => new PDMenuEntry(d.Label, () => allow(d.Seconds)))]),
+                new("Always allow every agent", () => allow(null)), new("Later", later)],
         };
     }
 
@@ -118,6 +142,7 @@ internal sealed class PopupQueue : IDisposable
     private object? key;
     private object? snapshot;
     private string? deciding;
+    private (string Request, ApprovalScope Scope)? wide;  // the second step, "every agent", of this request
     private bool scheduled;
     private bool disposed;
     private long shownAt;
@@ -179,10 +204,17 @@ internal sealed class PopupQueue : IDisposable
                 reason => { if (reason == PDPopupCloseReason.Dismissed) app.CloseCard(); });
         }
         else if (approval is not null)
-            Show(approval.Id, approval,  // not for a new "+2 more": an open "Allow for…" menu would lose its card
-                () => PopupCards.Approval(approval, others, c => Decide(approval, c),
-                    () => { if (approval.Stable is { } id) app.Copy(id); }, () => app.HideApproval(approval.Id)), 0,
-                reason => { if (reason == PDPopupCloseReason.Dismissed) app.HideApproval(approval.Id); });
+        {
+            if (wide?.Request != approval.Id) wide = null;
+            void Later() { wide = null; app.HideApproval(approval.Id); }
+            void Step(ApprovalScope? scope) { wide = scope is null ? null : (approval.Id, scope); Schedule(); }
+            var step = wide?.Scope;
+            Show(approval.Id, (approval, step),  // not for a new "+2 more": an open "Allow for…" menu would lose its card
+                () => step is null ? PopupCards.Approval(approval, others, c => Decide(approval, () => app.Decide(approval, c)),
+                        () => { if (approval.Stable is { } id) app.Copy(id); }, Later, Step)
+                    : PopupCards.EveryAgent(approval, step, s => Decide(approval, () => app.AllowEveryAgent(step, s)), () => Step(null), Later), 0,
+                reason => { if (reason == PDPopupCloseReason.Dismissed) Later(); });
+        }
         else
             Clear();
     }
@@ -194,11 +226,11 @@ internal sealed class PopupQueue : IDisposable
         Schedule();
     }
 
-    private async void Decide(ApprovalRequest request, ApprovalChoice choice)
+    private async void Decide(ApprovalRequest request, Func<Task> answer)
     {
         if (deciding is not null) return;
         deciding = request.Id;
-        try { await app.Decide(request, choice); }
+        try { await answer(); }
         finally { deciding = null; Schedule(); }
     }
 

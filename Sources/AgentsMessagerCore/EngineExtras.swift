@@ -279,6 +279,7 @@ extension Engine {
         tail.append(Rec(t: "hist-clear", at: now, chatId: chat == nil ? nil : targets.first?.info.id, why: wipeLog ? "log" : remove ? "removed" : nil, seq: hw, by: who.isEmpty ? "unknown" : who, n: removed))
         let lines = try log.rewriteLines { State.clearing($0, chats: ids, delete: delete, tail: tail, noise: chat == nil, audit: wipeLog) }
         s = State.replay(lines, now: nowMs)  // memory = what a restart rebuilds
+        dropRules()
         scrub.formUnion(s.outbox.values.filter { ids.contains(State.chatId(ofPlaintext: $0.plaintext)) }.map(\.pid))
         for id in ids {
             stamps[id] = delete.contains(id) ? nil : []

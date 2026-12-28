@@ -157,7 +157,9 @@ internal sealed class SettingsWindow : PDWindow
         private readonly SettingsModel model;
         private readonly PDStack list = V(0);
         private readonly Dictionary<string, (SavedApproval Approval, FrameworkElement View)> rows = [];
+        private readonly Dictionary<string, (WideApproval Approval, FrameworkElement View)> wide = [];
         private IReadOnlyList<SavedApproval>? previous;
+        private IReadOnlyList<WideApproval>? previousWide;
 
         internal SavedApprovals(SettingsModel model)
         {
@@ -170,15 +172,22 @@ internal sealed class SettingsWindow : PDWindow
 
         private void Refresh()
         {
-            if (ReferenceEquals(previous, model.Saved)) return;
-            previous = model.Saved;
+            if (ReferenceEquals(previous, model.Saved) && ReferenceEquals(previousWide, model.Wide)) return;
+            (previous, previousWide) = (model.Saved, model.Wide);
             var keep = model.Saved.Select(a => a.Id).ToHashSet();
             foreach (var id in rows.Keys.Where(id => !keep.Contains(id)).ToArray())
             {
                 list.Children.Remove(rows[id].View);
                 rows.Remove(id);
             }
+            foreach (var id in wide.Keys.Except(model.Wide.Select(w => w.Id)).ToArray()) wide.Remove(id);
             var wanted = new List<UIElement>();
+            foreach (var w in model.Wide)
+            {
+                if (!wide.TryGetValue(w.Id, out var row) || row.Approval != w)
+                    wide[w.Id] = row = (w, WideRow(w));
+                wanted.Add(row.View);
+            }
             foreach (var a in model.Saved)
             {
                 if (!rows.TryGetValue(a.Id, out var row) || row.Approval != a)
@@ -186,8 +195,14 @@ internal sealed class SettingsWindow : PDWindow
                 wanted.Add(row.View);
             }
             MainParts.MatchChildren(list, wanted);
-            Visibility = rows.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            Visibility = wanted.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
+
+        private FrameworkElement WideRow(WideApproval w) => new PDBlock(Fill(V(2,
+                Said(ApprovalText.Row(w), PDFont.Body, lines: 2),
+                Said($"Every agent on this PC, also later ones · {ApprovalText.Until(w.Until)}", PDFont.Meta, PDColor.SecondaryInk, lines: 2)),
+            right: new PDButton("Revoke", async () => await model.RevokeEveryAgent(w.Id),
+                "Ask again for each agent. Agents that are in are told.", small: true).Margin(8)));
 
         private FrameworkElement SavedRow(SavedApproval a) => new PDBlock(Fill(V(2,
                 Said($"{Shown.Plain(a.Name)} in “{Shown.Plain(a.Topic)}”", PDFont.Body, lines: 2),

@@ -523,6 +523,7 @@ extension Engine {
                               sendToken: pr.peerToken, myTokenHash: Self.hash(pr.myToken), state: .active, blocked: old?.blocked, pairT: pr.t,
                               pairUntil: nowMs + Self.dayMs)
         try append(Rec(t: "conn", at: nowMs, conn: conn))
+        dropRules(of: pr.peerKey)  // a new pairing starts without the old one's wide approvals
         try append(Rec(t: "pairing-del", at: nowMs, id: id))
         connectedPairings[id] = conn.alias
         if let old, old.myTokenHash != conn.myTokenHash { revokeInBackground(old.myTokenHash) }

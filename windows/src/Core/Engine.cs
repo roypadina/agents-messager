@@ -74,6 +74,7 @@ public sealed partial class Engine : Actor
     internal Dictionary<string, SessionState> Sessions = [];
     internal bool ApprovalOn = false;  // Approvals.cs: the user approves every agent's access to a session; set by the app, never by an agent
     internal ImmutableList<ApprovalGrant> Grants = [];  // timed and "always" approvals; `approvals.json`
+    internal ImmutableList<ApprovalRule> Rules = [];  // the same for every agent on this computer; `approvals.json`
     internal bool ApprovalsFailed = false;  // `approvals.json` was there but could not be read: the next save keeps it aside
     internal Dictionary<string, ApprovalRequest> Requests = [];  // waiting for the user; memory only
     internal Dictionary<string, Dormant> Dormant = [];  // "adapter|target" -> joins of a session whose process died; persisted as `dorm` records
@@ -107,6 +108,7 @@ public sealed partial class Engine : Actor
         var approvals = ApprovalFile.Load(Home);
         ApprovalOn = approvals.Enabled == true;
         Grants = approvals.Grants ?? [];
+        Rules = approvals.Rules ?? [];
         ApprovalsFailed = approvals.Failed;
     }
 
@@ -230,6 +232,7 @@ public sealed partial class Engine : Actor
             Stamps[c.Info.Id] = c.Messages.Select(m => m.Ts).ToList();
         ScrubGone();
         RestoreSessions();
+        DropRules();
         Transport.OnConnectionChange = up =>
         {
             if (up)
@@ -272,6 +275,8 @@ public sealed partial class Engine : Actor
         S.Apply(r);
         if (r.T.StartsWith("pairing", StringComparison.Ordinal))
             WakePairWaiters();
+        if (r.T.StartsWith("conn", StringComparison.Ordinal))
+            DropRules();
         OnChange?.Invoke();
     }
 

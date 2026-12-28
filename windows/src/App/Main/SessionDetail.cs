@@ -20,6 +20,7 @@ internal sealed class SessionDetail : Grid
     public TranscriptView Transcript { get; }
 
     private sealed record TitleState(string Title, string Who, ChatState State, string? Reason, string? Shared, PDRole Role);
+    private sealed record AllowedState(bool Show, Rows<AllowedAgent> Allowed, WideApproval? Here, WideApproval? All);
     private sealed record ActionsState(ChatState State, Activity Activity, Rows<string> Agents);
 
     public SessionDetail(AppModel model, string id, SessionsView sessions, bool picture)
@@ -47,8 +48,8 @@ internal sealed class SessionDetail : Grid
             H(6, Hint("Session ID"), Middle(Selectable(id, PDFont.Code, "Session ID")),
                 PDButton.OnlyIcon(PDGlyph.Copy, "Copy session ID", () => model.Copy(id), PDButtonKind.Quiet)),
             new Live<string>(model, () => Current().Instructions ?? "", Instructions, PreserveScroll),
-            new Live<(bool Show, Rows<AllowedAgent> Allowed)>(model, () =>
-                (model.ApprovalsOn && Current().State != ChatState.Closed, new(model.AllowedIn(id))), Allowed, PreserveScroll)
+            new Live<AllowedState>(model, () => new(model.ApprovalsOn && Current().State != ChatState.Closed, new(model.AllowedIn(id)),
+                model.WideFor(ApprovalScope.Session(id)), model.WideFor(ApprovalScope.EverySession(Current().With))), Allowed, PreserveScroll)
         ];
         Transcript = new TranscriptView(chat, model.Who(chat), model.DividerSeq(id), model.Copy, startAtTop: picture, header: header);
         Children.Add(new Live<(ChatState State, string? Reason, bool ClosedByMe, Rows<ChatMsg> Messages, string Who, long Divider)>(model, () =>
@@ -148,12 +149,15 @@ internal sealed class SessionDetail : Grid
         MainSheets.Show(owner, close => MainSheets.SessionSettings(model, chat, close, () => MainSheets.ShowError(model, owner)), 500);
     }
 
-    private FrameworkElement Allowed((bool Show, Rows<AllowedAgent> Allowed) state)
+    private FrameworkElement Allowed(AllowedState state)
     {
         allowedSection.Visibility = state.Show ? Visibility.Visible : Visibility.Collapsed;
         if (!state.Show) return allowedSection;
-        allowedBody.Content = state.Allowed.Count == 0 ? noAgents : allowedRows;
-        var wanted = new List<UIElement>();
+        allowedBody.Content = allowedRows;
+        if (every.Rows is null || every.State != (state.Here, state.All))
+            every = ((state.Here, state.All), EveryAgent(state.Here, state.All));
+        var wanted = new List<UIElement> { every.Rows! };
+        if (state is { Allowed.Count: 0, Here: null, All: null }) wanted.Add(noAgents);
         var current = state.Allowed.Select(agent => agent.Id).ToHashSet(StringComparer.Ordinal);
         foreach (var id in agents.Keys.Where(id => !current.Contains(id)).ToArray()) agents.Remove(id);
         foreach (var agent in state.Allowed)
@@ -166,6 +170,31 @@ internal sealed class SessionDetail : Grid
         return allowedSection;
     }
 
+    private ((WideApproval? Here, WideApproval? All) State, FrameworkElement? Rows) every;
+
+    /// <summary>"Every agent on this PC" as a setting: on asks first (`MainSheets.EveryAgent`), off works at once.</summary>
+    private FrameworkElement EveryAgent(WideApproval? here, WideApproval? all) => V(8,
+        EveryRow("Every agent on this PC", here is null ? all is null ? "Off: each agent asks you first." : "Off for this session alone. The approval below lets them in." : $"In this session, {ApprovalText.Until(here.Until)}", here,
+            () => model.Widening = ApprovalScope.Session(ChatId)),
+        all is null ? null : EveryRow($"Every agent, all sessions with {Shown.Plain(all.With)}", $"Also this one, {ApprovalText.Until(all.Until)}", all, () => { }));
+
+    private FrameworkElement EveryRow(string title, string detail, WideApproval? on, Action ask) =>
+        Fill(V(1, Said(title, PDFont.Title), Said(detail, PDFont.Meta, PDColor.SecondaryInk)), right: EverySwitch(model, title, on, ask).Margin(9));
+
+    /// <summary>It shows what is saved, not what was clicked: asking can end in Cancel, and taking back can fail.</summary>
+    internal static CheckBox EverySwitch(AppModel model, string name, WideApproval? on, Action ask)
+    {
+        var box = new CheckBox { IsChecked = on is not null, VerticalAlignment = VerticalAlignment.Center }.Named(name);
+        box.SetResourceReference(StyleProperty, "PD.Switch");
+        box.Click += async (_, _) =>
+        {
+            box.IsChecked = on is not null;
+            if (on is null) ask();
+            else await model.RevokeEveryAgent(on);
+        };
+        return box;
+    }
+
     private FrameworkElement AllowedRow(AllowedAgent agent)
     {
         var detail = $"{Shown.Plain(agent.Agent)} · {ApprovalText.AllowedKind(agent)}" +
@@ -175,7 +204,8 @@ internal sealed class SessionDetail : Grid
                 id is null ? Hint("No session id of its own")
                     : Said("Session ID " + ApprovalText.ShortId(id), PDFont.Code, PDColor.SecondaryInk).Tip(Shown.Plain(id))),
             right: H(5, id is null ? null : new PDButton("Copy ID", () => model.Copy(id), "Copy the agent's session ID", small: true).Id("Copy" + agent.Id),
-                new PDButton("Revoke", () => _ = model.RevokeAllowed(agent),
+                agent.Kind.Scope is not null ? null  // taken back with "every agent", not one by one
+                    : new PDButton("Revoke", () => _ = model.RevokeAllowed(agent),
                     "Take this agent's approval back. It is told, and has to ask again.", small: true).Id("Revoke" + agent.Id)).Margin(9));
     }
 }

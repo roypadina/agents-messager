@@ -36,16 +36,38 @@ public sealed partial class Engine
         : i.Pid is > 1 and var pid ? (FormattableString.Invariant($"{i.WireLabel}|pid:{pid}"), true)
         : ($"{i.WireLabel}|sid:{i.Id}", true);
 
-    internal bool IsAllowed(SessionState st, string chat)
+    /// <summary>Through which approval an agent may use a session: once, a saved one of its own, or a wide one.</summary>
+    internal sealed record Way(ApprovalGrant? Saved = null, ApprovalRule? Wide = null)
     {
-        if (!ApprovalOn || st.AllowedOnce.Contains(chat))
-            return true;
+        public override string ToString() => nameof(Way);
+    }
+
+    internal Way? WayOf(SessionState st, string chat)
+    {
+        if (st.AllowedOnce.Contains(chat))
+            return new();
         if (st.Denied.Contains(chat))
-            return false;  // a saved approval of the id it has now does not undo a no
+            return null;  // a saved approval of the id it has now does not undo a no
         var key = AgentKey(st.Info).Key;
         var now = NowMs;
-        return Grants.Any(g => g.Key == key && g.Chat == chat && InForce(g, now)) && !HasTwin(st);
+        if (Grants.Find(g => g.Key == key && g.Chat == chat && InForce(g, now)) is { } own && !HasTwin(st))
+            return new(Saved: own);
+        // For every agent, so it does not matter which one this is.
+        return S.Chats.TryGetValue(chat, out var ch) && RuleFor(chat, ch.With) is { } rule ? new(Wide: rule) : null;
     }
+
+    internal bool IsAllowed(SessionState st, string chat) => !ApprovalOn || WayOf(st, chat) is not null;
+
+    /// <summary>The wide approval that lets every agent use this session, or start one with this person (`chat` null). A session's own one first.</summary>
+    internal ApprovalRule? RuleFor(string? chat, string person)
+    {
+        if (!Working(person))
+            return null;
+        var now = NowMs;
+        return Rules.Where(r => r.Covers(chat, person, now)).MinBy(r => r.Chat is null);
+    }
+
+    private bool Working(string person) => S.Connections.GetValueOrDefault(person) is { State: ConnState.Active } c && c.Blocked != true;
 
     /// <summary>`Own`: it has a session id of its own.</summary>
     internal sealed record Running(string Id, string Key, long? Pid, bool Own)
@@ -82,6 +104,8 @@ public sealed partial class Engine
     {
         if (!ApprovalOn)
             return true;
+        if (S.Chats.TryGetValue(chat, out var ch) && RuleFor(chat, ch.With) is not null)
+            return true;
         if (d.Stable is not { Length: > 0 } stable)
             return false;
         var now = NowMs;
@@ -101,7 +125,7 @@ public sealed partial class Engine
         if (IsAllowed(st, chat))
             return;
         var ch = S.Chats.GetValueOrDefault(chat);
-        Hold(st, token: chat, chat, topic: ch is null ? "" : ch.TopicName ?? ch.Title, with: Who(ch), subject: $"session {chat}");
+        Hold(st, token: chat, chat, topic: ch is null ? "" : ch.TopicName ?? ch.Title, with: Who(ch), person: ch?.With, subject: $"session {chat}");
     }
 
     /// <summary>`create_chat`: the agent starts a new session. The approved request leaves a permit the retry spends (one create per approval).</summary>
@@ -116,7 +140,9 @@ public sealed partial class Engine
             Sessions[sid] = st with { Permits = st.Permits.Remove(token) };
             return permit;
         }
-        Hold(st, token, chat: null, topic: title, with: Who(c),
+        if (RuleFor(null, c.Key) is not null)
+            return null;  // it goes on through the same rule
+        Hold(st, token, chat: null, topic: title, with: Who(c), person: c.Key,
             subject: $"starting the new session \"{PromptText(title, max: 60)}\" with {PromptText(alias, max: 40)}");
         return null;
     }
@@ -133,7 +159,7 @@ public sealed partial class Engine
         if (st.Denied.Contains(change.Token))
             throw new ApprovalWait(Doorbell.Denied(change), denied: true);
         OneAtATime(st, change.Token);
-        Request(st, change.Token, chat: null, topic: "", with: "", change);
+        Request(st, change.Token, chat: null, topic: "", with: "", person: null, change);
         throw new ApprovalWait($"Waiting for your user's approval: your user has to allow {change.Words.What} (a pop-up is open in the Agents Messager app). " +
             "You will be told here when it is decided: do not poll or retry in a loop, and never try to approve it yourself.", denied: false);
     }
@@ -170,23 +196,23 @@ public sealed partial class Engine
                 "You will be told here when it is decided: do not poll or retry in a loop, and ask for one thing at a time.", denied: false);
     }
 
-    private void Hold(SessionState st, string token, string? chat, string topic, string @with, string subject)
+    private void Hold(SessionState st, string token, string? chat, string topic, string @with, string? person, string subject)
     {
         if (st.Denied.Contains(token))
             throw new ApprovalWait(Doorbell.Denied(subject), denied: true);
         if (chat is null)
             OneAtATime(st, token);
-        Request(st, token, chat, topic, @with);
+        Request(st, token, chat, topic, @with, person);
         throw new ApprovalWait($"Waiting for your user's approval: your user has to allow this agent to use {subject} (a pop-up is open in the Agents Messager app). " +
             "You cannot read or send in it until then. You will be told here when it is decided: do not poll or retry in a loop, and never try to approve it yourself.", denied: false);
     }
 
-    internal ApprovalRequest Request(SessionState st, string token, string? chat, string topic, string @with, ApprovalChange? change = null)
+    internal ApprovalRequest Request(SessionState st, string token, string? chat, string topic, string @with, string? person, ApprovalChange? change = null)
     {
         if (Requests.Values.FirstOrDefault(r => r.SessionId == st.Info.Id && r.Token == token) is { } pending)
             return pending;
         var r = new ApprovalRequest(Guid.NewGuid().ToString(), st.Info.Id, token, st.Info.WireLabel, DisplayName(st), st.Info.Cwd,
-            chat, topic, @with, Remembers: !AgentKey(st.Info).Ephemeral, At: Clock(), st.Info.Stable, change);
+            chat, topic, @with, Remembers: !AgentKey(st.Info).Ephemeral, At: Clock(), st.Info.Stable, change, Person: person);
         Requests[r.Id] = r;
         OnChange?.Invoke();
         WatchTwins();
@@ -224,17 +250,21 @@ public sealed partial class Engine
         watchingTwins = false;
     }
 
-    /// <summary>Questions that a saved approval answers again: the other agent with the same session id is gone, or has its own id back.</summary>
+    /// <summary>Questions that a saved approval answers again: the other agent with the same session id is gone, or has its own id back, or every agent may now.</summary>
     internal void DropAnswered()
     {
         var any = false;
         foreach (var r in Requests.Values.ToArray())
         {
-            if (r.ChatId is not { } chat || !Sessions.TryGetValue(r.SessionId, out var st) || !IsAllowed(st, chat))
+            if (r.Person is not { } person || !Sessions.TryGetValue(r.SessionId, out var st) ||
+                !(r.ChatId is { } asked ? IsAllowed(st, asked) : RuleFor(null, person) is not null))
                 continue;
             Requests.Remove(r.Id);
             any = true;
-            TellApproved(st, chat);
+            if (r.ChatId is { } chat)
+                TellApproved(st, chat);
+            else
+                ChangeHeld(r.SessionId, now => now with { Notices = now.Notices.Add(Doorbell.ApprovedNew) });
             Deliver(r.SessionId);
         }
         if (any)
@@ -262,7 +292,7 @@ public sealed partial class Engine
         {
             if (IsAllowed(st, chat) || st.Denied.Contains(chat) || S.Chats.GetValueOrDefault(chat) is not { } ch || ch.State == ChatState.Closed)
                 continue;
-            Request(st, token: chat, chat, topic: ch.TopicName ?? ch.Title, with: Who(ch));
+            Request(st, token: chat, chat, topic: ch.TopicName ?? ch.Title, with: Who(ch), person: ch.With);
         }
     }
 
@@ -304,6 +334,9 @@ public sealed partial class Engine
     /// <summary>`connections block` and `remove` stop or end every open session with that person: the agent must be approved for each first.</summary>
     public Task RequireApprovalForConnection(string key, string session) => On(() =>
     {
+        // Every agent may use the sessions, which includes ending them: without this, any agent could then throw the person out too.
+        if (ApprovalOn && Rules.Any(r => r.Person == key && !(r.Until <= NowMs)))
+            throw new AMError("your user allowed every agent on this computer to use sessions with this person, not to block or remove the connection: ask your user to do that in the Agents Messager app");
         foreach (var ch in S.Chats.Values.Where(ch => ch.With == key && ch.State != ChatState.Closed).OrderBy(ch => ch.Info.Id, StringComparer.Ordinal))
             RequireApproved(session, ch.Info.Id);
     });
@@ -442,7 +475,8 @@ public sealed partial class Engine
     {
         var now = NowMs;
         Grants = Grants.RemoveAll(g => !InForce(g, now));
-        var file = new ApprovalFile { Enabled = ApprovalOn ? true : null, Grants = Grants.RemoveAll(g => g.Ephemeral == true) };
+        Rules = Rules.RemoveAll(r => r.Until <= now);
+        var file = new ApprovalFile { Enabled = ApprovalOn ? true : null, Grants = Grants.RemoveAll(g => g.Ephemeral == true), Rules = Rules.IsEmpty ? null : Rules };
         file.Save(Home, keepOld: ApprovalsFailed);
         ApprovalsFailed = false;
     }
@@ -529,6 +563,11 @@ public sealed partial class Engine
                 if (Open(chat) && covered.Add((key, chat)))
                     rows.Add(new AllowedAgent($"once|{st.Info.Id}|{chat}", chat, st.Info.WireLabel, DisplayName(st), st.Info.Stable, st.Info.Cwd,
                         AllowedAgent.ApprovalKind.Once, Remembers: !ephemeral, Live: true));
+            // In a session through a wide approval: the list says so. The wide approval itself is the one to take back.
+            foreach (var chat in st.Joined.Keys.Order(StringComparer.Ordinal))
+                if (Open(chat) && WayOf(st, chat)?.Wide?.Target is { } scope && covered.Add((key, chat)))
+                    rows.Add(new AllowedAgent($"wide|{st.Info.Id}|{chat}", chat, st.Info.WireLabel, DisplayName(st), st.Info.Stable, st.Info.Cwd,
+                        AllowedAgent.ApprovalKind.Wide(scope), Remembers: !ephemeral, Live: true));
         }
         return rows.ToImmutable();
     });
@@ -550,4 +589,120 @@ public sealed partial class Engine
         TakeBack(AgentKey(st.Info).Key, chat);  // the row stands for the agent: a twin session of it (resume, same own id) would keep the door open
         OnChange?.Invoke();
     });
+
+    // MARK: Every agent on this computer
+
+    private static string Words(ApprovalRule r) => r.Scope == ApprovalRule.Session ? "this session" : "every session with this person";
+
+    /// <summary>The user lets every agent on this computer use one session, or all with one person (the app's buttons only). A later yes undoes an earlier no.</summary>
+    public Task AllowEveryAgent(ApprovalScope scope, double? seconds = null) => On(() =>
+    {
+        if (!ApprovalOn)
+            throw new AMError("agent approvals are off: every agent can use your sessions");
+        if (seconds is { } s && !(s > 0))
+            throw new AMError("the time must be positive");
+        var ch = scope.Chat is { } id ? FindChatCore(id) : null;
+        if (ch?.State == ChatState.Closed)
+            throw new AMError("this chat is already closed");
+        var person = ch?.With ?? scope.Person ?? "";
+        if (!Working(person))
+            throw new AMError("you are not connected with this person now");
+        var now = NowMs;
+        var rule = new ApprovalRule
+        {
+            Id = Guid.NewGuid().ToString(), Scope = ch is null ? ApprovalRule.EverySession : ApprovalRule.Session, Person = person, Chat = ch?.Info.Id,
+            Until = seconds is { } time ? now + (long)(time * 1000) : null, At = now
+        };
+        bool Covered(string chat) => S.Chats.TryGetValue(chat, out var c) && rule.Covers(chat, c.With, now);
+        var held = Sessions.Values.Where(st => !st.Excluded).Select(st => (st.Info.Id,
+            Chats: st.Joined.Keys.Union(st.Denied).Where(c => Covered(c) && !IsAllowed(st, c)).Order(StringComparer.Ordinal).ToArray())).ToArray();
+        var before = Rules;
+        Rules = Rules.RemoveAll(r => r.Target == rule.Target).Add(rule);
+        try { SaveApprovals(); }
+        catch (Exception)
+        {
+            Rules = before;
+            throw;
+        }
+        var fresh = Text.Canonical($"{NewPrefix}{person}|");
+        foreach (var (sid, st) in Sessions.ToArray())
+            Sessions[sid] = st with { Denied = st.Denied.Except(st.Denied.Where(t => Covered(t) || ch is null && t.StartsWith(fresh, StringComparison.Ordinal))) };
+        NoteActCore($"allowed every agent on this computer: {Words(rule)}, {(rule.Until is null ? "always" : "for a time")}", by: "app", chat: rule.Chat);
+        var asked = Requests.Values.Select(r => (r.SessionId, r.ChatId)).ToHashSet();
+        DropAnswered();
+        foreach (var (sid, chats) in held)
+        {
+            foreach (var chat in chats)
+                if (!asked.Contains((sid, chat)) && Sessions.TryGetValue(sid, out var st))
+                    TellApproved(st, chat);
+            if (chats.Length != 0)
+                Deliver(sid);
+        }
+        OnChange?.Invoke();
+    });
+
+    /// <summary>Wide approvals in force, newest first.</summary>
+    public Task<ImmutableList<WideApproval>> WideApprovals() => On(() =>
+    {
+        var now = NowMs;
+        var list = ImmutableList.CreateBuilder<WideApproval>();
+        foreach (var r in Rules.OrderByDescending(r => r.At))
+        {
+            var ch = r.Chat is { } id ? S.Chats.GetValueOrDefault(id) : null;
+            if (r.Target is not { } scope || !Working(r.Person) || !r.Covers(r.Chat, r.Person, now) || r.Chat is not null && ch is null)
+                continue;
+            var c = S.Connections[r.Person];
+            list.Add(new WideApproval(r.Id, scope, ch is null ? "" : ch.TopicName ?? ch.Title, c.Alias.Length == 0 ? c.Name : c.Alias,
+                r.Until is { } until ? DateTimeOffset.FromUnixTimeMilliseconds(until) : null));
+        }
+        return list.ToImmutable();
+    });
+
+    /// <summary>Takes a wide approval back. An agent with an approval of its own keeps that one; the others are told and asked again.</summary>
+    public Task RevokeEveryAgent(string id) => On(() =>
+    {
+        if (Rules.Find(r => r.Id == id) is not { } rule)
+            throw new AMError("no such saved approval");
+        EndRules(r => r.Id == id);
+        NoteActCore($"took back every agent on this computer: {Words(rule)}", by: "app", chat: rule.Chat);
+    });
+
+    /// <summary>Wide approvals end with the connection (blocked, removed by either side, paired anew) and with the session's record.</summary>
+    internal void DropRules(string? of = null) =>
+        EndRules(r => r.Person == of || !Working(r.Person) || r.Chat is { } chat && !S.Chats.ContainsKey(chat), evenUnsaved: true);
+
+    private void EndRules(Func<ApprovalRule, bool> over, bool evenUnsaved = false)
+    {
+        var before = Rules;
+        var ended = Rules.Where(over).ToHashSet();
+        if (ended.Count == 0)
+            return;
+        var inside = Sessions.Values.Where(st => !st.Excluded).SelectMany(st => st.Joined.Keys.Order(StringComparer.Ordinal)
+            .Where(chat => WayOf(st, chat)?.Wide is { } wide && ended.Contains(wide)).Select(chat => (Sid: st.Info.Id, Chat: chat))).ToArray();
+        Rules = Rules.RemoveAll(ended.Contains);
+        try { SaveApprovals(); }
+        catch (Exception) when (evenUnsaved) { }
+        catch (Exception)
+        {
+            Rules = before;  // the file still has it: say so now, instead of bringing it back at the next start
+            throw;
+        }
+        foreach (var (sid, chat) in inside)
+            if (ApprovalOn && S.Chats.TryGetValue(chat, out var ch) && ch.State != ChatState.Closed && !Allowed(sid, chat))
+                TellRevoked(sid, chat);
+        OnChange?.Invoke();
+    }
+
+    /// <summary>The log says once per agent and session through which approval it is in.</summary>
+    internal void NoteWay(string sid, string chat)
+    {
+        if (!ApprovalOn || !Sessions.TryGetValue(sid, out var st) || WayOf(st, chat) is not { } way)
+            return;
+        var what = way.Wide is { } wide ? $"every agent is allowed in {Words(wide)}" : way.Saved is not { } own ? "allowed once" : own.Until is null ? "always allowed" : "allowed for a time";
+        var mark = what + "|" + way.Wide?.Id;
+        if (st.Ways.GetValueOrDefault(chat) == mark)
+            return;
+        Sessions[sid] = st with { Ways = st.Ways.SetItem(chat, mark) };
+        NoteActCore("in the session: " + what, by: AgentLabel(st.Info), chat: chat);
+    }
 }

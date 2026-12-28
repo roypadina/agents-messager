@@ -1,3 +1,4 @@
+import AgentsMessagerCore
 import AppKit
 import PadinaDesignSystem
 import SwiftUI
@@ -202,6 +203,7 @@ final class PopupPanel {
 final class ApprovalPanel {
     private var window: NoticeWindow?
     private var shown: String?
+    private var wide: (request: String, scope: ApprovalScope)?  // the second step, "every agent", of this request
     private let model: AppModel
 
     init(model: AppModel) { self.model = model }
@@ -209,12 +211,15 @@ final class ApprovalPanel {
     var isShowing: Bool { window != nil }
 
     func update() {
-        guard let r = model.approvalCard else { window?.close(); window = nil; shown = nil; return }
-        let signature = r.id + "/\(model.approvals.count)"
+        guard let r = model.approvalCard else { window?.close(); (window, shown, wide) = (nil, nil, nil); return }
+        if wide?.request != r.id { wide = nil }
+        let signature = r.id + "/\(model.approvals.count)/\(wide.map { "\($0.scope)" } ?? "")"
         if window != nil, shown == signature { return }
         shown = signature
-        let card = ApprovalCardView(request: r, more: model.approvals.count - 1,
-                                    decide: { [model] c in Task { await model.decide(r, c) } }, later: { [model] in model.hideApproval(r.id) })
+        let card = ApprovalCardView(request: r, more: model.approvals.count - 1, wide: wide?.scope,
+                                    decide: { [model] c in Task { await model.decide(r, c) } }, later: { [weak self, model] in self?.wide = nil; model.hideApproval(r.id) },
+                                    widen: { [weak self] s in self?.wide = s.map { (r.id, $0) }; self?.update() },
+                                    allowEvery: { [model] s, secs in Task { await model.allowEveryAgent(s, for: secs) } })
         window?.close()
         window = NoticeWindow(card, spoken: card.notice.spoken)
     }

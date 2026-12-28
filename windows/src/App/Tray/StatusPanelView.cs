@@ -229,7 +229,8 @@ internal static class StatusPanelView
                          (a.Cwd is { } folder ? " · " + ApprovalText.Folder(folder) : ""), PDFont.Meta, PDColor.SecondaryInk, lines: 1),
                     a.Stable is { } id ? Text($"Session ID {ApprovalText.ShortId(id)}", PDFont.Code, PDColor.SecondaryInk).Tip(Shown.Plain(id))
                         : PanelParts.Hint("No session id of its own")),
-                right: new PDButton("Revoke", async () => await revoke(),
+                right: a.Kind.Scope is not null ? null  // taken back with "every agent", not one by one
+                    : new PDButton("Revoke", async () => await revoke(),
                     "Take this agent's approval back. It is told, and has to ask again.", small: true).Margin(6, 0, 0, 0));
     }
 

@@ -67,6 +67,7 @@ public actor Engine {
     var watchingTwins = false
     var approvalsDamaged = false  // `approvals.json` could not be read: approvals are on, nobody is approved
     var grants: [ApprovalGrant] = []  // timed and "always" approvals; `approvals.json`
+    var rules: [ApprovalRule] = []  // the same for every agent on this computer; `approvals.json`
     var requests: [String: ApprovalRequest] = [:]  // waiting for the user; memory only
     var dormant: [String: Dormant] = [:]  // "adapter|target" -> joins of a session whose process died (item 8); persisted as `dorm` records
     var onChange: (@Sendable () -> Void)?
@@ -97,6 +98,7 @@ public actor Engine {
         let approvals = ApprovalFile.load(home: home)
         approvalOn = approvals.enabled == true
         grants = approvals.grants ?? []
+        rules = approvals.rules ?? []
         approvalsDamaged = approvals.damaged
     }
 
@@ -159,6 +161,7 @@ public actor Engine {
         for c in s.chats.values { stamps[c.info.id] = c.messages.map(\.ts) }
         scrubGone()
         restoreSessions(lastWrote: lastWrote)
+        dropRules()
         transport.onConnectionChange = { [weak self] up in
             if up { Task { await self?.retryNow() } }
         }
@@ -191,6 +194,7 @@ public actor Engine {
         try log.append(r)
         s.apply(r)
         if r.t.hasPrefix("pairing") { wakePairWaiters() }
+        if r.t.hasPrefix("conn") { dropRules() }
         onChange?()
     }
 

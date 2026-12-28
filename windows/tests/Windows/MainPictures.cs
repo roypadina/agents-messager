@@ -127,10 +127,48 @@ public sealed class MainPictures
         await dana.Engine.SetTopicName(open, "Noam's invoice thing", "app");
         await model.Refresh();
         Assert.Equal(2, model.AllowedIn(open).Count);
+        Assert.Equal(2, Revokes(model, open));
         Save("allowed-session-view", model, height: 640);
         var chat = Assert.IsType<Chat>(model.Chat(open));
         WpfHost.Save("rename-sheet", () => MainSheets.RenameTopic(model, chat, () => { }), 460, 0);
         WpfHost.Save("rename-private-name-sheet", () => MainSheets.SessionSettings(model, chat, () => { }), 460, 0);
+    });
+
+    /// <summary>"Every agent on this PC" switched on and off in the app, and its pictures (`wide-*`).</summary>
+    [Fact]
+    public Task EveryAgent() => WpfHost.Run(async () =>
+    {
+        await using var w = new PictureWorld();
+        var (dana, _, open, _) = await w.Fixture();
+        var model = dana.Model;
+        await dana.Engine.Hello(new SessionInfo { Id = "d1", Agent = "claude", Cwd = "~/Projects/invoices", Pid = Environment.ProcessId, Stable = "claude-sess-1" });
+        await dana.Engine.SetApprovalGate(true);
+        await model.Refresh();
+        var person = Assert.IsType<string>(model.ApprovalCard?.Person);
+        Save("wide-session-view-off", model, height: 640);
+        WpfHost.Save("wide-sheet-session", () => MainSheets.EveryAgent(model, ApprovalScope.Session(open), () => { }), 460, 0);
+        WpfHost.Save("wide-sheet-person", () => MainSheets.EveryAgent(model, ApprovalScope.EverySession(person), () => { }), 460, 0);
+        Assert.True(await model.AllowEveryAgent(ApprovalScope.Session(open), null));
+        Assert.Null(model.ApprovalCard);  // the waiting agent has its answer
+        await dana.Engine.Join(open, "d1");
+        Assert.True(await model.AllowEveryAgent(ApprovalScope.EverySession(person), 4 * 3600));
+        await model.Refresh();
+        Assert.Null(model.WideFor(ApprovalScope.Session(open))!.Until);
+        Assert.NotNull(model.WideFor(ApprovalScope.EverySession(person))!.Until);
+        Assert.All(model.AllowedIn(open), a => Assert.Equal("let in by \u201Cevery agent\u201D, this session", ApprovalText.AllowedKind(a)));
+        Save("wide-session-view", model, height: 640);
+        // An agent that is in through "every agent" has nothing of its own to take back.
+        Assert.Equal(0, Revokes(model, open));
+        WpfHost.Save("wide-status-popover", () => PanelPictures.Panel(model, new HashSet<string> { open }), 400, 580);
+        model.Tab = MainTab.Connections;
+        Save("wide-connections", model, height: 400);
+        Save("wide-connections-narrow", model, 760, 400);
+        foreach (var wide in model.Wide)
+            await model.RevokeEveryAgent(wide);
+        await model.Refresh();
+        Assert.Empty(model.Wide);
+        Assert.False(await model.AllowEveryAgent(ApprovalScope.EverySession("nobody"), null));
+        Assert.NotNull(model.Error);
     });
 
     [Fact]
@@ -259,6 +297,16 @@ public sealed class MainPictures
             root.UpdateLayout();
         }
     });
+
+    /// <summary>The Revoke buttons in the tray panel with this session's agents shown.</summary>
+    private static int Revokes(AppModel model, string chat)
+    {
+        var panel = PanelPictures.Panel(model, new HashSet<string> { chat });
+        panel.Measure(new Size(400, 2000));
+        panel.Arrange(new Rect(0, 0, 400, 2000));
+        panel.UpdateLayout();
+        return LiveFocus.Descendants(panel).OfType<PDButton>().Count(b => AutomationProperties.GetName(b) == "Revoke");
+    }
 
     private static void Save(string name, AppModel model, double width = 860, double height = 560) =>
         WpfHost.Save(name, () => MainPage.Picture(model), width, height);

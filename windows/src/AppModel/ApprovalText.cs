@@ -25,8 +25,22 @@ public static class ApprovalText
     {
         AllowedAgent.ApprovalKind.Mode.Once => "once, until it disconnects",
         AllowedAgent.ApprovalKind.Mode.Until => Until(a.Kind.Expiration),
+        AllowedAgent.ApprovalKind.Mode.Wide => a.Kind.Scope?.Chat is not null ? "let in by \u201Cevery agent\u201D, this session" : "let in by \u201Cevery agent\u201D, all sessions with them",
         _ => "always" + (a.Remembers ? "" : ", until the agent stops")
     };
+
+    // Every agent on this PC. A session's topic and the person's name are cleaned here.
+
+    /// <summary>What it is for: “Release plan”, or all sessions with Anna.</summary>
+    public static string Target(ApprovalScope s, string topic, string with) =>
+        s.Chat is not null ? $"\u201C{Shown.Plain(topic)}\u201D with {Shown.Plain(with)}" : $"all sessions with {Shown.Plain(with)}";
+
+    /// <summary>The one sentence before it is saved.</summary>
+    public static string EveryAgent(ApprovalScope s, string topic, string with) => "Every agent on this PC, also ones you start later, can " +
+        (s.Chat is not null ? $"join, read, write in and end the session {Target(s, topic, with)}." : $"use and end {Target(s, topic, with)}, also later ones, and start new ones.");
+
+    /// <summary>In a list of approvals.</summary>
+    public static string Row(WideApproval w) => $"Every agent in {Target(w.Scope, w.Topic, w.With)}";
 
     /// <summary>The choices under "Allow for…".</summary>
     public static ImmutableList<(string Label, double Seconds)> Durations { get; } =

@@ -792,6 +792,7 @@ public sealed partial class Engine
                 PairUntil = NowMs + DayMs
             };
             AppendCore(new Rec { T = "conn", At = NowMs, Conn = conn });
+            DropRules(pr.PeerKey);  // a new pairing starts without the old one's wide approvals
             AppendCore(new Rec { T = "pairing-del", At = NowMs, Id = id });
             ConnectedPairings[id] = conn.Alias;
             if (old is not null && old.MyTokenHash != conn.MyTokenHash)

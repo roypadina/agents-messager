@@ -1,4 +1,230 @@
 {
+  "rules" : [
+    {
+      "asked" : [
+        {
+          "allowed" : true,
+          "chat" : "C1",
+          "person" : "ANNA"
+        },
+        {
+          "allowed" : false,
+          "chat" : "C2",
+          "person" : "ANNA"
+        },
+        {
+          "allowed" : false,
+          "chat" : null,
+          "person" : "ANNA"
+        },
+        {
+          "allowed" : false,
+          "chat" : "C1",
+          "person" : "BEN"
+        },
+        {
+          "allowed" : false,
+          "chat" : null,
+          "person" : "BEN"
+        }
+      ],
+      "json" : "{\"id\":\"r\",\"scope\":\"session\",\"person\":\"ANNA\",\"chat\":\"C1\",\"at\":1}",
+      "name" : "one session",
+      "now" : 1800000000000
+    },
+    {
+      "asked" : [
+        {
+          "allowed" : true,
+          "chat" : "C1",
+          "person" : "ANNA"
+        },
+        {
+          "allowed" : true,
+          "chat" : "C2",
+          "person" : "ANNA"
+        },
+        {
+          "allowed" : true,
+          "chat" : null,
+          "person" : "ANNA"
+        },
+        {
+          "allowed" : false,
+          "chat" : "C1",
+          "person" : "BEN"
+        },
+        {
+          "allowed" : false,
+          "chat" : null,
+          "person" : "BEN"
+        }
+      ],
+      "json" : "{\"id\":\"r\",\"scope\":\"person\",\"person\":\"ANNA\",\"at\":1}",
+      "name" : "every session with one person",
+      "now" : 1800000000000
+    },
+    {
+      "asked" : [
+        {
+          "allowed" : false,
+          "chat" : "C1",
+          "person" : "ANNA"
+        },
+        {
+          "allowed" : false,
+          "chat" : "C2",
+          "person" : "ANNA"
+        },
+        {
+          "allowed" : false,
+          "chat" : null,
+          "person" : "ANNA"
+        },
+        {
+          "allowed" : false,
+          "chat" : "C1",
+          "person" : "BEN"
+        },
+        {
+          "allowed" : false,
+          "chat" : null,
+          "person" : "BEN"
+        }
+      ],
+      "json" : "{\"id\":\"r\",\"scope\":\"person\",\"person\":\"ANNA\",\"until\":1800000000000,\"at\":1}",
+      "name" : "it ended",
+      "now" : 1800000000000
+    },
+    {
+      "asked" : [
+        {
+          "allowed" : true,
+          "chat" : "C1",
+          "person" : "ANNA"
+        },
+        {
+          "allowed" : false,
+          "chat" : "C2",
+          "person" : "ANNA"
+        },
+        {
+          "allowed" : false,
+          "chat" : null,
+          "person" : "ANNA"
+        },
+        {
+          "allowed" : false,
+          "chat" : "C1",
+          "person" : "BEN"
+        },
+        {
+          "allowed" : false,
+          "chat" : null,
+          "person" : "BEN"
+        }
+      ],
+      "json" : "{\"id\":\"r\",\"scope\":\"session\",\"person\":\"ANNA\",\"chat\":\"C1\",\"until\":1800000000001,\"at\":1}",
+      "name" : "it still counts",
+      "now" : 1800000000000
+    },
+    {
+      "asked" : [
+        {
+          "allowed" : false,
+          "chat" : "C1",
+          "person" : "ANNA"
+        },
+        {
+          "allowed" : false,
+          "chat" : "C2",
+          "person" : "ANNA"
+        },
+        {
+          "allowed" : false,
+          "chat" : null,
+          "person" : "ANNA"
+        },
+        {
+          "allowed" : false,
+          "chat" : "C1",
+          "person" : "BEN"
+        },
+        {
+          "allowed" : false,
+          "chat" : null,
+          "person" : "BEN"
+        }
+      ],
+      "json" : "{\"id\":\"r\",\"scope\":\"person-reads-only\",\"person\":\"ANNA\",\"at\":1}",
+      "name" : "a scope from a later version",
+      "now" : 1800000000000
+    },
+    {
+      "asked" : [
+        {
+          "allowed" : false,
+          "chat" : "C1",
+          "person" : "ANNA"
+        },
+        {
+          "allowed" : false,
+          "chat" : "C2",
+          "person" : "ANNA"
+        },
+        {
+          "allowed" : false,
+          "chat" : null,
+          "person" : "ANNA"
+        },
+        {
+          "allowed" : false,
+          "chat" : "C1",
+          "person" : "BEN"
+        },
+        {
+          "allowed" : false,
+          "chat" : null,
+          "person" : "BEN"
+        }
+      ],
+      "json" : "{\"id\":\"r\",\"scope\":\"session\",\"person\":\"ANNA\",\"at\":1}",
+      "name" : "a session without its id",
+      "now" : 1800000000000
+    },
+    {
+      "asked" : [
+        {
+          "allowed" : false,
+          "chat" : "C1",
+          "person" : "ANNA"
+        },
+        {
+          "allowed" : false,
+          "chat" : "C2",
+          "person" : "ANNA"
+        },
+        {
+          "allowed" : false,
+          "chat" : null,
+          "person" : "ANNA"
+        },
+        {
+          "allowed" : false,
+          "chat" : "C1",
+          "person" : "BEN"
+        },
+        {
+          "allowed" : false,
+          "chat" : null,
+          "person" : "BEN"
+        }
+      ],
+      "json" : "{\"id\":\"r\",\"scope\":\"person\",\"person\":\"ANNA\",\"chat\":\"C1\",\"at\":1}",
+      "name" : "a person with a session id",
+      "now" : 1800000000000
+    }
+  ],
   "twins" : [
     {
       "asked" : [

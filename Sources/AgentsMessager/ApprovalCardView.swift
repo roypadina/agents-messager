@@ -17,8 +17,26 @@ enum ApprovalText {
         case .once: return "once, until it disconnects"
         case .until(let d): return until(d)
         case .always: return "always" + (a.remembers ? "" : ", until the agent stops")
+        case .wide(.session): return "let in by \u{201C}every agent\u{201D}, this session"
+        case .wide(.person): return "let in by \u{201C}every agent\u{201D}, all sessions with them"
         }
     }
+
+    // Every agent on this Mac. A session's topic and the person's name are cleaned here.
+
+    /// What it is for: “Release plan”, or all sessions with Anna.
+    static func target(_ s: ApprovalScope, topic: String, with: String) -> String {
+        if case .session = s { return "\u{201C}\(plain(topic))\u{201D} with \(plain(with))" }
+        return "all sessions with \(plain(with))"
+    }
+    /// The one sentence before it is saved.
+    static func everyAgent(_ s: ApprovalScope, topic: String, with: String) -> String {
+        let who = "Every agent on this Mac, also ones you start later, can "
+        if case .session = s { return who + "join, read, write in and end the session \(target(s, topic: topic, with: with))." }
+        return who + "use and end \(target(s, topic: topic, with: with)), also later ones, and start new ones."
+    }
+    /// In a list of approvals.
+    static func row(_ w: WideApproval) -> String { "Every agent in \(target(w.scope, topic: w.topic, with: w.with))" }
     static func copy(_ id: String) { NSPasteboard.general.clearContents(); NSPasteboard.general.setString(id, forType: .string) }
     static let durations: [(label: String, seconds: TimeInterval)] = [("1 hour", 3600), ("4 hours", 4 * 3600), ("24 hours", 86_400), ("7 days", 7 * 86_400)]
 }
@@ -27,13 +45,17 @@ enum ApprovalText {
 struct ApprovalCardView: View {
     let request: ApprovalRequest
     var more = 0
+    var wide: ApprovalScope? = nil  // the second step: every agent on this Mac, for this
     let decide: (ApprovalChoice) -> Void
     let later: () -> Void
+    var widen: (ApprovalScope?) -> Void = { _ in }  // to the second step, or back
+    var allowEvery: (ApprovalScope, TimeInterval?) -> Void = { _, _ in }
 
     var body: some View { PDNoticeView(notice, style: .island, onDismiss: later) }
 
     var notice: PDNotice {
         if let c = request.change { return changeNotice(c) }
+        if let wide { return wideNotice(wide) }
         let isNew = request.chatId == nil
         var n = PDNotice("Needs you", role: .turn, symbol: "hand.raised")
         n.kind = Look.approval
@@ -47,9 +69,30 @@ struct ApprovalCardView: View {
         n.primary = PDNoticeAction("Allow once", prominent: true, tip: "Until this agent disconnects. Any disconnect asks again.") { decide(.once) }
         if !request.twin { n.actions = [PDNoticeAction("Allow for…", tip: "Allow it for a time you pick", menu: ApprovalText.durations.map { d in PDMenuItem(d.label) { decide(.until(d.seconds)) } })] }
         if !isNew, !request.twin { n.actions.append(PDNoticeAction("Always allow", tip: "This agent, this session only. Revoke it in Settings.") { decide(.always) }) }
+        if !request.twin, let person = request.person {
+            let all = PDMenuItem("All sessions with \(plain(request.with))…") { widen(.person(person)) }
+            n.actions.append(PDNoticeAction("Every agent…", tip: "Allow every agent on this Mac, not only this one. You see what it means first.",
+                                            menu: (request.chatId.map { id in [PDMenuItem("This session…") { widen(.session(id)) }] } ?? []) + [all]))
+        }
         n.actions.append(PDNoticeAction("Deny", tip: "Do not let it in") { decide(.deny) })
         if let id = request.stable { n.actions.append(PDNoticeAction("Copy ID", symbol: "doc.on.doc", tip: "Copy the agent's session ID") { ApprovalText.copy(id) }) }
         n.actions.append(laterAction)
+        return n
+    }
+
+    /// Says what it means and asks once more. No filled button: this is never the quick answer.
+    private func wideNotice(_ scope: ApprovalScope) -> PDNotice {
+        var n = PDNotice("Needs you", role: .turn, symbol: "hand.raised")
+        n.kind = Look.approval
+        n.headline = "Allow every agent on this Mac?"
+        n.title = ApprovalText.target(scope, topic: request.topic, with: request.with).prefix(1).uppercased() + ApprovalText.target(scope, topic: request.topic, with: request.with).dropFirst()
+        n.subtitle = "Not only \(plain(request.name)), which is asking now."
+        n.quote = ApprovalText.everyAgent(scope, topic: request.topic, with: request.with)
+        n.quoteLines = 6
+        n.actions = [PDNoticeAction("Back", tip: "Decide about this agent only") { widen(nil) },
+                     PDNoticeAction("Allow every agent for…", tip: "For a time you pick", menu: ApprovalText.durations.map { d in PDMenuItem(d.label) { allowEvery(scope, d.seconds) } }),
+                     PDNoticeAction("Always allow every agent", tip: "Until you turn it off in the session, the connection or Settings") { allowEvery(scope, nil) },
+                     laterAction]
         return n
     }
 

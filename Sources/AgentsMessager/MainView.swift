@@ -26,6 +26,9 @@ struct MainView: View {
         .alert("Something went wrong", isPresented: Binding(get: { model.error != nil }, set: { if !$0 { model.error = nil } })) {
             Button("OK") { model.error = nil }
         } message: { Text(model.error ?? "") }
+        .sheet(isPresented: Binding(get: { model.widening != nil }, set: { if !$0 { model.widening = nil } })) {
+            if let s = model.widening { EveryAgentSheet(model: model, scope: s, close: { model.widening = nil }) }
+        }
         .sheet(item: $model.pairing) { PairingSheet(model: $0, close: { model.pairing = nil }) }
         .confirmationDialog(confirmTitle, isPresented: Binding(get: { model.confirming != nil }, set: { if !$0 { model.confirming = nil } }), presenting: model.confirming) { c in
             Button(confirmButton(c), role: .destructive) { Task { await model.performConfirmed(c) } }
@@ -195,7 +198,7 @@ struct ChatDetail: View {
                 Spacer()
             }
             InstructionsCard(chat: chat, edit: { editing = true })
-            if model.approvalsOn && !closed { AllowedAgentsCard(model: model, chat: chat.info.id) }
+            if model.approvalsOn && !closed { AllowedAgentsCard(model: model, chat: chat) }
             TranscriptView(chat: chat, who: model.who(chat), dividerSeq: model.dividerSeq(chat.info.id), copy: { model.copy($0) })
         }
         .padding(16)
@@ -331,13 +334,21 @@ struct RenameTopicSheet: View {
 /// The agent sessions the user approved for this session, with Revoke. Only while approvals are on (the caller checks).
 struct AllowedAgentsCard: View {
     @ObservedObject var model: AppModel
-    let chat: String
+    let chat: Chat
 
     var body: some View {
-        let list = model.allowed(in: chat)
+        let list = model.allowed(in: chat.info.id)
+        let here = model.wide(.session(chat.info.id)), all = model.wide(.person(chat.with))
         PDSection("Allowed agents", symbol: "checkmark.shield") {
+            EveryAgentRow(title: "Every agent on this Mac", detail: here.map { "In this session, \(ApprovalText.until($0.until))" } ?? (all == nil ? "Off: each agent asks you first." : "Off for this session alone. The approval below lets them in."),
+                          on: here != nil) { on in
+                if on { model.widening = .session(chat.info.id) } else if let here { Task { await model.revokeEveryAgent(here) } }
+            }
+            if let all {
+                EveryAgentRow(title: "Every agent, all sessions with \(plain(all.with))", detail: "Also this one, \(ApprovalText.until(all.until))", on: true) { _ in Task { await model.revokeEveryAgent(all) } }
+            }
             if list.isEmpty {
-                Hint("None yet. An agent that wants to use this session asks you first.")
+                if here == nil, all == nil { Hint("None yet. An agent that wants to use this session asks you first.") }
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 10) {
@@ -346,6 +357,62 @@ struct AllowedAgentsCard: View {
                 }.frame(maxHeight: 150).fixedSize(horizontal: false, vertical: true)
             }
         }
+    }
+}
+
+/// "Every agent on this Mac" as a setting: on asks first (`EveryAgentSheet`), off works at once.
+struct EveryAgentRow: View {
+    let title: String, detail: String, on: Bool
+    let set: (Bool) -> Void
+    @Environment(\.pdTheme) private var theme
+
+    var body: some View {
+        HStack(alignment: .center, spacing: 8) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(PDType.rowTitle).foregroundStyle(theme.ink).lineLimit(1)
+                Text(detail).font(PDType.meta).foregroundStyle(theme.secondaryInk).lineLimit(1)
+            }
+            Spacer(minLength: 8)
+            Toggle(title, isOn: Binding(get: { on }, set: set)).labelsHidden().toggleStyle(.switch).controlSize(.mini).accessibilityHint(detail)
+        }
+        .padding(.trailing, 12)
+    }
+}
+
+/// One sentence that says what it means, and for how long. Nothing is saved before "Allow every agent".
+struct EveryAgentSheet: View {
+    @ObservedObject var model: AppModel
+    let scope: ApprovalScope
+    let close: () -> Void
+    @State private var seconds: TimeInterval = 3600  // the shortest; 0 = always
+
+    private var words: String {
+        switch scope {
+        case .session(let id):
+            let c = model.chat(id)
+            return ApprovalText.everyAgent(scope, topic: c.map { $0.topicName ?? $0.title } ?? "", with: c.map(model.who) ?? "")
+        case .person(let key):
+            let c = model.connections.first { $0.key == key }
+            return ApprovalText.everyAgent(scope, topic: "", with: c.map { $0.alias.isEmpty ? $0.name : $0.alias } ?? "")
+        }
+    }
+
+    var body: some View {
+        PDSheet("Allow every agent on this Mac?", text: words, icon: "checkmark.shield", role: .turn) {
+            HStack {
+                Text("How long")
+                Picker("How long", selection: $seconds) {
+                    ForEach(ApprovalText.durations, id: \.seconds) { Text($0.label).tag($0.seconds) }
+                    Divider()
+                    Text("Always").tag(TimeInterval(0))
+                }.labelsHidden().fixedSize()
+            }
+        } buttons: {
+            Button("Cancel", action: close).keyboardShortcut(.cancelAction).pdButton(tip: "Change nothing (Esc)")
+            Button("Allow every agent") { Task { if await model.allowEveryAgent(scope, for: seconds == 0 ? nil : seconds) { close() } } }
+                .pdButton(.tinted, tip: "You can turn it off again at any time")
+        }
+        .frame(width: 460).windowLook()
     }
 }
 
@@ -371,7 +438,9 @@ struct AllowedAgentRow: View {
             }
             Spacer(minLength: 8)
             if let id = agent.stable, !compact { Button("Copy ID") { ApprovalText.copy(id) }.pdButton(small: true, tip: "Copy the agent's session ID") }
-            Button("Revoke", action: revoke).pdButton(small: true, tip: "Take this agent's approval back. It is told, and has to ask again.").fixedSize()
+            if case .wide = agent.kind {} else {  // taken back with "every agent", not one by one
+                Button("Revoke", action: revoke).pdButton(small: true, tip: "Take this agent's approval back. It is told, and has to ask again.").fixedSize()
+            }
         }
     }
 }
@@ -456,6 +525,11 @@ struct ConnectionsView: View {
                     if !model.openInvites.isEmpty || !model.pairings.isEmpty { PDHeading("Connections", count: model.connections.count) }
                     ForEach(model.connections, id: \.key) { c in
                         PDListRow(person(c), placeLines: 2) {
+                            if model.approvalsOn, c.state == .active, c.blocked != true {
+                                let w = model.wide(.person(c.key))
+                                Toggle("Every agent", isOn: Binding(get: { w != nil }, set: { on in if on { model.widening = .person(c.key) } else if let w { Task { await model.revokeEveryAgent(w) } } }))
+                                    .toggleStyle(.checkbox).font(PDType.buttonQuiet).padding(.trailing, 4).pdTip("Every agent on this Mac may use all sessions with them, without asking you")
+                            }
                             if c.state != .pending {
                                 Toggle("Block", isOn: Binding(get: { c.blocked == true }, set: { on in Task { await model.block(c.key, on) } })).toggleStyle(.checkbox).font(PDType.buttonQuiet).padding(.trailing, 4)
                                 Menu {
@@ -497,7 +571,8 @@ struct ConnectionsView: View {
         let name = plain(c.alias.isEmpty ? c.name : c.alias), off = c.blocked == true || c.state == .blocked
         var row = PDRowContent(name, role: c.state == .notAccepting ? .fix : off ? .quiet : .waiting, kind: PDKind("Connection", icon: Look.initial(name)))
         (row.strong, row.dimmed) = (true, off)
-        row.place = state(c) + (renamed(c) ? " · their name: \(plain(c.name))" : "") + " · " + chatCount(c) + versionNote(c)
+        let every = model.wide(.person(c.key)).map { " · every agent allowed, \(ApprovalText.until($0.until))" } ?? ""  // first: a long line loses its end
+        row.place = state(c) + every + (renamed(c) ? " · their name: \(plain(c.name))" : "") + " · " + chatCount(c) + versionNote(c)
         return row
     }
 

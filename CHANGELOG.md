@@ -5,6 +5,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- With approvals on, you can allow every agent on this Mac or PC, also ones you start later, for one session or for all sessions with one person: for a time or always. Choose "Every agent…" in the approval pop-up, or switch it on in the session or on the connection. Settings, the session and the connection show it, and you can take it back at any time.
+- With approvals on, the log says through which approval an agent is in a session.
+
 ### Changed
 
 - With approvals on, an agent also needs your approval to block or remove a connection that has open sessions, to look at, change or delete an ended session, to unblock a connection, to change your name, and to take a folder off the excluded list.

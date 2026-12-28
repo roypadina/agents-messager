@@ -117,7 +117,7 @@ internal sealed class MainWindow : PDWindow
                 focus?.Restore(Bar);
             }
             if (IsVisible && !showingDialog && (model.Confirming is not null || model.Error is not null ||
-                model.Renaming is not null || showPairing is not null && model.Pairing is { } pairing && shownPairing != pairing))
+                model.Renaming is not null || model.Widening is not null || showPairing is not null && model.Pairing is { } pairing && shownPairing != pairing))
                 Dispatcher.BeginInvoke(DispatcherPriority.Background, ShowPendingDialog);
         });
     }
@@ -145,6 +145,11 @@ internal sealed class MainWindow : PDWindow
                 if (model.Chat(id) is { State: not ChatState.Closed } chat)
                     MainSheets.Show(this, close => MainSheets.RenameTopic(model, chat, close, () => MainSheets.ShowError(model, this)), 460);
             }
+            else if (model.Widening is { } scope)
+            {
+                model.Widening = null;
+                MainSheets.Show(this, close => MainSheets.EveryAgent(model, scope, close, () => MainSheets.ShowError(model, this)), 460);
+            }
             else if (model.Pairing is { } pairing && showPairing is not null && shownPairing != pairing)
             {
                 shownPairing = pairing;
@@ -154,7 +159,7 @@ internal sealed class MainWindow : PDWindow
         finally
         {
             showingDialog = false;
-            if (model.Error is not null || model.Confirming is not null || model.Renaming is not null) QueueUpdate();
+            if (model.Error is not null || model.Confirming is not null || model.Renaming is not null || model.Widening is not null) QueueUpdate();
         }
     }
 

@@ -1,4 +1,5 @@
 import AppKit
+import PadinaDesignSystem
 import XCTest
 @testable import AgentsMessager
 @testable import AgentsMessagerCore
@@ -44,6 +45,29 @@ final class PopupGuardTests: XCTestCase {
             XCTAssertEqual([n.primary?.title] + n.actions.map(\.title), ["Allow once", "Deny", "Copy ID", "Later"])
             XCTAssertEqual(n.quote, "Another running agent has the same session ID, so saved approvals do not count now. They count again when only one of the two runs.")
         }
+    }
+
+    /// "Every agent" is behind a menu, says what it means, and has no filled button.
+    func testEveryAgentIsASecondStep() throws {
+        var asked: [ApprovalScope?] = [], allowed: [String] = [], decided = 0
+        func card(_ chat: String?, _ wide: ApprovalScope? = nil) -> PDNotice {
+            let r = ApprovalRequest(id: "r", sessionId: "s", token: "t", agent: "claude", name: "shop", cwd: "/tmp/shop", chatId: chat, topic: "Seeds", with: "Noam", remembers: true, at: .now, stable: "abc", person: "KEY")
+            return ApprovalCardView(request: r, wide: wide, decide: { _ in decided += 1 }, later: {}, widen: { asked.append($0) }, allowEvery: { allowed.append("\($0) \($1 ?? 0)") }).notice
+        }
+        XCTAssertEqual(card("c").actions.map(\.title), ["Allow for…", "Always allow", "Every agent…", "Deny", "Copy ID", "Later"])
+        XCTAssertEqual(card("c").primary?.title, "Allow once")
+        XCTAssertEqual(card("c").actions[2].menu?.count, 2); XCTAssertNil(card("c").actions[2].run)
+        XCTAssertEqual(card(nil).actions.map(\.title), ["Allow for…", "Every agent…", "Deny", "Copy ID", "Later"])
+        XCTAssertEqual(card(nil).actions[1].menu?.count, 1, "a new session: only the person")
+        let one = card("c", .session("c")), all = card("c", .person("KEY"))
+        for n in [one, all] {
+            XCTAssertNil(n.primary); XCTAssertFalse(n.actions.contains(where: \.prominent))
+            XCTAssertEqual(n.headline, "Allow every agent on this Mac?"); XCTAssertEqual(n.actions.map(\.title), ["Back", "Allow every agent for…", "Always allow every agent", "Later"])
+        }
+        XCTAssertEqual(one.quote, "Every agent on this Mac, also ones you start later, can join, read, write in and end the session \u{201C}Seeds\u{201D} with Noam.")
+        XCTAssertEqual(all.quote, "Every agent on this Mac, also ones you start later, can use and end all sessions with Noam, also later ones, and start new ones.")
+        one.actions[0].run?(); all.actions[2].run?()
+        XCTAssertEqual(asked, [nil]); XCTAssertEqual(allowed, ["\(ApprovalScope.person("KEY")) 0.0"]); XCTAssertEqual(decided, 0)
     }
 
     func testAFolderRequestSaysWhatItIs() throws {

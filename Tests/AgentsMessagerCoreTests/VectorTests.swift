@@ -610,7 +610,23 @@ final class VectorTests: XCTestCase {
         let twins = each(list) { name, all in
             ["name": name, "running": all.map { ["id": $0.id, "key": $0.key, "pid": opt($0.pid), "own": $0.own] as Obj }, "asked": all.filter { Engine.hasTwin($0, all) }.map(\.id)]
         }
-        try check("approvals.json", ["twins": twins])
+        // A stored "every agent" approval (approvals.json, `rules`) and what it allows: a session of a person, or (`chat` null) a new one.
+        let now: Int64 = 1_800_000_000_000
+        let stored: [(String, String)] = [
+            ("one session", #"{"id":"r","scope":"session","person":"ANNA","chat":"C1","at":1}"#),
+            ("every session with one person", #"{"id":"r","scope":"person","person":"ANNA","at":1}"#),
+            ("it ended", #"{"id":"r","scope":"person","person":"ANNA","until":1800000000000,"at":1}"#),
+            ("it still counts", #"{"id":"r","scope":"session","person":"ANNA","chat":"C1","until":1800000000001,"at":1}"#),
+            ("a scope from a later version", #"{"id":"r","scope":"person-reads-only","person":"ANNA","at":1}"#),
+            ("a session without its id", #"{"id":"r","scope":"session","person":"ANNA","at":1}"#),
+            ("a person with a session id", #"{"id":"r","scope":"person","person":"ANNA","chat":"C1","at":1}"#),
+        ]
+        let asked: [(chat: String?, person: String)] = [("C1", "ANNA"), ("C2", "ANNA"), (nil, "ANNA"), ("C1", "BEN"), (nil, "BEN")]
+        let rules = try stored.map { name, json -> Obj in
+            let r = try JSONDecoder().decode(ApprovalRule.self, from: Data(json.utf8))
+            return ["name": name, "json": json, "now": now, "asked": asked.map { ["chat": opt($0.chat), "person": $0.person, "allowed": r.covers(chat: $0.chat, person: $0.person, now: now)] as Obj }]
+        }
+        try check("approvals.json", ["twins": twins, "rules": rules])
     }
 
     // MARK: What the C# engine wrote

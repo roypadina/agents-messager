@@ -68,10 +68,45 @@ extension ScreenshotTests {
             folder.change = .folder("/Projects/Clients and partners/2026/Contracts with the northern region/Drafts/Private")
             try render("approval-popup-folder", ApprovalCardView(request: folder, decide: { _ in }, later: {}), NSSize(width: 468, height: 300))
         }
+        let person = try XCTUnwrap(first.person)
+        for (name, scope) in [("wide-popup-session", ApprovalScope.session(chat)), ("wide-popup-person", .person(person))] {
+            try render(name, ApprovalCardView(request: first, wide: scope, decide: { _ in }, later: {}), NSSize(width: 468, height: 300))
+        }
         try render("approval-status-popover", StatusPanelView(model: dana.model), NSSize(width: 400, height: 560))
         await dana.model.decide(first, .always)
         let settings = SettingsModel(engine: dana.engine, home: dana.home)
         await settings.reloadApprovals()
         try render("approval-settings", SettingsView(model: settings), NSSize(width: 520, height: 900))
+    }
+
+    /// "Every agent on this Mac" switched on and off in the app, and its pictures (`wide-*`).
+    func test_everyAgentModelFlowAndPictures() async throws {
+        let (dana, chat) = try await approvalFixture()
+        do { _ = try await dana.engine.join(chat: chat, session: "d1") } catch is ApprovalWait {}
+        await dana.model.refresh()
+        let person = try XCTUnwrap(dana.model.approvalCard?.person)
+        try render("wide-session-view-off", MainView(model: dana.model), NSSize(width: 860, height: 640))
+        try render("wide-sheet-session", EveryAgentSheet(model: dana.model, scope: .session(chat), close: {}), NSSize(width: 460, height: 190))
+        try render("wide-sheet-person", EveryAgentSheet(model: dana.model, scope: .person(person), close: {}), NSSize(width: 460, height: 190))
+        let ok = await dana.model.allowEveryAgent(.session(chat), for: nil); XCTAssertTrue(ok)
+        XCTAssertNil(dana.model.approvalCard, "the waiting agent has its answer")
+        _ = try await dana.engine.join(chat: chat, session: "d1")
+        let timed = await dana.model.allowEveryAgent(.person(person), for: 4 * 3600); XCTAssertTrue(timed)
+        await dana.model.refresh()
+        XCTAssertEqual(dana.model.wide(.session(chat))?.until, nil); XCTAssertNotNil(dana.model.wide(.person(person))?.until)
+        XCTAssertEqual(dana.model.allowed(in: chat).map { ApprovalText.allowedKind($0) }, Array(repeating: "let in by \u{201C}every agent\u{201D}, this session", count: 2))
+        try render("wide-session-view", MainView(model: dana.model), NSSize(width: 860, height: 640))
+        try render("wide-status-popover", StatusPanelView(model: dana.model, startExpanded: [chat]), NSSize(width: 400, height: 580))
+        dana.model.tab = .connections
+        try render("wide-connections", MainView(model: dana.model), NSSize(width: 860, height: 400))
+        try render("wide-connections-narrow", MainView(model: dana.model), NSSize(width: 760, height: 400))
+        let settings = SettingsModel(engine: dana.engine, home: dana.home)
+        await settings.reloadApprovals()
+        XCTAssertEqual(settings.wide.count, 2)
+        try render("wide-settings", SettingsView(model: settings), NSSize(width: 520, height: 900))
+        await settings.revokeEveryAgent(settings.wide[0].id); XCTAssertEqual(settings.wide.count, 1)
+        await dana.model.refresh(); await dana.model.revokeEveryAgent(try XCTUnwrap(dana.model.wide.first)); XCTAssertEqual(dana.model.wide, [])
+        dana.model.widening = .person("nobody")
+        let bad = await dana.model.allowEveryAgent(.person("nobody"), for: nil); XCTAssertFalse(bad); XCTAssertNotNil(dana.model.error)
     }
 }

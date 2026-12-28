@@ -338,6 +338,7 @@ public sealed partial class Engine
         // Rewrite and replay together so dedupe marks and the sequence high-water survive a restart.
         var lines = Log.RewriteLines(lines => State.Clearing(lines, ids, delete, tail, noise: chat is null, audit: wipeLog));
         S = State.Replay(lines, NowMs); // Memory matches what a restart rebuilds.
+        DropRules();
         // Unfinished posts still need their plaintext until delivery finishes.
         Scrub.UnionWith(S.Outbox.Values.Where(p => ids.Contains(State.ChatId(p.Plaintext))).Select(p => p.Pid));
 

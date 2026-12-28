@@ -9,6 +9,13 @@ agent has the same ID, they count for neither, and the app asks again: only "All
 the process: only the same process is the same agent. A new process of an agent whose old one ended (resume, another account, an app restart)
 is the same agent. When the app cannot tell, it asks.
 
+**Every agent.** You can also allow every agent on this computer, also ones you start later: for one session, or for every session with one
+person (later ones too, and starting new ones), for a time or always. Each agent may then do in those sessions what an agent you approved
+may do, so it can end them too. It may not block or remove the connection: while such an approval counts, only you can, in the app. Excluded
+folders stay excluded. Such an approval ends when you take it back, when the connection is blocked, removed by either side or paired again, and
+when the session is removed. It is kept for the person's key, not for a name. The log says, once per agent and session, through which approval
+an agent is in.
+
 What approvals do not stop:
 
 - **An agent that is not running.** Another agent can give its ID and gets its saved approvals. The same goes for an agent that has not called
@@ -50,11 +57,11 @@ unless there is a good line for the last column.
 | `pair.confirm` | only you | You compare the code and confirm in the app. |
 | `approve` | only you | No agent can approve itself or another agent. |
 | `connections.list` | free | Names and states. No messages. |
-| `connections.block` | asks | It silences every open session with that person. |
+| `connections.block` | asks | It silences every open session with that person. Only you, while every agent is allowed there. |
 | `connections.unblock` | asks | It undoes a block you set. |
 | `connections.rename` | free | Only your local name for them. An approval pop-up shows their own name next to it, and your answer counts for that person, not for the name. Logged. |
 | `connections.reset-name` | free | Back to their own name. Logged. |
-| `connections.remove` | asks | It ends every open session with that person. |
+| `connections.remove` | asks | It ends every open session with that person. Only you, while every agent is allowed there. |
 | `chats.list` | free | Session IDs, shared topics and counts. Not your private names, instructions or messages. |
 | `chats.create` | asks | It starts a session in your name. |
 | `chats.join` | asks | It gives the messages and your instructions. |

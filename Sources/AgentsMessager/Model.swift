@@ -59,6 +59,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var sessionList: [SessionOverview] = []  // every session with its display name and connected flag
     @Published private(set) var approvals: [ApprovalRequest] = []  // agents waiting for the user (the optional approval setting)
     @Published private(set) var approvalsOn = false  // the optional approval setting: the allowed-agents list exists only while it is on
+    @Published private(set) var wide: [WideApproval] = []  // every agent on this Mac: per session or per person
+    @Published var widening: ApprovalScope?  // the sheet that says what it means, before it is saved
     @Published private(set) var allowed: [AllowedAgent] = []  // agent sessions the user approved, for every open session
     @Published var renaming: String?  // chat id whose shared topic the user is renaming (the sheet in the session view)
     @Published private(set) var hiddenApprovals = Set<String>()  // pop-up closed with Later: still pending, still "needs you"
@@ -118,6 +120,7 @@ final class AppModel: ObservableObject {
         approvals = await engine.approvalRequests()
         approvalsOn = await engine.approvalsEnabled
         allowed = await engine.allowedAgents()
+        wide = await engine.wideApprovals()
         await approvalsChanged()
         hiddenApprovals.formIntersection(approvals.map(\.id))
         compat = await engine.compat()
@@ -335,6 +338,15 @@ final class AppModel: ObservableObject {
     /// Called after every refresh: the Settings list follows (set by the app).
     var approvalsChanged: () async -> Void = {}
     func allowed(in chat: String) -> [AllowedAgent] { allowed.filter { $0.chatId == chat } }
+    func wide(_ scope: ApprovalScope) -> WideApproval? { wide.first { $0.scope == scope } }
+    @discardableResult
+    func allowEveryAgent(_ scope: ApprovalScope, for seconds: TimeInterval?) async -> Bool {
+        do { try await engine.allowEveryAgent(scope, for: seconds); await refresh(); return true } catch { self.error = errorText(error); return false }
+    }
+    func revokeEveryAgent(_ w: WideApproval) async {
+        do { try await engine.revokeEveryAgent(id: w.id) } catch { self.error = errorText(error) }
+        await refresh()
+    }
     func revokeAllowed(_ a: AllowedAgent) async {
         do { try await engine.revokeAllowed(id: a.id) } catch { self.error = errorText(error) }
         await refresh()
@@ -565,6 +577,7 @@ final class SettingsModel: ObservableObject {
     @Published var popupSeconds: Int
     @Published var approveAgents = false
     @Published var saved: [SavedApproval] = []
+    @Published var wide: [WideApproval] = []
     @Published var setupOutput: String?
     @Published var settingUp = false
     /// First launch: what was set up by itself, shown in the first-run window.
@@ -588,6 +601,7 @@ final class SettingsModel: ObservableObject {
     func reloadApprovals() async {
         approveAgents = await engine.approvalsEnabled
         saved = await engine.savedApprovals()
+        wide = await engine.wideApprovals()
     }
     func setApproveAgents(_ on: Bool) async {
         do { try await engine.setApprovalGate(on) } catch { message = errorText(error) }
@@ -595,6 +609,10 @@ final class SettingsModel: ObservableObject {
     }
     func revoke(_ id: String) async {
         do { try await engine.revokeApproval(id: id) } catch { message = errorText(error) }
+        await reloadApprovals()
+    }
+    func revokeEveryAgent(_ id: String) async {
+        do { try await engine.revokeEveryAgent(id: id) } catch { message = errorText(error) }
         await reloadApprovals()
     }
 

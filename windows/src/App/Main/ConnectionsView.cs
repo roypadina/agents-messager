@@ -14,7 +14,7 @@ internal sealed class ConnectionsView : Grid
     private readonly PDStack stack = V(7);
     private readonly Dictionary<string, (object Value, ContentControl Row)> rows = [];
 
-    private sealed record Person(string Key, string Name, ConnState State, bool Blocked, bool Renamed, string Line);
+    private sealed record Person(string Key, string Name, ConnState State, bool Blocked, bool Renamed, string Line, bool CanWiden, WideApproval? Wide);
     private sealed record Pairing(string Id, string Name, string State, bool NeedsCode, bool NeedsYou);
     private sealed record Invite(string Id, string Title, string Line);
     private sealed record Warning(string Id, string Text, string? RemoveKey);
@@ -121,8 +121,11 @@ internal sealed class ConnectionsView : Grid
             PeerCompat.UpdateRequired => " · needs a newer Agents Messager here: update this app",
             _ => person.Av is { } av ? " · app " + Shown.Plain(av) : ""
         };
+        var wide = model.WideFor(ApprovalScope.EverySession(person.Key));
         return new(person.Key, Shown.PersonName(person), person.State, off, renamed,
-            state + (renamed ? " · their name: " + Shown.Plain(person.Name) : "") + " · " + sessions + version);
+            state + (wide is null ? "" : $" · every agent allowed, {ApprovalText.Until(wide.Until)}") +  // first: a long line loses its end
+            (renamed ? " · their name: " + Shown.Plain(person.Name) : "") + " · " + sessions + version,
+            model.ApprovalsOn && person.State == ConnState.Active && !off, wide);
     }
 
     private FrameworkElement PersonRow(Person person)
@@ -151,7 +154,9 @@ internal sealed class ConnectionsView : Grid
 
         var initial = new PDIcon(AgentsMessager.Text.Prefix(person.Name, 1).ToUpperInvariant(), Letters: true);
         var card = ConnectionCard(new PDSign(role, initial), person.Name, person.Line, person.State == ConnState.Pending
-            ? H(6, remove) : H(6, block, Text("Block", PDFont.Meta), name, remove));
+            ? H(6, remove) : H(6, person.CanWiden ? SessionDetail.EverySwitch(model, "Every agent may use all sessions with " + person.Name, person.Wide,
+                () => model.Widening = ApprovalScope.EverySession(person.Key)).Tip("Every agent on this PC may use all sessions with them, without asking you") : null,
+                person.CanWiden ? Text("Every agent", PDFont.Meta) : null, block, Text("Block", PDFont.Meta), name, remove));
         card.PreviewKeyDown += (_, e) =>
         {
             if (Keyboard.Modifiers != ModifierKeys.None) return;

@@ -211,6 +211,7 @@ public sealed partial class Engine
             Apply(permit, session, info.Id);
         if (Sessions.TryGetValue(session, out var st))
             Sessions[session] = st with { Joined = st.Joined.SetItem(info.Id, new Joined()) };
+        NoteWay(session, info.Id);
         return new CreateResult(info.Id, Post(info.Id, text ?? "", agent, session));
     });
 }

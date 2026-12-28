@@ -330,6 +330,14 @@ public class VectorTests
         Assert.Equal(((JsonArray)e["asked"]!).Select(a => a!.GetValue<string>()), all.Where(a => Engine.HasTwin(a, all)).Select(a => a.Id));
     });
 
+    [Fact]
+    public void ApprovalRules() => Each("approvals.json", "rules", e =>
+    {
+        var file = CoreJson.TryDecode(Encoding.UTF8.GetBytes($$"""{"enabled":true,"rules":[{{Str(e, "json")}}]}"""), CoreJson.Wire.ApprovalFile);
+        var rule = Assert.Single(file!.Rules!);
+        Assert.All((JsonArray)e["asked"]!, a => Assert.Equal(Bool(a!, "allowed"), rule.Covers(Opt(a!, "chat"), Str(a!, "person"), e["now"]!.GetValue<long>())));
+    });
+
     // MARK: versions.json
 
     [Fact]

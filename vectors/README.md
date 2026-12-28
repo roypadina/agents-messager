@@ -10,7 +10,7 @@ of them. Both test suites read them, so a difference between the engines fails a
 | `pairing.json` | invites and links, inputs that are refused and with which words, the 8-digit code, relay addresses |
 | `payloads.json` | every kind of payload, the limits, what is refused and what does not decode |
 | `text.json` | cleaning and framing of remote text, versions, counting and cutting characters |
-| `approvals.json` | which running agents are asked again because they have the same session id |
+| `approvals.json` | which running agents are asked again because they have the same session id; what a stored "every agent" approval allows |
 | `versions.json` | the version fields of payloads this version does not know, constants both engines must share |
 | `csharp/wire.json` | written by the C# engine: sealed payloads, invites and codes, read by the Swift tests |
 

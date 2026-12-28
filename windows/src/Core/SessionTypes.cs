@@ -143,6 +143,8 @@ internal sealed record SessionState
     public ImmutableDictionary<string, Joined> Joined { get; init; } = ImmutableDictionary<string, Joined>.Empty;
     public ImmutableHashSet<string> AllowedOnce { get; init; } = [];
     public ImmutableHashSet<string> Denied { get; init; } = [];
+    /// <summary>Per chat, the approval the log already names for this session.</summary>
+    public ImmutableDictionary<string, string> Ways { get; init; } = ImmutableDictionary<string, string>.Empty;
     public ImmutableDictionary<string, ApprovalChoice> Permits { get; init; } = ImmutableDictionary<string, ApprovalChoice>.Empty;
     public ImmutableList<string> Notices { get; init; } = [];
     public Waiter<HookWaitResult>? HookWaiter { get; init; }

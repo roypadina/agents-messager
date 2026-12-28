@@ -710,6 +710,7 @@ public sealed partial class Engine
             Sessions[sid] = st with { Joined = st.Joined.Add(id, new Joined(start, start)) };
             SaveSession(sid);
         }
+        NoteWay(sid, id);
         return ch;
     }
 

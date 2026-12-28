@@ -132,6 +132,7 @@ struct SessionState {
     var joined: [String: Joined] = [:]
     var allowedOnce = Set<String>()  // chats approved "until this agent disconnects" (Approvals.swift); memory only
     var denied = Set<String>()  // approval tokens the user denied for this live session
+    var ways: [String: Engine.Way] = [:]  // per chat, the approval the log already names for this session
     var permits: [String: ApprovalChoice] = [:]  // approved `create_chat` requests, spent by the agent's retry
     var notices: [String] = []  // delivered once, by the same path as message doorbells
     var hookWaiter: Waiter<HookWaitResult>?
@@ -642,6 +643,7 @@ extension Engine {
             sessions[sid]?.joined[ch.info.id] = Joined(readSeq: base, rungSeq: base)
             saveSession(sid)
         }
+        noteWay(sid, ch.info.id)
         return ch
     }
 

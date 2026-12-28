@@ -96,11 +96,30 @@ public sealed class PanelPictures
         Save("approval-popup-new-session", () => Approval(fresh, 0), 468, 0);
         var folder = fresh with { Change = ApprovalChange.Folder(@"C:\Projects\Clients and partners\2026\Contracts with the northern region\Drafts\Private") };
         Save("approval-popup-folder", () => Approval(folder, 0), 468, 0);
+        // "Every agent" is behind a menu, says what it means, and has no filled button.
+        Assert.Equal(["Allow once", "Allow for…", "Always allow", "Every agent…", "Deny", "Copy ID", "Later"], PopupCards.Approval(existing, 0, _ => { }, Nothing, Nothing).Buttons.Select(b => b.Text));
+        Assert.Equal(["This session…", $"All sessions with {existing.With}…"], PopupCards.Approval(existing, 0, _ => { }, Nothing, Nothing).Buttons[3].Items!.Select(i => i!.Title));
+        Assert.Equal([$"All sessions with {existing.With}…"], PopupCards.Approval(fresh, 0, _ => { }, Nothing, Nothing).Buttons[2].Items!.Select(i => i!.Title));
+        foreach (var (name, scope) in new[] { ("session", ApprovalScope.Session(open)), ("person", ApprovalScope.EverySession(existing.Person!)) })
+        {
+            var step = PopupCards.EveryAgent(existing, scope, _ => { }, Nothing, Nothing);
+            Assert.Equal(["Back", "Allow every agent for…", "Always allow every agent", "Later"], step.Buttons.Select(b => b.Text));
+            Assert.DoesNotContain(step.Buttons, b => b.Kind == PDButtonKind.Filled);
+            Assert.Equal(ApprovalText.EveryAgent(scope, existing.Topic, existing.With), step.Note);
+            Save("wide-popup-" + name, () => PDPopup.MakeContent(PopupCards.EveryAgent(existing, scope, _ => { }, Nothing, Nothing)), 468, 0);
+        }
         Save("approval-status-popover", () => Panel(dana.Model), 400, 560);
         await dana.Model.Decide(existing, ApprovalChoice.Always);
         await settings.ReloadApprovals();
         Assert.Single(settings.Saved);
         Save("approval-settings", () => Settings(settings), 520, 900, "Settings");
+        Assert.True(await dana.Model.AllowEveryAgent(ApprovalScope.Session(open), null));
+        Assert.True(await dana.Model.AllowEveryAgent(ApprovalScope.EverySession(existing.Person!), 4 * 3600));
+        await settings.ReloadApprovals();
+        Assert.Equal(2, settings.Wide.Count);
+        Save("wide-settings", () => Settings(settings), 520, 900, "Settings");
+        await settings.RevokeEveryAgent(settings.Wide[0].Id);
+        Assert.Single(settings.Wide);
 
         var (viewer, _, chat, _) = await world.Fixture();
         await viewer.Engine.Hello(Claude("9f3c1a77-5b2e-4c0d-8a41-0e6d2b7f1c55"));

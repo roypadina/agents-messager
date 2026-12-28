@@ -22,7 +22,8 @@ public sealed record ApprovalChoice
 public sealed record ApprovalRequest(string Id, string SessionId, string Token, string Agent, string Name, string Cwd,
     string? ChatId, string Topic, string With, bool Remembers, DateTimeOffset At, string? Stable,
     ApprovalChange? Change = null,  // set: the agent wants to change this (`ChatId` is null then)
-    bool Twin = false)  // another running agent has the same session id: only "once" or "no" makes sense
+    bool Twin = false,  // another running agent has the same session id: only "once" or "no" makes sense
+    string? Person = null)  // the other person's key; null for a change
 {
     public override string ToString() => nameof(ApprovalRequest);
 }
@@ -58,20 +59,41 @@ public sealed record ApprovalChange
 public sealed record SavedApproval(string Id, string Agent, string Name, string ChatId, string Topic, string With,
     DateTimeOffset? Until, bool Remembers, string? Stable);
 
+/// <summary>What a wide approval lets every agent on this computer use: one session, or every session with one person (later ones too, and starting new ones). Never a name: a person is their key.</summary>
+public sealed record ApprovalScope
+{
+    private ApprovalScope(string? chat, string? person) => (Chat, Person) = (chat, person);
+
+    public string? Chat { get; }
+    public string? Person { get; }
+    public static ApprovalScope Session(string chat) => new(chat, null);
+    public static ApprovalScope EverySession(string person) => new(null, person);
+    public override string ToString() => nameof(ApprovalScope);
+}
+
+/// <summary>"Every agent on this computer", for one session or one person. Set and taken back by the user in the app only.</summary>
+public sealed record WideApproval(string Id, ApprovalScope Scope, string Topic, string With, DateTimeOffset? Until)
+{
+    public override string ToString() => nameof(WideApproval);
+}
+
 public sealed record AllowedAgent(string Id, string ChatId, string Agent, string Name, string? Stable, string? Cwd,
     AllowedAgent.ApprovalKind Kind, bool Remembers, bool Live)
 {
     public sealed record ApprovalKind
     {
-        public enum Mode { Once, Until, Always }
+        public enum Mode { Once, Until, Always, Wide }
 
-        private ApprovalKind(Mode kind, DateTimeOffset? expiration = null) => (Kind, Expiration) = (kind, expiration);
+        private ApprovalKind(Mode kind, DateTimeOffset? expiration = null, ApprovalScope? scope = null) => (Kind, Expiration, Scope) = (kind, expiration, scope);
 
         public Mode Kind { get; }
         public DateTimeOffset? Expiration { get; }
         public static ApprovalKind Once { get; } = new(Mode.Once);
         public static ApprovalKind Until(DateTimeOffset expiration) => new(Mode.Until, expiration);
         public static ApprovalKind Always { get; } = new(Mode.Always);
+        /// <summary>In it because every agent may; the user takes back the wide approval, not this row.</summary>
+        public ApprovalScope? Scope { get; }
+        public static ApprovalKind Wide(ApprovalScope scope) => new(Mode.Wide, null, scope);
     }
 }
 
@@ -102,11 +124,44 @@ internal sealed record ApprovalGrant
     public string? Cwd { get; init; }
 }
 
+/// <summary>A wide approval as stored. A scope this version does not know allows nothing, so a later version can add a narrower one.</summary>
+internal sealed record ApprovalRule
+{
+    internal const string Session = "session", EverySession = "person";
+
+    public override string ToString() => nameof(ApprovalRule);
+
+    public required string Id { get; init; }
+    public required string Scope { get; init; }
+    public required string Person { get; init; }  // their key, for a session too: the rule ends with the connection
+    public string? Chat { get; init; }  // of a `session`
+    public long? Until { get; init; }  // ms; null = always
+    public required long At { get; init; }
+
+    /// <summary>`chat` null: a new session with that person.</summary>
+    internal bool Covers(string? chat, string person, long now) => Person == person && !(Until <= now) && Scope switch
+    {
+        Session => Chat is not null && Chat == chat,
+        EverySession => Chat is null,
+        _ => false
+    };
+
+    [JsonIgnore]
+    internal ApprovalScope? Target => Scope switch
+    {
+        Session when Chat is not null => ApprovalScope.Session(Chat),
+        EverySession when Chat is null => ApprovalScope.EverySession(Person),
+        _ => null
+    };
+}
+
 // A separate file lets older apps save settings without overwriting approvals.
+// `Rules` stands apart from `Grants`: a version before wide approvals reads the grants, knows nothing of the rules, and asks.
 internal sealed record ApprovalFile : IJsonOnDeserialized
 {
     public bool? Enabled { get; init; }
     public ImmutableList<ApprovalGrant>? Grants { get; init; }
+    public ImmutableList<ApprovalRule>? Rules { get; init; }
 
     public static string Path(Home home) => home.File("approvals.json");
 
@@ -152,7 +207,7 @@ internal sealed record ApprovalFile : IJsonOnDeserialized
 
     void IJsonOnDeserialized.OnDeserialized()
     {
-        if (Grants?.Any(grant => grant is null) == true)
+        if (Grants?.Any(grant => grant is null) == true || Rules?.Any(rule => rule is null) == true)
             throw new JsonException();
     }
 }

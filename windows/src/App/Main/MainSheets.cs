@@ -99,6 +99,23 @@ internal static class MainSheets
             PDGlyph.Edit, V(6, field, hint), Cancel(close, "Keep the topic (Esc)"), save);
     }
 
+    /// <summary>One sentence that says what it means, and for how long. Nothing is saved before "Allow every agent".</summary>
+    public static FrameworkElement EveryAgent(AppModel model, ApprovalScope scope, Action close, Action? error = null)
+    {
+        var chat = scope.Chat is { } id ? model.Chat(id) : null;
+        var with = chat is not null ? model.Who(chat) : model.Connections.FirstOrDefault(c => c.Key == scope.Person) is { } c ? c.Alias.Length == 0 ? c.Name : c.Alias : "";
+        double seconds = ApprovalText.Durations[0].Seconds;  // the shortest; 0 = always
+        var time = new PDPicker<double>("How long", ApprovalText.Durations.Select(d => (d.Seconds, d.Label)).Append((0, "Always")), seconds, s => seconds = s);
+        var allow = Submit("Allow every agent", "You can turn it off again at any time", async () =>
+        {
+            if (await model.AllowEveryAgent(scope, seconds == 0 ? null : seconds)) return true;
+            error?.Invoke();
+            return false;
+        }, close, kind: PDButtonKind.Tinted);
+        return QuestionSheet("Allow every agent on this PC?", ApprovalText.EveryAgent(scope, chat?.TopicName ?? chat?.Title ?? "", with),
+            PDGlyph.Shield, time, Cancel(close, "Change nothing (Esc)"), allow);
+    }
+
     public static FrameworkElement RenameConnection(AppModel model, Connection person, Action close)
     {
         var field = Field("Name", person.Alias);
@@ -113,7 +130,7 @@ internal static class MainSheets
 
     private static PDButton Cancel(Action close, string tip) => new PDButton("Cancel", close, tip).Cancel();
 
-    private static PDButton Submit(string label, string tip, Func<Task<bool>> save, Action close, Action? update = null)
+    private static PDButton Submit(string label, string tip, Func<Task<bool>> save, Action close, Action? update = null, PDButtonKind kind = PDButtonKind.Filled)
     {
         PDButton button = null!;
         var saving = false;
@@ -129,8 +146,8 @@ internal static class MainSheets
                 button.IsEnabled = true;
                 update?.Invoke();
             }
-        }, tip, PDButtonKind.Filled).Default();
-        return button;
+        }, tip, kind);
+        return kind == PDButtonKind.Filled ? button.Default() : button;  // Enter answers only a filled one
     }
 }
 

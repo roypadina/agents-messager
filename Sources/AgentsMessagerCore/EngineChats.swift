@@ -171,6 +171,7 @@ extension Engine {
         try append(Rec(t: "chat", at: nowMs, chat: Chat(info: info, with: c.key, state: .open, firstFrom: nil, createdAt: nowMs)))
         if let permit { apply(permit, sid, chat: info.id) }
         sessions[sid]?.joined[info.id] = Joined()
+        noteWay(sid, info.id)
         return CreateResult(chatId: info.id, sent: try post(chat: info.id, text: text ?? "", agent: agent, session: sid))
     }
 }
