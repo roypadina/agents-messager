@@ -13,6 +13,7 @@ struct StatusPanelView: View {
     var addConnection: () -> Void = {}
     var openSettings: () -> Void = {}
     var reviewApprovals: () -> Void = {}
+    var reviewFiles: () -> Void = {}
     var quit: () -> Void = {}
     var inAppUpdates = Updates.feedConfigured  // screenshots show the release build's Check for Updates button
     var startExpanded = Set<String>()  // screenshots: chats whose allowed agents are open
@@ -25,10 +26,11 @@ struct StatusPanelView: View {
         return model.chatOverviews.filter { $0.state != .closed }.sorted { (rank($0), -($0.lastMessageAt ?? 0)) < (rank($1), -($1.lastMessageAt ?? 0)) }
     }
     /// The popover's one filled button: the update's, else on the first thing that waits for the user, else Open Messager.
-    private enum Next: Equatable { case update, approvals, pairing(String), alerts, chat(String), none }
+    private enum Next: Equatable { case update, approvals, files, pairing(String), alerts, chat(String), none }
     private var next: Next {
         if model.compat.updateRequired { return .update }
         if !model.approvals.isEmpty { return .approvals }
+        if !model.askedFiles.isEmpty { return .files }
         if let p = model.pairings.first(where: \.needsYou) { return .pairing(p.id) }
         if !model.alerts.isEmpty { return .alerts }
         return rows.first { Look.role($0.state, active: $0.active, waiting: $0.waiting) == .turn }.map { .chat($0.chatId) } ?? .none
@@ -82,6 +84,12 @@ struct StatusPanelView: View {
             item(n == 1 ? "An agent needs your approval" : "\(n) agents need your approval", .turn, Look.approval, place: names.joined(separator: ", ") + (n > 3 ? " +\(n - 3) more" : ""),
                  pill: PDPill("Needs you", symbol: "hand.raised", role: .turn), .approvals, step: "Allow it, or deny it",
                  PDAction("Review…", symbol: "hand.raised.fill", tip: "Show the pop-up again and decide") { reviewApprovals() })
+        }
+        if !model.askedFiles.isEmpty {
+            let q = model.askedFiles, n = q.reduce(0) { $0 + $1.items.count }
+            item(n == 1 ? "A file waits for you" : "\(n) files wait for you", .turn, Look.file, place: q.prefix(3).map { ($0.use == .send ? "to " : "from ") + plain($0.with) }.joined(separator: ", ") + (q.count > 3 ? " +\(q.count - 3) more" : ""),
+                 pill: PDPill("Needs you", symbol: "hand.raised", role: .turn), .files, step: "Send or save, or say no",
+                 PDAction("Review…", symbol: "doc.fill", tip: "Show the pop-up again and decide") { reviewFiles() })
         }
         ForEach(model.pairings.filter(\.needsYou), id: \.id) { p in
             let open = { openTab(.connections); model.review(p) }

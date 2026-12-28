@@ -524,6 +524,7 @@ extension Engine {
                               pairUntil: nowMs + Self.dayMs)
         try append(Rec(t: "conn", at: nowMs, conn: conn))
         dropRules(of: pr.peerKey)  // a new pairing starts without the old one's wide approvals
+        dropFileRules(of: pr.peerKey)
         dropChanges(where: ApprovalChange.connection(pr.peerKey).contains)
         try append(Rec(t: "pairing-del", at: nowMs, id: id))
         connectedPairings[id] = conn.alias

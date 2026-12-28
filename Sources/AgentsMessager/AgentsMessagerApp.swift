@@ -26,6 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var popupPanel: PopupPanel?
     private var cardPanel: CardPanel?
     private var approvalPanel: ApprovalPanel?
+    private var filePanel: FilePanel?
     private var pendingInvite: String?
     private var jumpKeyMonitor: Any?
 
@@ -47,7 +48,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         e.keyCode == 125 && e.modifierFlags.intersection([.command, .shift, .option, .control]) == .command && !(firstResponder is NSText)
     }
 
+    func applicationWillTerminate(_ notification: Notification) { FileLook.shared.clear() }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
+        FileLook.shared.clear()  // what a crash left
         // The guide: read while launching (the system started this launch as a login item), and before Runtime.start makes the identity.
         let quietLaunch = GuideLauncher.launchedAtLogin
         let existingInstall = Self.ranBefore(Home.current)
@@ -80,7 +84,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         popup.seconds = { AppSettings.load(home: home).popup }
         let cards = CardPanel(model: model)
         let approvalCards = ApprovalPanel(model: model)
-        model.objectWillChange.sink { _ in DispatchQueue.main.async { cards.update(); approvalCards.update() } }.store(in: &bag)
+        model.objectWillChange.sink { [weak self] _ in DispatchQueue.main.async { cards.update(); approvalCards.update(); self?.filePanel?.update() } }.store(in: &bag)
         popup.objectWillChange.sink { _ in DispatchQueue.main.async { panel.update() } }.store(in: &bag)
         await runtime.engine.setObservers(
             onChange: { Task { @MainActor in await model.refresh() } },
@@ -99,12 +103,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             Task { await settingsModel.runAutoSetup(existingInstall: existingInstall) }
         }
         let item = StatusItem(model: model)
-        GuideApp.isBusyHook = { [weak self] in self?.nameWindow?.isShowing == true || self?.cardPanel?.isShowing == true || self?.approvalPanel?.isShowing == true || self?.popupPanel?.isShowing == true }
+        GuideApp.isBusyHook = { [weak self] in self?.nameWindow?.isShowing == true || self?.cardPanel?.isShowing == true || self?.approvalPanel?.isShowing == true || self?.filePanel?.isShowing == true || self?.popupPanel?.isShowing == true }
         item.open = { main.show(tab: $0) }
         item.openSettings = { settings.show() }
         AccessoryWindows.shared.willShow = { [weak item] in item?.closePopover() }
         item.addConnection = { main.show(tab: .connections); model.addConnection() }
         popup.onOpen = { id in model.select(chat: id); main.show(tab: .chats) }
+        filePanel = FilePanel(model: model, openChat: { id in model.select(chat: id); main.show(tab: .chats) })
         mainWindow = main; settingsWindow = settings; statusItem = item
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { _ in
             runtime.relay.reconnectNow()

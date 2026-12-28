@@ -7,12 +7,14 @@ import AgentsMessagerCore
 public final class FakeRelay: @unchecked Sendable {
     private struct Token { var uses: Int?; var exp: Int64? }
     fileprivate struct Msg { var id: Int; var ts: Int64; var body: String; var tok: String }
+    public struct File { public var tok: String, bytes: Int, count: Int, pieces: [Int: Data] = [:] }
     private final class Box {
         var readHash: String
         var tokens: [String: Token] = [:]
         var msgs: [Msg] = []
         var nextId = 1
         var sockets: [ObjectIdentifier: Transport] = [:]
+        var files: [String: File] = [:]
         init(_ h: String) { readHash = h }
     }
 
@@ -44,6 +46,28 @@ public final class FakeRelay: @unchecked Sendable {
     /// `app` / `proto`: what this client announces on connect.
     public func transport(app: String = agentsMessagerVersion, proto: Int = Proto.current) -> Transport { Transport(self, app: app, proto: proto) }
     public static func hash(_ token: String) -> String { Enc.hex(Data(SHA256.hash(data: Data(token.utf8)))) }
+
+    /// Files: false = a relay from before them. `fileAnswer` can stand in for the relay's answer to one call ("create", "put", "get"; piece).
+    public var takesFiles = true
+    public var fileAnswer: (@Sendable (_ call: String, _ id: String, _ n: Int) -> FileAnswer?)?
+    public private(set) var fileCalls: [String] = []
+    public func files(box: String) -> [String: File] { lock.withLock { boxes[box]?.files ?? [:] } }
+    /// Someone at the relay changes a piece.
+    public func tamper(box: String, id: String, n: Int, _ d: Data) { lock.withLock { boxes[box]?.files[id]?.pieces[n] = d } }
+
+    private func file(_ call: String, box: String, id: String, n: Int = 0, token: String?, _ f: (Box, String?) -> FileAnswer) -> FileAnswer {
+        if let a = fileAnswer?(call, id, n) { return a }
+        return lock.withLock {
+            fileCalls.append(call)
+            if _failPosts { return .retry("fake offline") }
+            guard takesFiles else { return .no(404, "not found") }
+            guard let b = boxes[box] else { return .no(403, "forbidden") }
+            guard let token else { return f(b, nil) }
+            let h = FakeRelay.hash(token)
+            guard let t = b.tokens[h], t.uses == nil else { return .no(403, "forbidden") }
+            return f(b, h)
+        }
+    }
 
     /// Waiting (un-acked) bodies of a box, for assertions.
     public func waiting(box: String) -> [String] { lock.withLock { boxes[box]?.msgs.map(\.body) ?? [] } }
@@ -103,6 +127,26 @@ public final class FakeRelay: @unchecked Sendable {
             }
             return relay.post(box: box, token: token, body: body)
         }
+
+        public func fileCreate(relayOrigin: URL, box: String, token: String, id: String, bytes: Int, pieces: Int) async -> FileAnswer {
+            relay.file("create", box: box, id: id, token: token) { b, h in
+                if let f = b.files[id] { return f.tok == h && f.bytes == bytes && f.count == pieces ? .ok(Data()) : .no(409, "exists") }
+                b.files[id] = File(tok: h!, bytes: bytes, count: pieces)
+                return .ok(Data())
+            }
+        }
+        public func filePut(relayOrigin: URL, box: String, token: String, id: String, n: Int, data: Data) async -> FileAnswer {
+            relay.file("put", box: box, id: id, n: n, token: token) { b, h in
+                guard let f = b.files[id], f.tok == h else { return .no(404, "not found") }
+                let full = FileSeal.piece + 16
+                guard n < f.count, data.count == (n < f.count - 1 ? full : f.bytes - (f.count - 1) * full) else { return .no(400, "bad-args") }
+                if f.pieces[n] == nil { b.files[id]!.pieces[n] = data }
+                return .ok(Data())
+            }
+        }
+        public func fileTakeBack(relayOrigin: URL, box: String, token: String, id: String) async { _ = relay.file("back", box: box, id: id, token: token) { b, h in if b.files[id]?.tok == h { b.files[id] = nil }; return .ok(Data()) } }
+        public func fileGet(id: String, n: Int) async -> FileAnswer { relay.file("get", box: self.box ?? "", id: id, n: n, token: nil) { b, _ in b.files[id]?.pieces[n].map { .ok($0) } ?? .no(404, "not found") } }
+        public func fileDelete(id: String) async { _ = relay.file("delete", box: self.box ?? "", id: id, token: nil) { b, _ in b.files[id] = nil; return .ok(Data()) } }
 
         public func stop() {
             let (b, f): (String?, AsyncStream<RelayMessage>.Continuation?) = lock.withLock {

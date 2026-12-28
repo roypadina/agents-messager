@@ -115,15 +115,22 @@ public final class MCPServer {
 
     private func callTool(_ name: String, _ args: [String: Any], meta: [String: Any]?) -> (String, Bool) {
         let info = currentSession(meta)
+        var args = args
+        let home = Home(url: URL(fileURLWithPath: socketPath).deletingLastPathComponent())
+        if Ops.byTool[name]?.args.contains(where: { $0.kind == .paths }) == true {  // this process reads the files, with what it may read; the app gets copies
+            do { args = try FileStage.copyAll(args, cwd: cwd, home: home) } catch { return ("agents-messager: \(error)", true) }
+        }
         var failure = "agents-messager: the request failed."
         // One reconnect: the app may have restarted since the last call. (A send whose answer was lost could repeat.)
-        for _ in 0..<2 {
+        for n in 0..<2 {
             do {
                 let r = try ensure(info).request(["op": "tool", "name": name, "args": args])
+                if r["ok"] as? Bool != true, n == 0 { FileStage.discard(args, home: home) }  // not understood; after an answer of the op the app has tidied up
                 if r["ok"] as? Bool == true { return (r["text"] as? String ?? "", r["isError"] as? Bool ?? false) }
                 return ("agents-messager: " + (r["message"] as? String ?? "request refused"), true)
             } catch AgentSocketError.notRunning {
                 drop()
+                if n == 0 { FileStage.discard(args, home: home) }  // the second time: the app may have taken them before it went
                 return (Self.notRunning, true)
             } catch {
                 drop()

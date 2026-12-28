@@ -151,7 +151,7 @@ extension Engine {
 
     func isExcluded(_ cwd: String) -> Bool {
         let c = Self.canon(cwd)  // whole path components: ~/work-x is not inside ~/work
-        return excluded.contains { c == $0 || c.hasPrefix($0 + "/") }
+        return excluded.contains { c == $0 || c.hasPrefix($0.hasSuffix("/") ? $0 : $0 + "/") }  // "/" itself ends in one
     }
 
     /// Live sessions the app may ask to join a chat (excluded folders left out), and who joined a chat.
@@ -566,6 +566,7 @@ extension Engine {
 
     /// Notice for every session joined to a chat that just closed; waiting reads end.
     func ended(_ ch: Chat) {
+        dropFiles(chat: ch.info.id)
         let text = Doorbell.ended(byMe: ch.closedByMe, chat: ch.info.id)
         for sid in Array(sessions.keys) {
             guard sessions[sid]?.joined[ch.info.id] != nil else { continue }
@@ -637,6 +638,7 @@ extension Engine {
         if ch.state == .request {
             ch.state = .open
             try append(Rec(t: "chat", at: nowMs, chat: ch))
+            filesArrived(ch.info.id)  // a standing yes counts from now on
         }
         if sessions[sid]?.joined[ch.info.id] == nil {
             let base = ch.messages.dropLast(50).last?.seq ?? 0

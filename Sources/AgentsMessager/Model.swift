@@ -60,6 +60,14 @@ final class AppModel: ObservableObject {
     @Published private(set) var approvals: [ApprovalRequest] = []  // agents waiting for the user (the optional approval setting)
     @Published private(set) var approvalsOn = false  // the optional approval setting: the allowed-agents list exists only while it is on
     @Published private(set) var wide: [WideApproval] = []  // every agent on this Mac: per session or per person
+    @Published private(set) var fileQuestions: [FileQuestion] = []  // files that wait for the user's yes, both ways
+    @Published private(set) var fileUploads: [FileUpload] = []
+    @Published private(set) var fileProgress: [String: FileProgress] = [:]
+    @Published private(set) var fileAllowances: [FileAllowance] = []
+    @Published private(set) var fileSettings = (send: true, take: true, folder: URL(fileURLWithPath: "/"))
+    @Published private(set) var ownComputers = Set<String>()
+    @Published private(set) var hiddenFiles = Set<String>()  // pop-up closed with Later: still "needs you"
+    @Published var allowing: AllowTarget?  // the sheet with messages, sending and saving
     @Published var widening: ApprovalScope?  // the sheet that says what it means, before it is saved
     @Published private(set) var allowed: [AllowedAgent] = []  // agent sessions the user approved, for every open session
     @Published var renaming: String?  // chat id whose shared topic the user is renaming (the sheet in the session view)
@@ -121,6 +129,17 @@ final class AppModel: ObservableObject {
         approvalsOn = await engine.approvalsEnabled
         allowed = await engine.allowedAgents()
         wide = await engine.wideApprovals()
+        fileQuestions = await engine.fileQuestions()
+        hiddenFiles.formIntersection(fileQuestions.map(\.id))
+        fileUploads = await engine.fileUploads()
+        fileProgress = await engine.fileProgress()
+        fileAllowances = await engine.fileAllowances()
+        let failed = await engine.takeFileFailures()
+        if !failed.isEmpty { error = ([error].compactMap { $0 } + failed.map { plain($0) }).joined(separator: "\n") }
+        fileSettings = await engine.fileSettings()
+        var own = Set<String>()
+        for c in connections where await engine.isOwnComputer(c.key) { own.insert(c.key) }
+        ownComputers = own
         await approvalsChanged()
         hiddenApprovals.formIntersection(approvals.map(\.id))
         compat = await engine.compat()
@@ -150,9 +169,9 @@ final class AppModel: ObservableObject {
 
     /// Chats waiting for the user: a request nobody answered, or messages not seen yet in a chat that is still going.
     var attention: [Chat] { chats.filter { $0.state != .closed && ($0.state == .request || unread($0) > 0) } }
-    var attentionCount: Int { attention.count + pairings.filter(\.needsYou).count + alerts.count + approvals.count }
+    var attentionCount: Int { attention.count + pairings.filter(\.needsYou).count + alerts.count + approvals.count + askedFiles.count }
     /// Something waits for the user: a code to compare or a warning to dismiss (the menu-bar "needs you" mark).
-    var needsYou: Bool { pairings.contains(where: \.needsYou) || !alerts.isEmpty || !approvals.isEmpty || compat.updateRequired }
+    var needsYou: Bool { pairings.contains(where: \.needsYou) || !alerts.isEmpty || !approvals.isEmpty || !askedFiles.isEmpty || compat.updateRequired }
 
     /// Nothing waits for the user, so a support card is not a bother: no code, alert, request, message no agent has seen, or version problem.
     var calmForSupport: Bool {
@@ -360,6 +379,53 @@ final class AppModel: ObservableObject {
     func decide(_ r: ApprovalRequest, _ choice: ApprovalChoice) async {
         do { try await engine.decideApproval(id: r.id, choice) } catch { self.error = errorText(error) }
         await refresh()
+    }
+
+    // MARK: Files
+
+    /// Questions for the pop-up and the menu bar. What the user sends has its own sheet.
+    var askedFiles: [FileQuestion] { fileQuestions.filter { $0.use == .save || $0.name != nil } }
+    /// One pop-up at a time: an agent that asks for a session comes first.
+    var fileCard: FileQuestion? { approvalCard != nil || reviewed != nil ? nil : askedFiles.first { !hiddenFiles.contains($0.id) } }
+    @Published var reviewingFiles: String?  // a question with more files than the pop-up can show
+    var reviewed: FileQuestion? { askedFiles.first { $0.id == reviewingFiles } }
+    var ownSend: FileQuestion? { fileQuestions.first { $0.use == .send && $0.name == nil } }
+    func hideFiles(_ id: String) { hiddenFiles.insert(id) }
+    func reviewFiles() { hiddenFiles = []; reviewingFiles = nil }
+    func takesFiles(_ person: String) -> Bool { (connections.first { $0.key == person }?.fc ?? 0) > 0 }
+    func fileAllowance(_ use: FileUse, chat: String?, person: String) -> FileAllowance? { fileAllowances.first { $0.what == use && $0.chat == chat && $0.person == person } }
+
+    private func trying(_ f: () async throws -> Void) async -> Bool {
+        do { try await f() } catch { self.error = errorText(error); await refresh(); return false }
+        await refresh()
+        return true
+    }
+    func answer(_ q: FileQuestion, _ yes: Bool) async {
+        reviewingFiles = nil  // it can come back with a reason: then as a pop-up again
+        _ = await trying {
+            if q.use == .send { try await engine.answerSend(id: q.id, yes: yes) }
+            else if let m = q.message { let ids = q.items.map(\.id); if yes { try await engine.saveFiles(chat: q.chat, message: m, ids: ids) } else { try await engine.refuseFiles(chat: q.chat, message: m, ids: ids) } }
+        }
+    }
+    func saveFile(chat: String, message: String, file: String) async { _ = await trying { try await engine.saveFiles(chat: chat, message: message, ids: [file]) } }
+    func refuseFile(chat: String, message: String, file: String) async { _ = await trying { try await engine.refuseFiles(chat: chat, message: message, ids: [file]) } }
+    @discardableResult
+    func allowFiles(_ use: FileUse, chat: String?, person: String, for seconds: TimeInterval?) async -> Bool { await trying { try await engine.allowFiles(use, chat: chat, person: person, for: seconds) } }
+    func revokeFiles(_ id: String) async { _ = await trying { try await engine.revokeFiles(id: id) } }
+    @discardableResult
+    func setOwnComputer(_ person: String, _ on: Bool) async -> Bool { await trying { try await engine.setOwnComputer(person, on) } }
+    func cancelUpload(_ id: String) async { await engine.cancelSend(id: id); await refresh() }
+
+    /// Dropped or picked by the user: copied, then the sheet asks once.
+    func sendFiles(_ urls: [URL], chat: String) async {
+        guard let ch = self.chat(chat), let c = connection(for: ch), !urls.isEmpty else { return }
+        if let old = ownSend { await engine.cancelSend(id: old.id) }
+        let home = home
+        _ = await trying {
+            guard takesFiles(c.key) else { throw AMError("\(plain(Engine.who(c)))'s app cannot take files yet. They need a newer Agents Messager, or switched files off. Nothing was sent.") }
+            let copies = try await Task.detached { try Engine.copyToSend(urls.map(\.path), home: home) }.value
+            _ = try await engine.sendFiles(chat: chat, copies: copies)
+        }
     }
 
     // MARK: Log
@@ -578,6 +644,9 @@ final class SettingsModel: ObservableObject {
     @Published var approveAgents = false
     @Published var saved: [SavedApproval] = []
     @Published var wide: [WideApproval] = []
+    @Published private(set) var files = (send: true, take: true, folder: URL(fileURLWithPath: "/"))
+    @Published private(set) var ownFolder = false
+    @Published private(set) var allowances: [FileAllowance] = []
     @Published var setupOutput: String?
     @Published var settingUp = false
     /// First launch: what was set up by itself, shown in the first-run window.
@@ -602,6 +671,17 @@ final class SettingsModel: ObservableObject {
         approveAgents = await engine.approvalsEnabled
         saved = await engine.savedApprovals()
         wide = await engine.wideApprovals()
+        files = await engine.fileSettings()
+        allowances = await engine.fileAllowances()
+        ownFolder = AppSettings.load(home: home).filesFolder != nil
+    }
+    func setFiles(send: Bool? = nil, take: Bool? = nil, folder: String? = nil) async {
+        do { try await engine.setFileSettings(send: send, take: take, folder: folder) } catch { message = errorText(error) }
+        await reloadApprovals()
+    }
+    func revokeFiles(_ id: String) async {
+        do { try await engine.revokeFiles(id: id) } catch { message = errorText(error) }
+        await reloadApprovals()
     }
     func setApproveAgents(_ on: Bool) async {
         do { try await engine.setApprovalGate(on) } catch { message = errorText(error) }

@@ -83,7 +83,16 @@ unless there is a good line for the last column.
 | `chats.clear` | asks | It deletes messages, also of an ended session. `--all` needs every session. |
 | `send` | asks | It writes in your name. |
 | `read` | asks | It gives the messages. |
+| `files.send` | asks | It is in a session. After that the files themselves have a question of their own, also while approvals are off: see below. |
+| `files.list` | asks | It shows names of files and where you saved them. |
+| `files.cancel` | free | It only stops files this agent is sending itself. |
 | `join-prompt` | asks | It is the way into the session. |
 | `audit` | free | Who changed what and when. No messages, private names or instructions. |
+
+**Files.** No approval of an agent says anything about files. Files that leave and files that arrive have switches of their own, and they ask from
+the start, also while approvals are off: once, for one session or for one person, for a time or until you take it back. Files that look like
+keys or passwords ask every time. No op answers such a question, and none changes these switches. As with approvals, what you allowed is kept in
+files of your user (`file-rules.json`, `settings.json`, `log.jsonl`): an agent that may write any file of yours can change them, and could just as
+well read your files itself. The questions stop an agent that was talked into something, not a program that attacks your account.
 
 Blocking a connection asks only when it is not blocked yet, unblocking only when it is blocked. Removing one always asks.

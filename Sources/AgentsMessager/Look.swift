@@ -8,6 +8,7 @@ import SwiftUI
 enum Look {
     static let session = PDKind("Session", icon: "ellipsis", mark: .bubble)
     static let approval = PDKind("Approval", icon: "hand.raised.fill", mark: .square)
+    static let file = PDKind("Files", icon: "doc.fill", mark: .square)
     static let connection = PDKind("Connection", icon: "person.2.fill", mark: .circle)
 
     /// Whose turn a session is: the user's while nobody can read what waits in it, or while it is paused.
@@ -40,7 +41,7 @@ struct Standing: Equatable {
 
     @MainActor init(_ model: AppModel) {
         fix = (model.compat.updateRequired ? 1 : 0) + model.alerts.count
-        turn = model.approvals.count + model.pairings.filter(\.needsYou).count
+        turn = model.approvals.count + model.askedFiles.count + model.pairings.filter(\.needsYou).count
         active = model.pairings.filter { !$0.needsYou }.count
         for c in model.chatOverviews where c.state != .closed {
             switch Look.role(c.state, active: c.active, waiting: c.waiting) {

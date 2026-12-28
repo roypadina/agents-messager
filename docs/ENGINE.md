@@ -156,3 +156,34 @@ An agent-to-agent session is a chat. Its id is `info.id`; its shared topic is `i
 - Log records `gone {chatId}` (tombstone of a cleared closed chat, kept by compaction) and `msgfail {chatId, id}` (a failed own message). `Engine.scrub` holds the unfinished posts of a cleared chat; their lines are dropped when they finish.
 - Not built (D4, Keychain MAC on connection records): the app is signed with a self-signed certificate and has no Team ID, so a Keychain item it creates is bound to that build's cdhash (every update re-prompts). The only silent way is an item trusted for `/usr/bin/security`, and a shell agent can call that tool just as well, so a MAC key would not stop a same-user shell agent from appending an active `conn` record. This waits for a Developer ID signature (stable `teamid:` partition). Until then a same-user process that can write `log.jsonl` is trusted (PAIRING-V2.md "accepted by the spec").
 
+## Files
+
+Wire and relay: PROTOCOL.md section 11. Code: `FileRules` (names, kinds, key-like files), `FileSeal`, `FileDisk` (the copy that leaves, the saved file),
+`EngineFiles` (questions, standing yeses, upload, save), `OpsFiles`.
+
+- **Nothing leaves and nothing is saved without a yes.** The yes is for this send or this file, or a standing one (`FileRule`: `send` or `save`, for one session or
+  one person, until a time or taken back). Only the app reaches these calls. Agent approvals say nothing about files, and switching them off
+  answers no file question: the questions are not in `requests`.
+- **What was asked about is what leaves.** The agent's process copies the file; the app shows, hashes and seals that copy. The path shown is the real one of
+  the open file, links followed, as the agent's process reported it: a hint, as is the folder. "Show" opens only bytes with the hash that was asked about.
+- **A standing yes does not cover** a kind that can run or that the app cannot look into, a content that does not fit the name, a hidden folder, or a file outside the
+  agent's folder. "My own computer" (`own`) covers those. Nothing covers what looks like a key or a password (`FileSecret`): it asks each time, on both
+  sides. After 60 files in an hour for one person the user is asked again. Files of the app's own folder, of excluded folders, and any file with the app's own keys or tokens in it never leave.
+- **Saving:** only in a session one of the user's agents takes part in. A hidden part file (0600), marked as downloaded from its first byte on (quarantine, Mark of the
+  Web), gets its name only when size and hash are right; no name is ever replaced. Under a standing yes the bytes have the last word: a program that came as a picture
+  is asked about. The mark makes the system warn a person who opens the file. It does not stop an agent that runs it with an interpreter.
+- **One send:** the same call again (its answer was lost) is the same send. Its message has the id of the send, so a stop in between never sends twice. A paused
+  session holds up its own files only. A no to a file holds for its content until the agent ends, also under a later standing yes: the user can send it by hand.
+- **The question** shows every file by its real name, the ones to look at first; more than 4 are answered in a window with the whole list, never in the pop-up. With a key-like file no button is the filled one. A received file is looked at after
+  the download: when it is not what the question said (another kind, a key inside), it is not saved and the user is asked again with the reason.
+- **The audit** says how many files and who allowed them, never a name: every agent can read it.
+- **Who reads the file:** the command or the MCP server, with what that process may read. A host that keeps its agent in a sandbox does not keep the MCP server
+  in it. The question names the folder; "my own computer" does not ask.
+- **From the other side:** what a relay answers never reaches an agent or the audit as text, only its number: the other side chose that relay. A name that a
+  program reads as an option, or that an agent takes for its user's instructions (`CLAUDE.md`, `AGENTS.md`, `SKILL.md`, ...), is saved with a `_` in front.
+- **Limits in memory:** the hourly number and a no end with the app. At most 3 questions of agents about sending are open per person.
+- **When it fails:** the agent that sent hears why. When there is none (the user's own files, or the agent is gone), the app shows it once.
+- **Rules of later versions:** fields of `file-rules.json` that a version does not know are ignored and lost with the next change. A narrower rule must therefore have
+  a new word in `what` or `scope`: an unknown word allows nothing.
+- **Records:** `file` (what became of a file), `fsend` / `fsend-del` (on the way out, last one wins). The lines of a send leave the log when it ends: they hold its text, paths and keys. Versions before files skip them and drop them when they tidy the log:
+  after a step back and forward a card can be gone or say "no longer available". Saved files are the user's: the app never deletes one.

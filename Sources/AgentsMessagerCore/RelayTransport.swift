@@ -19,6 +19,15 @@ public enum PostResult: Sendable, Equatable {
     case retry(String)
 }
 
+/// The relay's answer about a file (PROTOCOL.md section 11).
+public enum FileAnswer: Sendable, Equatable {
+    case ok(Data)
+    /// It will not work by trying again: the status and the relay's word. 404 to `fileCreate` = a relay from before files.
+    case no(Int, String)
+    /// Network error, 429, 5xx.
+    case retry(String)
+}
+
 /// The engine's view of the relay. Real = `RelayClient`; tests use `FakeRelay` transports.
 public protocol RelayTransport: AnyObject, Sendable {
     /// true = connected, false = disconnected. Set before `start`.
@@ -34,5 +43,12 @@ public protocol RelayTransport: AnyObject, Sendable {
     func revoke(hash: String) async throws
     /// POST to someone's box. `relayOrigin` is used for scheme, host and port only.
     func post(relayOrigin: URL, box: String, token: String, body: Data) async -> PostResult
+    /// Files in someone's box, with my send token there.
+    func fileCreate(relayOrigin: URL, box: String, token: String, id: String, bytes: Int, pieces: Int) async -> FileAnswer
+    func filePut(relayOrigin: URL, box: String, token: String, id: String, n: Int, data: Data) async -> FileAnswer
+    func fileTakeBack(relayOrigin: URL, box: String, token: String, id: String) async
+    /// Files in my own box.
+    func fileGet(id: String, n: Int) async -> FileAnswer
+    func fileDelete(id: String) async
     func stop()
 }

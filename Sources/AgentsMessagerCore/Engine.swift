@@ -17,6 +17,8 @@ public struct EngineConfig: Sendable {
     public var proto = Proto.current
     public var minPeerProto = Proto.minPeer
     public var appVersion = agentsMessagerVersion
+    public var filesPerHour = 60  // files one person may get under a standing yes; then the user is asked again
+    public var filesFolder: URL?  // where received files go when Settings names no folder; nil = Downloads
     public init() {}
 }
 
@@ -70,6 +72,7 @@ public actor Engine {
     var rulesUnsaved = false  // the last save failed: the file may still have a rule that ended
     var rules: [ApprovalRule] = []  // the same for every agent on this computer; `approvals.json`
     var requests: [String: ApprovalRequest] = [:]  // waiting for the user; memory only
+    var files = FileWork()  // EngineFiles.swift
     var dormant: [String: Dormant] = [:]  // "adapter|target" -> joins of a session whose process died (item 8); persisted as `dorm` records
     var onChange: (@Sendable () -> Void)?
     var onRequest: (@Sendable (String) -> Void)?
@@ -101,6 +104,8 @@ public actor Engine {
         grants = approvals.grants ?? []
         rules = approvals.rules ?? []
         approvalsDamaged = approvals.damaged
+        files.rules = FileRule.load(home: home)
+        files.settings = AppSettings.load(home: home)
     }
 
     /// `onChange`: any durable change (UI refresh). `onRequest`: an inbound message for a chat no session has joined.
@@ -175,6 +180,7 @@ public actor Engine {
         sendHellos()
         notifyCompatAtStart()
         kickOutbox()
+        startFiles()
     }
 
     /// The unfinished posts of removed chats (their `left` carries the title) leave the log as soon as they are done, also after a restart.
@@ -185,6 +191,7 @@ public actor Engine {
     public func stop() {
         stopped = true
         drainSleep?.cancel()
+        for t in files.sleep.values { t.cancel() }
         transport.stop()  // sessions stay as they are: the app's sockets close next and every waiter sees EOF and reconnects after the restart
     }
 
@@ -194,6 +201,7 @@ public actor Engine {
     func append(_ r: Rec) throws {
         try log.append(r)
         s.apply(r)
+        if r.t.hasPrefix("conn") { dropFileRules() }
         if r.t.hasPrefix("pairing") { wakePairWaiters() }
         if r.t.hasPrefix("conn") { dropRules() }
         onChange?()
@@ -234,11 +242,11 @@ public actor Engine {
         catch {
             // a newer peer's kind this version does not know: still learn its version (it may say this app must be updated)
             if let c = conn, c.state == .active, c.blocked != true, let v = try? JSONDecoder().decode(VersionPeek.self, from: plain), v.pv != nil {
-                _ = noteVersion(v.pv, v.av, v.mpv, ts: v.ts ?? 0, c)
+                _ = noteVersion(v.pv, v.av, v.mpv, fc: v.fc, ts: v.ts ?? 0, c)
             }
             return bad(conn == nil ? "unknown sender" : (error as? AMError).map { "invalid: \($0)" } ?? "invalid", from: env.from)
         }
-        if let c = conn, c.state == .active, c.blocked != true { conn = noteVersion(p.pv, p.av, p.mpv, ts: p.ts, c) }  // every payload says which version sent it
+        if let c = conn, c.state == .active, c.blocked != true { conn = noteVersion(p.pv, p.av, p.mpv, fc: p.fc, ts: p.ts, c) }  // every payload says which version sent it
 
         switch p.kind {
         case .pairRequest, .pairReveal, .pairAccept, .pairReject:  // also from a known key
@@ -281,13 +289,15 @@ public actor Engine {
             if p.kind == .msg { try? sendLeft(Chat(info: ci, with: env.from, state: .closed, createdAt: nowMs), reason: "terminated", to: c) }
             scrubGone()
             return drop(m, "closed chat", from: env.from, id: p.id)
-        } else if p.kind == .left || p.kind == .rename {
+        } else if p.kind == .left || p.kind == .rename || p.kind == .file {
             return drop(m, "unknown chat", from: env.from, id: p.id)
         } else if s.chats.values.filter({ $0.firstFrom == env.from && $0.createdAt > nowMs - 3_600_000 }).count >= config.newChatsPerHour {
             return drop(m, "new-chat cap", from: env.from, id: p.id)
         }
 
         if p.kind == .rename { return chatRenamed(p, existing!, from: env.from, m) }
+
+        if p.kind == .file { return fileAnswered(p, existing!, from: env.from, m) }
 
         if p.kind == .left {
             var ch = existing!
@@ -302,7 +312,7 @@ public actor Engine {
         // 5. brake, 6. log (fsync) -> ack -> push
         let newChat = Chat(info: ci, with: env.from, state: .request, firstFrom: env.from, createdAt: nowMs)
         if existing == nil, (try? append(Rec(t: "chat", at: nowMs, chat: newChat))) == nil { return }
-        let msg = ChatMsg(seq: s.seq + 1, mine: false, agent: p.agent ?? "", text: p.text ?? "", ts: p.ts, id: p.id, session: nil, rc: p.rc)
+        let msg = ChatMsg(seq: s.seq + 1, mine: false, agent: p.agent ?? "", text: p.text ?? "", ts: p.ts, id: p.id, session: nil, rc: p.rc, files: p.files?.map(FileItem.received))
         guard (try? append(Rec(t: "in", at: nowMs, chatId: ci.id, msg: msg, from: env.from))) != nil else { return }
         if noteStamp(ci.id), var ch = s.chats[ci.id], ch.state != .paused {
             ch.state = .paused
@@ -310,6 +320,7 @@ public actor Engine {
         }
         transport.ack(m.id)
         if s.chats[ci.id]?.state != .paused { push(ci.id) }
+        if msg.files != nil { filesCame(ci.id, msg.id) }
     }
 
     /// Check 2 for any kind: ts within the last 14 days and at most 1 day ahead; `(from, id)` not seen.
@@ -348,7 +359,7 @@ public actor Engine {
     /// Builds the post (validated, sealed size checked: a clear error before anything is logged).
     func prepare(_ payload: Payload, to c: Connection) throws -> PostRec {
         var p = payload
-        p.pv = config.proto; p.av = config.appVersion; p.mpv = config.minPeerProto  // every payload says which version sent it (section 10)
+        p.pv = config.proto; p.av = config.appVersion; p.mpv = config.minPeerProto; p.fc = takesFiles  // every payload says which version sent it (section 10)
         do { try p.validate() } catch { throw AMError("invalid message: \(error)") }
         let rec = PostRec(pid: UUID().uuidString, toKey: c.key, box: c.box, relay: c.relay, token: c.sendToken,
                           plaintext: String(decoding: try JSONEncoder().encode(p), as: UTF8.self), at: nowMs)
@@ -378,6 +389,7 @@ public actor Engine {
         resumePairings()
         startMigration()
         kickOutbox()
+        kickFiles()
     }
 
     func drain() async {

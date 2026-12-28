@@ -99,6 +99,7 @@ final class StatusItem: NSObject, NSPopoverDelegate {
             addConnection: { [weak self] in self?.closePopover(); self?.addConnection() },
             openSettings: { [weak self] in self?.closePopover(); self?.openSettings() },
             reviewApprovals: { [weak self] in self?.closePopover(); self?.model.reviewApprovals() },
+            reviewFiles: { [weak self] in self?.closePopover(); self?.model.reviewFiles() },
             quit: { NSApp.terminate(nil) })
         let host = NSHostingController(rootView: view)
         host.sizingOptions = .preferredContentSize

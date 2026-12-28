@@ -10,6 +10,13 @@ strings), pushes them to the owner over a hibernating WebSocket. Contract: `../d
 Starts `wrangler dev --local` on a free port with a temp `--persist-to` dir and small limits
 (`MAX_PER_TOKEN`, `MAX_PER_BOX`, `MAX_PER_MIN` overridable by env/`--var`; defaults 200 / 1000 / 120), then kills it.
 
+## Files
+
+Sealed pieces of files wait in the receiver's mailbox object (`../docs/PROTOCOL.md` section 11). Limits, all changeable with `--var`:
+100 MB waiting per sender (`MAX_FILE_TOKEN`), 200 MB per mailbox (`MAX_FILE_BOX`), 300 pieces a minute (`MAX_FILE_PER_MIN`), and for the whole
+relay 2 GB kept (`MAX_FILE_ALL`), 10,000 pieces a day (`MAX_FILE_PIECES_DAY`) and 500 MB or 1,000 pieces a day per network address (`MAX_FILE_NET`, `MAX_FILE_PIECES_NET`). They sit far below
+Cloudflare's free plan, so files stop long before messages would. A file is gone after 3 days, an unfinished upload after 1 day.
+
 ## Version gate
 
 `MIN_PROTO` / `MIN_APP` (`wrangler.toml` `[vars]`; default `1` / `0` = every released version) are the oldest app the relay

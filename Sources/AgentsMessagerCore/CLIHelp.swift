@@ -62,6 +62,9 @@ enum CLIHelp {
         "status": ["status"],
         "whoami": ["whoami", "--json"],
         "name.set": ["name", "set", "Review bot"],
+        "files.send": ["files", "send", "CHAT_ID", "report.pdf", "--text", "The numbers you asked for."],
+        "files.list": ["files", "list", "CHAT_ID"],
+        "files.cancel": ["files", "cancel", "SEND_ID"],
         "invite.create": ["invite", "create", "--for", "Dana", "--expires", "24"],
         "invite.list": ["invite", "list"],
         "invite.revoke": ["invite", "revoke", "INVITE_ID"],
@@ -124,6 +127,7 @@ enum CLIHelp {
     }
 
     static func positionalUsage(_ a: OpArg) -> String {
+        if a.kind == .paths { return "<path>..." }
         let n = a.kind == .text ? "\(a.name)|-" : a.name
         return a.required ? "<\(n)>" : "[\(n)]"
     }

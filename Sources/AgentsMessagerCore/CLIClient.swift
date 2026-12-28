@@ -99,6 +99,8 @@ extension CLI {
         try await withCheckedThrowingContinuation { c in DispatchQueue.global().async { c.resume(with: Result(catching: f)) } }
     }
 
+    static func home(_ env: [String: String], _ io: CLIIO) -> Home { Home(url: URL(fileURLWithPath: socketPath(env, io)).deletingLastPathComponent()) }
+
     static func socketPath(_ env: [String: String], _ io: CLIIO) -> String {
         io.socket ?? Home.current(env: env).url.appendingPathComponent("agent.sock").path
     }
@@ -117,12 +119,16 @@ extension CLI {
                 values[a.name] = s
             }
             let (info, anc) = CLISession.resolve(args: (g.session, g.agent), env: env, cwd: cwd, ancestors: io.ancestors())
+            if op.args.contains(where: { $0.kind == .paths }) {  // this process reads the files, with what it may read; the app gets copies
+                do { values = try FileStage.copyAll(values, cwd: cwd, home: home(env, io)) } catch { return fail("agents-messager: \(error)", 1, json: g.json, io: io) }
+            }
             let req: [String: Any] = ["op": "cli", "name": op.id, "args": values, "session": info.wire, "ancestors": anc]
             let path = socketPath(env, io)
             let r: [String: Any]
             do { r = try await offload { try AgentSocketClient.call(path: path, req) } }
-            catch AgentSocketError.notRunning { return fail(AgentSocketError.notRunning.description, 3, json: g.json, io: io, error: notRunning) }
+            catch AgentSocketError.notRunning { FileStage.discard(values, home: home(env, io)); return fail(AgentSocketError.notRunning.description, 3, json: g.json, io: io, error: notRunning) }
             catch { return fail("agents-messager: \(error)", 1, json: g.json, io: io) }
+            if r["ok"] as? Bool != true { FileStage.discard(values, home: home(env, io)) }  // not understood; after an answer of the op the app has tidied up
             guard r["ok"] as? Bool == true else {  // protocol error (an app too old for the `cli` op, a bad request)
                 return fail("agents-messager: " + String((r["message"] as? String ?? r["error"] as? String ?? "request refused").prefix(300)), 1, json: g.json, io: io)
             }

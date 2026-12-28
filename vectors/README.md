@@ -12,6 +12,7 @@ of them. Both test suites read them, so a difference between the engines fails a
 | `text.json` | cleaning and framing of remote text, versions, counting and cutting characters |
 | `approvals.json` | which running agents are asked again because they have the same session id; what a stored "every agent" approval allows |
 | `versions.json` | the version fields of payloads this version does not know, constants both engines must share |
+| `files.json` | files: cleaned names, kinds by name and bytes, what looks like a key, where a file comes from, sizes, sealed pieces |
 | `csharp/wire.json` | written by the C# engine: sealed payloads, invites and codes, read by the Swift tests |
 
 `log.json` and `stores.json` (the stored files) come later.

@@ -32,6 +32,7 @@ extension Engine {
         guard (c.blocked == true) != on else { return }
         c.blocked = on ? true : nil
         try append(Rec(t: "conn", at: nowMs, conn: c))
+        if on { for ch in s.chats.values where ch.with == key { dropFiles(chat: ch.info.id) } }
         dropChanges(where: ApprovalChange.connection(key).contains)
     }
 
@@ -109,6 +110,8 @@ extension Engine {
         stamps[ch.info.id] = []
         try append(Rec(t: "chat", at: nowMs, chat: ch))
         push(ch.info.id)
+        filesArrived(ch.info.id)  // and its files, where a standing yes covers them
+        kickFiles()
     }
 
     // MARK: Sending
@@ -129,7 +132,11 @@ extension Engine {
 
     /// The send path itself; `create` uses it for its first message, which may be empty (it only tells the peer the chat exists).
     func post(chat: String, text: String, agent: String, session sid: String) throws -> SendResult {
-        let ch = try joinedChat(chat, sid)
+        try post(try joinedChat(chat, sid), text: text, agent: agent, session: sid, stable: sessions[sid]?.info.stable)
+    }
+
+    /// `files`: uploaded already. Then the user or a waiting yes sends, perhaps after the agent is gone.
+    func post(_ ch: Chat, text: String, agent: String, session sid: String?, stable: String?, id: String? = nil, files: [FileItem]? = nil) throws -> SendResult {
         guard ch.state != .paused else { throw AMError(pausedText) }
         guard let c = s.connections[ch.with] else { throw AMError("the connection for this chat was removed") }
         try requireSendable(c)
@@ -140,15 +147,15 @@ extension Engine {
             throw AMError(pausedText)
         }
         let now = nowMs
-        var p = Payload(ts: now, kind: .msg)
-        p.chat = ch.info; p.agent = agent; p.text = text; p.rc = true
+        var p = Payload(id: id ?? Enc.b64u(Enc.random(16)), ts: now, kind: .msg)
+        p.chat = ch.info; p.agent = agent; p.text = text; p.rc = true; p.files = files?.map(\.ref)
         let post = try prepare(p, to: c)
         try enqueue(post)
         _ = noteStamp(ch.info.id)
-        let msg = ChatMsg(seq: s.seq + 1, mine: true, agent: agent, text: text, ts: now, id: p.id, session: sid, stable: sessions[sid]?.info.stable)
+        let msg = ChatMsg(seq: s.seq + 1, mine: true, agent: agent, text: text, ts: now, id: p.id, session: sid, stable: stable, files: files)
         try append(Rec(t: "out", at: now, chatId: ch.info.id, msg: msg))
         // Own send moves the read position, but never past an inbound message this session has not read.
-        if let j = sessions[sid]?.joined[ch.info.id], j.readSeq >= (ch.messages.last { !$0.mine }?.seq ?? 0) {
+        if let sid, let j = sessions[sid]?.joined[ch.info.id], j.readSeq >= (ch.messages.last { !$0.mine }?.seq ?? 0) {
             sessions[sid]?.joined[ch.info.id]?.readSeq = msg.seq
         }
         let backlog = retry.keys.contains { s.outbox[$0]?.box == c.box }

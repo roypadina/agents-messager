@@ -29,6 +29,10 @@ struct MainView: View {
         .sheet(isPresented: Binding(get: { model.widening != nil }, set: { if !$0 { model.widening = nil } })) {
             if let s = model.widening { EveryAgentSheet(model: model, scope: s, close: { model.widening = nil }) }
         }
+        .sheet(item: $model.allowing) { t in AllowSheet(model: model, target: t, close: { model.allowing = nil }) }
+        .sheet(item: Binding(get: { model.allowing == nil && model.pairing == nil ? model.ownSend ?? model.reviewed : nil }, set: { _ in })) { q in
+            FilesSheet(q: q, answer: { yes in Task { await model.answer(q, yes) } }, later: q.id == model.reviewingFiles ? { model.hideFiles(q.id); model.reviewingFiles = nil } : nil)
+        }
         .sheet(item: $model.pairing) { PairingSheet(model: $0, close: { model.pairing = nil }) }
         .confirmationDialog(confirmTitle, isPresented: Binding(get: { model.confirming != nil }, set: { if !$0 { model.confirming = nil } }), presenting: model.confirming) { c in
             Button(confirmButton(c), role: .destructive) { Task { await model.performConfirmed(c) } }
@@ -199,7 +203,18 @@ struct ChatDetail: View {
             }
             InstructionsCard(chat: chat, edit: { editing = true })
             if model.approvalsOn && !closed { AllowedAgentsCard(model: model, chat: chat) }
+            if !closed { SessionFilesCard(model: model, chat: chat, change: { model.allowing = AllowTarget(chat: chat.info.id, person: chat.with) }) }
             TranscriptView(chat: chat, who: model.who(chat), dividerSeq: model.dividerSeq(chat.info.id), copy: { model.copy($0) })
+                .environment(\.fileActions, FileActions(progress: model.fileProgress, canSave: chat.state == .open || chat.state == .paused,
+                                                       save: { m, f in Task { await model.saveFile(chat: chat.info.id, message: m, file: f) } }, refuse: { m, f in Task { await model.refuseFile(chat: chat.info.id, message: m, file: f) } },
+                                                       reveal: { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: $0)]) }))
+            ForEach(model.fileUploads.filter { $0.chat == chat.info.id }) { u in UploadRow(upload: u, cancel: { Task { await model.cancelUpload(u.id) } }) }
+        }
+        .dropDestination(for: URL.self) { urls, _ in
+            let files = urls.filter(\.isFileURL)
+            guard !closed, !files.isEmpty else { return false }
+            Task { await model.sendFiles(files, chat: chat.info.id) }
+            return true
         }
         .padding(16)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -207,6 +222,12 @@ struct ChatDetail: View {
         .sheet(isPresented: Binding(get: { model.renaming == chat.info.id }, set: { if !$0 { model.renaming = nil } })) {
             RenameTopicSheet(model: model, chat: chat, close: { model.renaming = nil })
         }
+    }
+
+    private func pick() {
+        let p = NSOpenPanel()
+        (p.allowsMultipleSelection, p.canChooseDirectories, p.prompt, p.message) = (true, false, "Choose", "Files for \(model.who(chat)), up to \(FileSeal.maxMB) MB each. You are asked once more before they leave.")
+        if p.runModal() == .OK { Task { await model.sendFiles(p.urls, chat: chat.info.id) } }
     }
 
     /// The first button hands the chat to an agent: it copies the join prompt, the user pastes it into the agent that should take it.
@@ -217,6 +238,7 @@ struct ChatDetail: View {
             Button("Send to agent", systemImage: "doc.on.clipboard") { Task { await model.copyJoinPrompt(chat.info.id) } }
                 .pdButton(.filled, tip: "Copy the join prompt, to paste into the agent that should join (⇧⌘J)").disabled(closed)  // ⇧⌘J is on the Chat menu
             Menu {
+                Button("Send Files…") { pick() }.disabled(closed || !model.takesFiles(chat.with))
                 Button("Rename Topic…") { model.renaming = chat.info.id }.disabled(closed)
                 Button("Terminate session…") { model.confirming = .terminate(chat: chat.info.id) }.disabled(closed)
                 Button("Clear history…") { model.confirming = .clear(chat: chat.info.id) }
@@ -525,10 +547,8 @@ struct ConnectionsView: View {
                     if !model.openInvites.isEmpty || !model.pairings.isEmpty { PDHeading("Connections", count: model.connections.count) }
                     ForEach(model.connections, id: \.key) { c in
                         PDListRow(person(c), placeLines: 2) {
-                            if model.approvalsOn, c.state == .active, c.blocked != true {
-                                let w = model.wide(.person(c.key))
-                                Toggle("Every agent", isOn: Binding(get: { w != nil }, set: { on in if on { model.widening = .person(c.key) } else if let w { Task { await model.revokeEveryAgent(w) } } }))
-                                    .toggleStyle(.checkbox).font(PDType.buttonQuiet).padding(.trailing, 4).pdTip("Every agent on this Mac may use all sessions with them, without asking you")
+                            if c.state == .active, c.blocked != true {
+                                Button("Allowed…") { model.allowing = AllowTarget(chat: nil, person: c.key) }.pdButton(tip: "Messages, sending and saving files: what works with them without asking you")
                             }
                             if c.state != .pending {
                                 Toggle("Block", isOn: Binding(get: { c.blocked == true }, set: { on in Task { await model.block(c.key, on) } })).toggleStyle(.checkbox).font(PDType.buttonQuiet).padding(.trailing, 4)
@@ -571,7 +591,11 @@ struct ConnectionsView: View {
         let name = plain(c.alias.isEmpty ? c.name : c.alias), off = c.blocked == true || c.state == .blocked
         var row = PDRowContent(name, role: c.state == .notAccepting ? .fix : off ? .quiet : .waiting, kind: PDKind("Connection", icon: Look.initial(name)))
         (row.strong, row.dimmed) = (true, off)
-        let every = model.wide(.person(c.key)).map { " · every agent allowed, \(ApprovalText.until($0.until))" } ?? ""  // first: a long line loses its end
+        var every = model.ownComputers.contains(c.key) ? " · my own computer" : ""  // first: a long line loses its end
+        if every.isEmpty {
+            if let w = model.wide(.person(c.key)) { every += " · every agent allowed, \(ApprovalText.until(w.until))" }
+            for (u, words) in [(FileUse.send, "sends files"), (.save, "saves files")] { if let a = model.fileAllowance(u, chat: nil, person: c.key) { every += " · \(words), \(FileText.until(a))" } }
+        }
         row.place = state(c) + every + (renamed(c) ? " · their name: \(plain(c.name))" : "") + " · " + chatCount(c) + versionNote(c)
         return row
     }

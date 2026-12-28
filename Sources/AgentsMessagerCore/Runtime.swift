@@ -4,6 +4,10 @@ import Foundation
 public struct AppSettings: Codable, Equatable, Sendable {
     public var excludedFolders: [String]?
     public var popupSeconds: Int?  // chat pop-ups close themselves after this many seconds; nil = 15
+    // Files: true / nil = ask, false = never. The standing yeses are in `file-rules.json`.
+    public var sendFiles: Bool?
+    public var takeFiles: Bool?
+    public var filesFolder: String?  // where received files go; nil = Downloads/Agents Messager
     public init(excludedFolders: [String]? = nil, popupSeconds: Int? = nil) { self.excludedFolders = excludedFolders; self.popupSeconds = popupSeconds }
 
     public static func load(home: Home) -> AppSettings {

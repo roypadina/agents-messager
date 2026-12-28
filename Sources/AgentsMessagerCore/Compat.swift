@@ -68,7 +68,7 @@ public struct CompatReport: Equatable, Sendable {
 }
 
 /// The version fields of any payload, read even when the rest does not decode (a newer peer's unknown kind).
-struct VersionPeek: Decodable { var ts: Int64?; var pv: Int?; var av: String?; var mpv: Int? }
+struct VersionPeek: Decodable { var ts: Int64?; var pv: Int?; var av: String?; var mpv: Int?; var fc: Int? }
 
 extension Doorbell {
     public static let updateHow = "Ask your user to update Agents Messager: menu bar icon > Check for Updates, or brew upgrade --cask roypadina/tap/agents-messager."
@@ -89,7 +89,7 @@ extension Doorbell {
 // Version handshake (PROTOCOL.md section 10). Every payload carries `pv`/`av`/`mpv`; the announcement itself is a `name` payload
 // with the unchanged name (every release since 0.1.0 treats that as a no-op), sent once per connection per version.
 extension Engine {
-    var helloTag: String { "\(config.proto)|\(config.appVersion)|\(config.minPeerProto)" }
+    var helloTag: String { "\(config.proto)|\(config.appVersion)|\(config.minPeerProto)" + (takesFiles.map { "|\($0)" } ?? "") }
 
     func peerCompat(_ c: Connection) -> PeerCompat {
         if (c.mpv ?? Proto.legacy) > config.proto { return .updateRequired }
@@ -116,14 +116,14 @@ extension Engine {
 
     /// Stores the versions a payload from an active connection carries (none = protocol 1, app unknown), unless a newer payload
     /// already set them (`ts` order: a redelivered old frame must not undo an update). Returns the connection as stored.
-    func noteVersion(_ pv: Int?, _ av: String?, _ mpv: Int?, ts rawTs: Int64, _ c: Connection) -> Connection {
+    func noteVersion(_ pv: Int?, _ av: String?, _ mpv: Int?, fc: Int?, ts rawTs: Int64, _ c: Connection) -> Connection {
         let ts = min(rawTs, nowMs)  // a peer with a clock far ahead must not pin its versions
         if let t = c.vts, ts < t { return c }
-        let n = Proto.clean(pv) ?? Proto.legacy, a = Proto.cleanApp(av), m = Proto.clean(mpv) ?? Proto.legacy
-        guard c.pv != n || c.av != a || c.mpv != m else { return c }
+        let n = Proto.clean(pv) ?? Proto.legacy, a = Proto.cleanApp(av), m = Proto.clean(mpv) ?? Proto.legacy, f = Proto.clean(fc)
+        guard c.pv != n || c.av != a || c.mpv != m || c.fc != f else { return c }
         let before = peerCompat(c)
         var u = c
-        u.pv = n; u.av = a; u.mpv = m; u.vts = ts
+        u.pv = n; u.av = a; u.mpv = m; u.fc = f; u.vts = ts
         guard (try? append(Rec(t: "conn", at: nowMs, conn: u))) != nil else { return c }
         let after = peerCompat(u)
         if after != before, after != .ok { notifyCompat(u, after) }
@@ -161,7 +161,7 @@ extension Engine {
         guard reply || c.hello != helloTag else { return }
         var p = Payload(ts: nowMs, kind: .name)
         p.name = identity.name
-        if c.pv == nil, !reply { p.ask = true }
+        if c.pv == nil || c.fc == nil, !reply { p.ask = true }  // an older version of this app loses what the others said about files
         guard let post = try? prepare(p, to: c), (try? enqueue(post)) != nil else { return }
         if c.hello != helloTag {
             c.hello = helloTag

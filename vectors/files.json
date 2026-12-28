@@ -1,0 +1,1759 @@
+{
+  "endings" : [
+    {
+      "endings" : [
+        "txt",
+        "md",
+        "markdown",
+        "rst",
+        "log",
+        "text",
+        "adoc",
+        "org",
+        "tex",
+        "srt",
+        "vtt",
+        "diff",
+        "patch"
+      ],
+      "name" : "text",
+      "runs" : false,
+      "unusual" : false
+    },
+    {
+      "endings" : [
+        "swift",
+        "cs",
+        "c",
+        "h",
+        "cc",
+        "cpp",
+        "hpp",
+        "m",
+        "mm",
+        "go",
+        "rs",
+        "java",
+        "kt",
+        "kts",
+        "scala",
+        "mjs",
+        "cjs",
+        "jsx",
+        "ts",
+        "tsx",
+        "vue",
+        "svelte",
+        "css",
+        "scss",
+        "less",
+        "php",
+        "lua",
+        "r",
+        "jl",
+        "dart",
+        "ex",
+        "exs",
+        "erl",
+        "hs",
+        "clj",
+        "fs",
+        "vb",
+        "sql",
+        "graphql",
+        "proto",
+        "json",
+        "jsonl",
+        "json5",
+        "yaml",
+        "yml",
+        "toml",
+        "xml",
+        "xsd",
+        "ini",
+        "cfg",
+        "conf",
+        "properties",
+        "gradle",
+        "cmake",
+        "tf",
+        "hcl",
+        "ipynb",
+        "csproj",
+        "sln",
+        "slnx",
+        "lock"
+      ],
+      "name" : "code",
+      "runs" : false,
+      "unusual" : false
+    },
+    {
+      "endings" : [
+        "csv",
+        "tsv",
+        "xls",
+        "xlsx",
+        "ods",
+        "numbers",
+        "parquet"
+      ],
+      "name" : "table",
+      "runs" : false,
+      "unusual" : false
+    },
+    {
+      "endings" : [
+        "pdf",
+        "doc",
+        "docx",
+        "odt",
+        "rtf",
+        "pages",
+        "ppt",
+        "pptx",
+        "odp",
+        "epub",
+        "html",
+        "htm",
+        "ics",
+        "vcf",
+        "eml"
+      ],
+      "name" : "document",
+      "runs" : false,
+      "unusual" : false
+    },
+    {
+      "endings" : [
+        "png",
+        "jpg",
+        "jpeg",
+        "gif",
+        "webp",
+        "heic",
+        "heif",
+        "avif",
+        "tif",
+        "tiff",
+        "bmp",
+        "ico",
+        "svg",
+        "psd"
+      ],
+      "name" : "picture",
+      "runs" : false,
+      "unusual" : false
+    },
+    {
+      "endings" : [
+        "mp3",
+        "m4a",
+        "aac",
+        "wav",
+        "aif",
+        "aiff",
+        "flac",
+        "ogg",
+        "opus",
+        "mid"
+      ],
+      "name" : "audio",
+      "runs" : false,
+      "unusual" : false
+    },
+    {
+      "endings" : [
+        "mp4",
+        "m4v",
+        "mov",
+        "mkv",
+        "webm",
+        "avi"
+      ],
+      "name" : "video",
+      "runs" : false,
+      "unusual" : false
+    },
+    {
+      "endings" : [
+        "exe",
+        "msi",
+        "msp",
+        "mst",
+        "msix",
+        "msixbundle",
+        "appx",
+        "appxbundle",
+        "appinstaller",
+        "bat",
+        "cmd",
+        "com",
+        "scr",
+        "pif",
+        "cpl",
+        "dll",
+        "sys",
+        "ocx",
+        "ps1",
+        "psm1",
+        "psd1",
+        "ps1xml",
+        "vbs",
+        "vbe",
+        "jse",
+        "wsf",
+        "wsh",
+        "wsc",
+        "sct",
+        "hta",
+        "msc",
+        "reg",
+        "inf",
+        "gadget",
+        "jar",
+        "jnlp",
+        "class",
+        "chm",
+        "hlp",
+        "mht",
+        "mhtml",
+        "xll",
+        "xlam",
+        "xlsm",
+        "xltm",
+        "docm",
+        "dotm",
+        "pptm",
+        "potm",
+        "ppam",
+        "ppsm",
+        "sldm",
+        "iqy",
+        "slk",
+        "app",
+        "pkg",
+        "mpkg",
+        "command",
+        "tool",
+        "sh",
+        "bash",
+        "zsh",
+        "csh",
+        "ksh",
+        "fish",
+        "scpt",
+        "scptd",
+        "applescript",
+        "workflow",
+        "action",
+        "definition",
+        "mobileconfig",
+        "terminal",
+        "prefpane",
+        "kext",
+        "dylib",
+        "so",
+        "bin",
+        "run",
+        "elf",
+        "deb",
+        "rpm",
+        "apk",
+        "appimage",
+        "flatpak",
+        "snap",
+        "desktop",
+        "saver",
+        "qlgenerator",
+        "osax",
+        "plugin",
+        "bundle",
+        "xpi",
+        "crx",
+        "vsix",
+        "wasm",
+        "pyw",
+        "pyc",
+        "pyz",
+        "ahk",
+        "application",
+        "js",
+        "py",
+        "rb",
+        "pl"
+      ],
+      "name" : "program",
+      "runs" : true,
+      "unusual" : true
+    },
+    {
+      "endings" : [
+        "lnk",
+        "url",
+        "scf",
+        "search-ms",
+        "searchconnector-ms",
+        "library-ms",
+        "settingcontent-ms",
+        "appref-ms",
+        "website",
+        "webloc",
+        "inetloc",
+        "fileloc",
+        "ftploc",
+        "afploc",
+        "theme",
+        "themepack",
+        "diagcab",
+        "rdp",
+        "vncloc",
+        "webarchive"
+      ],
+      "name" : "shortcut",
+      "runs" : true,
+      "unusual" : true
+    },
+    {
+      "endings" : [
+        "zip",
+        "tar",
+        "gz",
+        "tgz",
+        "bz2",
+        "tbz",
+        "xz",
+        "txz",
+        "zst",
+        "7z",
+        "rar",
+        "lz",
+        "lzma",
+        "lz4",
+        "br",
+        "z",
+        "cab",
+        "ace",
+        "arj",
+        "lzh",
+        "cpio",
+        "xar",
+        "sit",
+        "sitx",
+        "iso",
+        "img",
+        "dmg",
+        "sparseimage",
+        "sparsebundle",
+        "vhd",
+        "vhdx",
+        "vmdk",
+        "udf"
+      ],
+      "name" : "archive",
+      "runs" : false,
+      "unusual" : true
+    },
+    {
+      "endings" : [
+        "sqlite",
+        "sqlite3",
+        "db",
+        "db3",
+        "mdb",
+        "accdb",
+        "dump",
+        "bak",
+        "pst",
+        "ost",
+        "mbox"
+      ],
+      "name" : "database",
+      "runs" : false,
+      "unusual" : true
+    }
+  ],
+  "kinds" : [
+    {
+      "file" : "a.txt",
+      "head" : "68656c6c6f0a",
+      "kind" : "text",
+      "lies" : false,
+      "name" : "text",
+      "preview" : false
+    },
+    {
+      "file" : "a.txt",
+      "head" : "",
+      "kind" : "text",
+      "lies" : false,
+      "name" : "empty head",
+      "preview" : false
+    },
+    {
+      "file" : "a.txt",
+      "head" : "68656c6c6f006f",
+      "kind" : "unknown",
+      "lies" : true,
+      "name" : "text with a zero",
+      "preview" : false
+    },
+    {
+      "file" : "a.txt",
+      "head" : "fffe680065006c00",
+      "kind" : "text",
+      "lies" : false,
+      "name" : "text in UTF-16",
+      "preview" : false
+    },
+    {
+      "file" : "Makefile",
+      "head" : "68656c6c6f0a",
+      "kind" : "text",
+      "lies" : false,
+      "name" : "no ending",
+      "preview" : false
+    },
+    {
+      "file" : "a.xyz",
+      "head" : "68656c6c6f0a",
+      "kind" : "unknown",
+      "lies" : false,
+      "name" : "unknown ending",
+      "preview" : false
+    },
+    {
+      "file" : "A.PDF",
+      "head" : "255044462d312e370a",
+      "kind" : "document",
+      "lies" : false,
+      "name" : "upper case",
+      "preview" : false
+    },
+    {
+      "file" : "a.exe",
+      "head" : "68656c6c6f0a",
+      "kind" : "program",
+      "lies" : false,
+      "name" : "program by name",
+      "preview" : false
+    },
+    {
+      "file" : "a.txt",
+      "head" : "4d5a90000300",
+      "kind" : "program",
+      "lies" : true,
+      "name" : "program by bytes",
+      "preview" : false
+    },
+    {
+      "file" : "a.png",
+      "head" : "4d5a90000300",
+      "kind" : "program",
+      "lies" : true,
+      "name" : "program as a picture",
+      "preview" : false
+    },
+    {
+      "file" : "tool",
+      "head" : "7f454c4602010100",
+      "kind" : "program",
+      "lies" : true,
+      "name" : "ELF without an ending",
+      "preview" : false
+    },
+    {
+      "file" : "a.dat",
+      "head" : "cffaedfe0c000001",
+      "kind" : "program",
+      "lies" : true,
+      "name" : "Mach-O",
+      "preview" : false
+    },
+    {
+      "file" : "a.dat",
+      "head" : "cafebabe00000002",
+      "kind" : "program",
+      "lies" : true,
+      "name" : "Mach-O for two chips",
+      "preview" : false
+    },
+    {
+      "file" : "a.txt",
+      "head" : "23212f62696e2f73680a",
+      "kind" : "program",
+      "lies" : true,
+      "name" : "script as text",
+      "preview" : false
+    },
+    {
+      "file" : "a.txt",
+      "head" : "efbbbf23212f62696e2f7368",
+      "kind" : "program",
+      "lies" : true,
+      "name" : "script with a byte order mark",
+      "preview" : false
+    },
+    {
+      "file" : "a.py",
+      "head" : "23212f7573722f62696e2f656e7620707974686f6e330a",
+      "kind" : "program",
+      "lies" : false,
+      "name" : "source code that can start",
+      "preview" : false
+    },
+    {
+      "file" : "a.py",
+      "head" : "696d706f7274206f730a",
+      "kind" : "program",
+      "lies" : false,
+      "name" : "source code",
+      "preview" : false
+    },
+    {
+      "file" : "a.swift",
+      "head" : "696d706f7274206f730a",
+      "kind" : "code",
+      "lies" : false,
+      "name" : "source code that starts nothing",
+      "preview" : false
+    },
+    {
+      "file" : "a.lua",
+      "head" : "23212f7573722f62696e2f656e76206c75610a",
+      "kind" : "program",
+      "lies" : false,
+      "name" : "script called source code",
+      "preview" : false
+    },
+    {
+      "file" : "main.swift",
+      "head" : "cffaedfe0c000001",
+      "kind" : "program",
+      "lies" : true,
+      "name" : "program called source code",
+      "preview" : false
+    },
+    {
+      "file" : "a.pl",
+      "head" : "7072696e7420313b0a",
+      "kind" : "program",
+      "lies" : false,
+      "name" : "perl",
+      "preview" : false
+    },
+    {
+      "file" : "a.js",
+      "head" : "6c65742061203d20310a",
+      "kind" : "program",
+      "lies" : false,
+      "name" : "JavaScript",
+      "preview" : false
+    },
+    {
+      "file" : "a.sh",
+      "head" : "68656c6c6f0a",
+      "kind" : "program",
+      "lies" : false,
+      "name" : "shell script",
+      "preview" : false
+    },
+    {
+      "file" : "a.xlsm",
+      "head" : "504b030414000000",
+      "kind" : "program",
+      "lies" : false,
+      "name" : "macros",
+      "preview" : false
+    },
+    {
+      "file" : "a.txt",
+      "head" : "4c0000000114020000000000",
+      "kind" : "shortcut",
+      "lies" : true,
+      "name" : "shortcut by bytes",
+      "preview" : false
+    },
+    {
+      "file" : "a.txt",
+      "head" : "5b496e7465726e657453686f72746375745d0a55524c3d66696c653a2f2f782f79",
+      "kind" : "shortcut",
+      "lies" : true,
+      "name" : "web shortcut as text",
+      "preview" : false
+    },
+    {
+      "file" : "a.url",
+      "head" : "68656c6c6f0a",
+      "kind" : "shortcut",
+      "lies" : false,
+      "name" : "web shortcut",
+      "preview" : false
+    },
+    {
+      "file" : "a.search-ms",
+      "head" : "68656c6c6f0a",
+      "kind" : "shortcut",
+      "lies" : false,
+      "name" : "search",
+      "preview" : false
+    },
+    {
+      "file" : "a.library-ms",
+      "head" : "68656c6c6f0a",
+      "kind" : "shortcut",
+      "lies" : false,
+      "name" : "library",
+      "preview" : false
+    },
+    {
+      "file" : "a.webloc",
+      "head" : "68656c6c6f0a",
+      "kind" : "shortcut",
+      "lies" : false,
+      "name" : "location",
+      "preview" : false
+    },
+    {
+      "file" : "a.zip",
+      "head" : "504b030414000000",
+      "kind" : "archive",
+      "lies" : false,
+      "name" : "zip",
+      "preview" : false
+    },
+    {
+      "file" : "a.jpg",
+      "head" : "504b030414000000",
+      "kind" : "archive",
+      "lies" : true,
+      "name" : "zip as a picture",
+      "preview" : false
+    },
+    {
+      "file" : "a.docx",
+      "head" : "504b030414000000",
+      "kind" : "document",
+      "lies" : false,
+      "name" : "docx",
+      "preview" : false
+    },
+    {
+      "file" : "a.docx",
+      "head" : "68656c6c6f0a",
+      "kind" : "unknown",
+      "lies" : true,
+      "name" : "docx that is text",
+      "preview" : false
+    },
+    {
+      "file" : "a.key",
+      "head" : "504b030414000000",
+      "kind" : "document",
+      "lies" : false,
+      "name" : "Keynote",
+      "preview" : false
+    },
+    {
+      "file" : "a.key",
+      "head" : "68656c6c6f0a",
+      "kind" : "unknown",
+      "lies" : false,
+      "name" : "key that is no Keynote",
+      "preview" : false
+    },
+    {
+      "file" : "a.jar",
+      "head" : "504b030414000000",
+      "kind" : "program",
+      "lies" : false,
+      "name" : "jar",
+      "preview" : false
+    },
+    {
+      "file" : "a.zip",
+      "head" : "504b0506",
+      "kind" : "archive",
+      "lies" : false,
+      "name" : "empty zip",
+      "preview" : false
+    },
+    {
+      "file" : "a.csv",
+      "head" : "1f8b0800",
+      "kind" : "archive",
+      "lies" : true,
+      "name" : "gzip",
+      "preview" : false
+    },
+    {
+      "file" : "a.dmg",
+      "head" : "7801730d",
+      "kind" : "archive",
+      "lies" : false,
+      "name" : "disk image",
+      "preview" : false
+    },
+    {
+      "file" : "a.txt",
+      "head" : "78617221001c",
+      "kind" : "program",
+      "lies" : true,
+      "name" : "installer by bytes",
+      "preview" : false
+    },
+    {
+      "file" : "a.log",
+      "head" : "61616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161616161617573746172",
+      "kind" : "archive",
+      "lies" : true,
+      "name" : "tar by bytes",
+      "preview" : false
+    },
+    {
+      "file" : "a.png",
+      "head" : "89504e470d0a1a0a0000",
+      "kind" : "picture",
+      "lies" : false,
+      "name" : "png",
+      "preview" : true
+    },
+    {
+      "file" : "a.png",
+      "head" : "ffd8ffe000104a46",
+      "kind" : "unknown",
+      "lies" : true,
+      "name" : "jpg called png",
+      "preview" : true
+    },
+    {
+      "file" : "a.JPEG",
+      "head" : "ffd8ffe000104a46",
+      "kind" : "picture",
+      "lies" : false,
+      "name" : "jpeg",
+      "preview" : true
+    },
+    {
+      "file" : "a.gif",
+      "head" : "474946383961",
+      "kind" : "picture",
+      "lies" : false,
+      "name" : "gif",
+      "preview" : true
+    },
+    {
+      "file" : "a.png",
+      "head" : "3c68746d6c3e",
+      "kind" : "unknown",
+      "lies" : true,
+      "name" : "html called png",
+      "preview" : false
+    },
+    {
+      "file" : "a.webp",
+      "head" : "52494646",
+      "kind" : "picture",
+      "lies" : false,
+      "name" : "webp is believed",
+      "preview" : false
+    },
+    {
+      "file" : "a.pdf",
+      "head" : "255044462d312e370a",
+      "kind" : "document",
+      "lies" : false,
+      "name" : "pdf",
+      "preview" : false
+    },
+    {
+      "file" : "a.pdf",
+      "head" : "68656c6c6f0a",
+      "kind" : "unknown",
+      "lies" : true,
+      "name" : "text called pdf",
+      "preview" : false
+    },
+    {
+      "file" : "a.db",
+      "head" : "53514c69746520666f726d6174203300",
+      "kind" : "database",
+      "lies" : false,
+      "name" : "SQLite",
+      "preview" : false
+    },
+    {
+      "file" : "a.txt",
+      "head" : "53514c69746520666f726d6174203300",
+      "kind" : "database",
+      "lies" : true,
+      "name" : "SQLite as text",
+      "preview" : false
+    },
+    {
+      "file" : "a.csv",
+      "head" : "612c620a",
+      "kind" : "table",
+      "lies" : false,
+      "name" : "csv",
+      "preview" : false
+    },
+    {
+      "file" : "a.csv",
+      "head" : "61002c",
+      "kind" : "unknown",
+      "lies" : true,
+      "name" : "csv with a zero",
+      "preview" : false
+    },
+    {
+      "file" : "a.html",
+      "head" : "3c68746d6c3e",
+      "kind" : "document",
+      "lies" : false,
+      "name" : "html",
+      "preview" : false
+    }
+  ],
+  "names" : [
+    {
+      "in" : "report.pdf",
+      "name" : "plain",
+      "out" : "report.pdf",
+      "second" : "report (2).pdf"
+    },
+    {
+      "in" : "report (final) v1.2.pdf",
+      "name" : "spaces and brackets",
+      "out" : "report (final) v1.2.pdf",
+      "second" : "report (final) v1.2 (2).pdf"
+    },
+    {
+      "in" : "\u05ea\u05db\u05e0\u05d9\u05ea.docx",
+      "name" : "Hebrew",
+      "out" : "\u05ea\u05db\u05e0\u05d9\u05ea.docx",
+      "second" : "\u05ea\u05db\u05e0\u05d9\u05ea (2).docx"
+    },
+    {
+      "in" : "a\ud83d\ude00.png",
+      "name" : "emoji",
+      "out" : "a\ud83d\ude00.png",
+      "second" : "a\ud83d\ude00 (2).png"
+    },
+    {
+      "in" : "/etc/passwd",
+      "name" : "path",
+      "out" : "passwd",
+      "second" : "passwd (2)"
+    },
+    {
+      "in" : "../../Library/LaunchAgents/x.plist",
+      "name" : "path up",
+      "out" : "x.plist",
+      "second" : "x (2).plist"
+    },
+    {
+      "in" : "C:\\Users\\x\\a.txt",
+      "name" : "Windows path",
+      "out" : "a.txt",
+      "second" : "a (2).txt"
+    },
+    {
+      "in" : "..\\..\\a.txt",
+      "name" : "Windows path up",
+      "out" : "a.txt",
+      "second" : "a (2).txt"
+    },
+    {
+      "in" : "a/b\\c.txt",
+      "name" : "both slashes",
+      "out" : "c.txt",
+      "second" : "c (2).txt"
+    },
+    {
+      "in" : "folder/",
+      "name" : "ends in a slash",
+      "out" : "file",
+      "second" : "file (2)"
+    },
+    {
+      "in" : "..",
+      "name" : "only dots",
+      "out" : "file",
+      "second" : "file (2)"
+    },
+    {
+      "in" : "",
+      "name" : "empty",
+      "out" : "file",
+      "second" : "file (2)"
+    },
+    {
+      "in" : "   ",
+      "name" : "only spaces",
+      "out" : "file",
+      "second" : "file (2)"
+    },
+    {
+      "in" : "\u200b",
+      "name" : "only an invisible character",
+      "out" : "file",
+      "second" : "file (2)"
+    },
+    {
+      "in" : ".bashrc",
+      "name" : "hidden",
+      "out" : "bashrc",
+      "second" : "bashrc (2)"
+    },
+    {
+      "in" : ".env.local",
+      "name" : "hidden with an ending",
+      "out" : "env.local",
+      "second" : "env (2).local"
+    },
+    {
+      "in" : "a.txt...",
+      "name" : "dots at the end",
+      "out" : "a.txt",
+      "second" : "a (2).txt"
+    },
+    {
+      "in" : "a.txt ",
+      "name" : "space at the end",
+      "out" : "a.txt",
+      "second" : "a (2).txt"
+    },
+    {
+      "in" : "a .txt",
+      "name" : "space before the dot",
+      "out" : "a.txt",
+      "second" : "a (2).txt"
+    },
+    {
+      "in" : "invoice.pdf.exe",
+      "name" : "double ending",
+      "out" : "invoice_pdf.exe",
+      "second" : "invoice_pdf (2).exe"
+    },
+    {
+      "in" : "invoice.PDF.EXE",
+      "name" : "double ending, upper case",
+      "out" : "invoice_PDF.EXE",
+      "second" : "invoice_PDF (2).EXE"
+    },
+    {
+      "in" : "photo.jpg.lnk",
+      "name" : "double ending, shortcut",
+      "out" : "photo_jpg.lnk",
+      "second" : "photo_jpg (2).lnk"
+    },
+    {
+      "in" : "photo.jpg.library-ms",
+      "name" : "ending with a dash",
+      "out" : "photo_jpg.library-ms",
+      "second" : "photo_jpg (2).library-ms"
+    },
+    {
+      "in" : "invoice.pdf                                                                                                                                                      .exe",
+      "name" : "many spaces before the ending",
+      "out" : "invoice_pdf.exe",
+      "second" : "invoice_pdf (2).exe"
+    },
+    {
+      "in" : "backup.tar.gz",
+      "name" : "harmless double ending",
+      "out" : "backup.tar.gz",
+      "second" : "backup.tar (2).gz"
+    },
+    {
+      "in" : "invoice\u202efdp.exe",
+      "name" : "turned around",
+      "out" : "invoicefdp.exe",
+      "second" : "invoicefdp (2).exe"
+    },
+    {
+      "in" : "a.e\u200bxe",
+      "name" : "zero-width in the ending",
+      "out" : "a.exe",
+      "second" : "a (2).exe"
+    },
+    {
+      "in" : "a\nb.txt",
+      "name" : "newline",
+      "out" : "a b.txt",
+      "second" : "a b (2).txt"
+    },
+    {
+      "in" : "a\tb.txt",
+      "name" : "tab",
+      "out" : "a b.txt",
+      "second" : "a b (2).txt"
+    },
+    {
+      "in" : "a.txt\u0000.exe",
+      "name" : "zero byte",
+      "out" : "a_txt.exe",
+      "second" : "a_txt (2).exe"
+    },
+    {
+      "in" : "a\u00a0b.txt",
+      "name" : "no-break space",
+      "out" : "a b.txt",
+      "second" : "a b (2).txt"
+    },
+    {
+      "in" : "a\u3000b.txt",
+      "name" : "ideographic space",
+      "out" : "a b.txt",
+      "second" : "a b (2).txt"
+    },
+    {
+      "in" : "a<b>c:d\"e|f?g*.txt",
+      "name" : "not allowed on Windows",
+      "out" : "a_b_c_d_e_f_g_.txt",
+      "second" : "a_b_c_d_e_f_g_ (2).txt"
+    },
+    {
+      "in" : "$(touch x)`id`;a&b!'c'%PATH%.txt",
+      "name" : "read by a shell",
+      "out" : "_(touch x)_id__a_b__c__PATH_.txt",
+      "second" : "_(touch x)_id__a_b__c__PATH_ (2).txt"
+    },
+    {
+      "in" : "a.txt:evil.exe",
+      "name" : "other stream on Windows",
+      "out" : "a_txt_evil.exe",
+      "second" : "a_txt_evil (2).exe"
+    },
+    {
+      "in" : "-rf.txt",
+      "name" : "starts with a dash",
+      "out" : "_-rf.txt",
+      "second" : "_-rf (2).txt"
+    },
+    {
+      "in" : "--checkpoint-action=exec=sh x.sh",
+      "name" : "option",
+      "out" : "_--checkpoint-action=exec=sh x.sh",
+      "second" : "_--checkpoint-action=exec=sh x (2).sh"
+    },
+    {
+      "in" : "CLAUDE.md",
+      "name" : "instructions of an agent",
+      "out" : "_CLAUDE.md",
+      "second" : "_CLAUDE (2).md"
+    },
+    {
+      "in" : "../agents.md",
+      "name" : "the same in small letters, up a folder",
+      "out" : "_agents.md",
+      "second" : "_agents (2).md"
+    },
+    {
+      "in" : "\u017fkill.md",
+      "name" : "skill with a long s",
+      "out" : "_\u017fkill.md",
+      "second" : "_\u017fkill (2).md"
+    },
+    {
+      "in" : "my-CLAUDE.md",
+      "name" : "nearly instructions",
+      "out" : "my-CLAUDE.md",
+      "second" : "my-CLAUDE (2).md"
+    },
+    {
+      "in" : "CLAUDE .md",
+      "name" : "instructions after the trim",
+      "out" : "_CLAUDE.md",
+      "second" : "_CLAUDE (2).md"
+    },
+    {
+      "in" : "AGENTS                                                                                                                                                      x.md",
+      "name" : "instructions after the cut",
+      "out" : "_AGENTS.md",
+      "second" : "_AGENTS (2).md"
+    },
+    {
+      "in" : "NUL                                                                                                                                                      x",
+      "name" : "device after the cut",
+      "out" : "_NUL",
+      "second" : "_NUL (2)"
+    },
+    {
+      "in" : "Desktop.INI",
+      "name" : "desktop.ini",
+      "out" : "_Desktop.INI",
+      "second" : "_Desktop (2).INI"
+    },
+    {
+      "in" : "invoice.pdf.rb",
+      "name" : "ruby",
+      "out" : "invoice_pdf.rb",
+      "second" : "invoice_pdf (2).rb"
+    },
+    {
+      "in" : "invoice.pdf.js",
+      "name" : "script that starts on Windows",
+      "out" : "invoice_pdf.js",
+      "second" : "invoice_pdf (2).js"
+    },
+    {
+      "in" : "jquery.min.js",
+      "name" : "source with dots",
+      "out" : "jquery.min.js",
+      "second" : "jquery.min (2).js"
+    },
+    {
+      "in" : "a.b.config.js",
+      "name" : "source with more dots",
+      "out" : "a.b.config.js",
+      "second" : "a.b.config (2).js"
+    },
+    {
+      "in" : "photo.jpg.py",
+      "name" : "python as a picture",
+      "out" : "photo_jpg.py",
+      "second" : "photo_jpg (2).py"
+    },
+    {
+      "in" : "CON",
+      "name" : "CON",
+      "out" : "_CON",
+      "second" : "_CON (2)"
+    },
+    {
+      "in" : "con.txt",
+      "name" : "con with an ending",
+      "out" : "_con.txt",
+      "second" : "_con (2).txt"
+    },
+    {
+      "in" : "con.a.txt",
+      "name" : "con with two endings",
+      "out" : "_con.a.txt",
+      "second" : "_con.a (2).txt"
+    },
+    {
+      "in" : "COM1.log",
+      "name" : "com1",
+      "out" : "_COM1.log",
+      "second" : "_COM1 (2).log"
+    },
+    {
+      "in" : "COM\u00b9.log",
+      "name" : "com with a raised digit",
+      "out" : "_COM\u00b9.log",
+      "second" : "_COM\u00b9 (2).log"
+    },
+    {
+      "in" : "aux .txt",
+      "name" : "aux and a space",
+      "out" : "_aux.txt",
+      "second" : "_aux (2).txt"
+    },
+    {
+      "in" : "console.log",
+      "name" : "console is fine",
+      "out" : "console.log",
+      "second" : "console (2).log"
+    },
+    {
+      "in" : "CONIN$",
+      "name" : "CONIN$",
+      "out" : "_CONIN_",
+      "second" : "_CONIN_ (2)"
+    },
+    {
+      "in" : "cafe\u0301.txt",
+      "name" : "two spellings of an accent",
+      "out" : "caf\u00e9.txt",
+      "second" : "caf\u00e9 (2).txt"
+    },
+    {
+      "in" : "a\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301\u0301.txt",
+      "name" : "many marks",
+      "out" : "\u00e1\u0301\u0301\u0301.txt",
+      "second" : "\u00e1\u0301\u0301\u0301 (2).txt"
+    },
+    {
+      "in" : "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.pdf",
+      "name" : "long",
+      "out" : "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.pdf",
+      "second" : "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn (2).pdf"
+    },
+    {
+      "in" : "\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea.pdf",
+      "name" : "long Hebrew",
+      "out" : "\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea.pdf",
+      "second" : "\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea\u05ea (2).pdf"
+    },
+    {
+      "in" : "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00.png",
+      "name" : "long emoji",
+      "out" : "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00.png",
+      "second" : "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00 (2).png"
+    },
+    {
+      "in" : "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn. .abc.pdf",
+      "name" : "long, cut at a dot",
+      "out" : "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn.pdf",
+      "second" : "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn (2).pdf"
+    },
+    {
+      "in" : "a.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "name" : "long ending is no ending",
+      "out" : "a.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "second" : "a.eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee (2)"
+    },
+    {
+      "in" : "Makefile",
+      "name" : "no ending",
+      "out" : "Makefile",
+      "second" : "Makefile (2)"
+    },
+    {
+      "in" : "a.b c",
+      "name" : "ending with a space is no ending",
+      "out" : "a.b c",
+      "second" : "a.b c (2)"
+    },
+    {
+      "in" : "Chat-Message.txt",
+      "name" : "a word of the frame",
+      "out" : "chat_message.txt",
+      "second" : "chat_message (2).txt"
+    },
+    {
+      "in" : "chat-message 00 >>>.txt",
+      "name" : "frame",
+      "out" : "chat_message 00 ___.txt",
+      "second" : "chat_message 00 ___ (2).txt"
+    },
+    {
+      "in" : "a.pdf\uff0eexe",
+      "name" : "full-width dot",
+      "out" : "a.pdf\uff0eexe",
+      "second" : "a.pdf\uff0eexe (2)"
+    },
+    {
+      "in" : "a.pdf\u2024exe",
+      "name" : "one dot leader",
+      "out" : "a.pdf\u2024exe",
+      "second" : "a.pdf\u2024exe (2)"
+    },
+    {
+      "in" : "a.\u0661\u0662",
+      "name" : "digits in another script",
+      "out" : "a.\u0661\u0662",
+      "second" : "a.\u0661\u0662 (2)"
+    },
+    {
+      "in" : "stra\u00dfe.txt",
+      "name" : "sharp s",
+      "out" : "stra\u00dfe.txt",
+      "second" : "stra\u00dfe (2).txt"
+    },
+    {
+      "in" : "\u0130.TXT",
+      "name" : "dotted capital I",
+      "out" : "\u0130.TXT",
+      "second" : "\u0130 (2).TXT"
+    }
+  ],
+  "places" : [
+    {
+      "folder" : "/Users/x/p",
+      "home" : "/Users/x",
+      "name" : "inside",
+      "path" : "/Users/x/p/a.txt",
+      "place" : "inside"
+    },
+    {
+      "folder" : "/Users/x/p/",
+      "home" : "/Users/x",
+      "name" : "deeper",
+      "path" : "/Users/x/p/q/a.txt",
+      "place" : "inside"
+    },
+    {
+      "folder" : "/Users/x/p",
+      "home" : "/Users/x",
+      "name" : "another case",
+      "path" : "/users/X/P/a.txt",
+      "place" : "inside"
+    },
+    {
+      "folder" : "/Users/x/p",
+      "home" : "/Users/x",
+      "name" : "beside, same start",
+      "path" : "/Users/x/pq/a.txt",
+      "place" : "outside"
+    },
+    {
+      "folder" : "/Users/x/p",
+      "home" : "/Users/x",
+      "name" : "above",
+      "path" : "/Users/x/a.txt",
+      "place" : "outside"
+    },
+    {
+      "folder" : "/Users/x/p",
+      "home" : "/Users/x",
+      "name" : "the folder itself",
+      "path" : "/Users/x/p",
+      "place" : "outside"
+    },
+    {
+      "folder" : "/Users/x/p",
+      "home" : "/Users/x",
+      "name" : "hidden folder",
+      "path" : "/Users/x/p/.git/config",
+      "place" : "hidden"
+    },
+    {
+      "folder" : "/Users/x/p",
+      "home" : "/Users/x",
+      "name" : "hidden file",
+      "path" : "/Users/x/p/.a",
+      "place" : "hidden"
+    },
+    {
+      "folder" : "/Users/x/.w/p",
+      "home" : "/Users/x",
+      "name" : "project in a hidden folder",
+      "path" : "/Users/x/.w/p/a.txt",
+      "place" : "inside"
+    },
+    {
+      "folder" : "/Users/x",
+      "home" : "/Users/x",
+      "name" : "home is no project",
+      "path" : "/Users/x/a.txt",
+      "place" : "outside"
+    },
+    {
+      "folder" : "/",
+      "home" : "/Users/x",
+      "name" : "root is no project",
+      "path" : "/Users/x/a.txt",
+      "place" : "outside"
+    },
+    {
+      "folder" : "/Users",
+      "home" : "/Users/x",
+      "name" : "above home",
+      "path" : "/Users/x/a.txt",
+      "place" : "outside"
+    },
+    {
+      "folder" : "",
+      "home" : "/Users/x",
+      "name" : "no folder",
+      "path" : "/Users/x/a.txt",
+      "place" : "outside"
+    },
+    {
+      "folder" : "D:\\p",
+      "home" : "/Users/x",
+      "name" : "Windows",
+      "path" : "D:\\p\\a.txt",
+      "place" : "inside"
+    }
+  ],
+  "sealed" : [
+    {
+      "box" : "BoxBoxBoxBoxBoxBox",
+      "from" : "t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs",
+      "id" : "Jxl97C8IK67Zz4uYUp_7qg",
+      "key" : "6b2e7c3f4083e8d8aa52d28deb3d776599fee47495db5efb0e09aa569b4c36fe",
+      "n" : 0,
+      "name" : "one byte",
+      "plain_bytes" : 1,
+      "sealed_bytes" : 65552,
+      "sealed_sha256" : "a074f0abb59b3d6073b275d80baf520711b4f70aa05c63419e4aa959edb1fb0d",
+      "sealed_start" : "e88e1d8a88cde1ed8e61b53737182cf2",
+      "size" : 1
+    },
+    {
+      "box" : "BoxBoxBoxBoxBoxBox",
+      "from" : "t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs",
+      "id" : "Jxl97C8IK67Zz4uYUp_7qg",
+      "key" : "6b2e7c3f4083e8d8aa52d28deb3d776599fee47495db5efb0e09aa569b4c36fe",
+      "n" : 0,
+      "name" : "a full 64 KB",
+      "plain_bytes" : 65536,
+      "sealed_bytes" : 65552,
+      "sealed_sha256" : "7a78024f3272635a9d56456e600511e64b5bb2cdd912616ddf5b0ab186c0b56c",
+      "sealed_start" : "e89123d7f4565b3476768362438b9e23",
+      "size" : 65536
+    },
+    {
+      "box" : "BoxBoxBoxBoxBoxBox",
+      "from" : "t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs",
+      "id" : "Jxl97C8IK67Zz4uYUp_7qg",
+      "key" : "6b2e7c3f4083e8d8aa52d28deb3d776599fee47495db5efb0e09aa569b4c36fe",
+      "n" : 2,
+      "name" : "last piece of three",
+      "plain_bytes" : 70000,
+      "sealed_bytes" : 131088,
+      "sealed_sha256" : "b211c1c5613f3844aead33c57129299c810b802f34bab334364faaedbaa8b04a",
+      "sealed_start" : "1e3e1b0992400cce8d97d6265cb71f01",
+      "size" : 2167152
+    },
+    {
+      "box" : "BoxBoxBoxBoxBoxBox",
+      "from" : "t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs",
+      "id" : "Jxl97C8IK67Zz4uYUp_7qg",
+      "key" : "6b2e7c3f4083e8d8aa52d28deb3d776599fee47495db5efb0e09aa569b4c36fe",
+      "n" : 0,
+      "name" : "first piece of three",
+      "plain_bytes" : 1048576,
+      "sealed_bytes" : 1048592,
+      "sealed_sha256" : "2449c21c1b9f9f16bfa95118040a710c11803cdcf31b7b0218b2176cab673e63",
+      "sealed_start" : "e89123d7f4565b3476768362438b9e23",
+      "size" : 2167152
+    },
+    {
+      "box" : "BoxBoxBoxBoxBoxBox",
+      "from" : "t2tp8vQx4G5drvkHMVAn3suOxG6C8fjd5jt4Da25CSs",
+      "id" : "Jxl97C8IK67Zz4uYUp_7qg",
+      "key" : "6b2e7c3f4083e8d8aa52d28deb3d776599fee47495db5efb0e09aa569b4c36fe",
+      "n" : 24,
+      "name" : "last piece of the largest",
+      "plain_bytes" : 1048576,
+      "sealed_bytes" : 1048592,
+      "sealed_sha256" : "fa47145ce7d012c18eee1d18ebb77c4059be86c162b227ae0ba0d9602b304d02",
+      "sealed_start" : "e0c062f529857254f001fb40b2336ceb",
+      "size" : 26214400
+    }
+  ],
+  "secrets" : [
+    {
+      "content" : "68656c6c6f",
+      "found" : null,
+      "name" : "nothing",
+      "path" : "/p/readme.md"
+    },
+    {
+      "content" : "",
+      "found" : "name",
+      "name" : ".env",
+      "path" : "/p/.env"
+    },
+    {
+      "content" : "",
+      "found" : "name",
+      "name" : ".env.production",
+      "path" : "/p/.env.production"
+    },
+    {
+      "content" : "4b45593d",
+      "found" : null,
+      "name" : ".env.example",
+      "path" : "/p/.env.example"
+    },
+    {
+      "content" : "",
+      "found" : "name",
+      "name" : "env without a dot is a name too",
+      "path" : "/p/env"
+    },
+    {
+      "content" : "",
+      "found" : null,
+      "name" : "environment is fine",
+      "path" : "/p/environment.ts"
+    },
+    {
+      "content" : "",
+      "found" : "name",
+      "name" : "prod.env",
+      "path" : "/p/prod.env"
+    },
+    {
+      "content" : "",
+      "found" : "name",
+      "name" : "upper case",
+      "path" : "/P/.ENV"
+    },
+    {
+      "content" : "",
+      "found" : "name",
+      "name" : "ssh key",
+      "path" : "/h/id_ed25519"
+    },
+    {
+      "content" : "7373682d656432353531392041414141",
+      "found" : null,
+      "name" : "public ssh key outside",
+      "path" : "/h/id_ed25519.pub"
+    },
+    {
+      "content" : "",
+      "found" : "place",
+      "name" : "in .ssh",
+      "path" : "/h/.ssh/config"
+    },
+    {
+      "content" : "",
+      "found" : "place",
+      "name" : "in .aws, Windows",
+      "path" : "C:\\Users\\x\\.aws\\config"
+    },
+    {
+      "content" : "",
+      "found" : "place",
+      "name" : "gh",
+      "path" : "/h/.config/gh/hosts.yml"
+    },
+    {
+      "content" : "",
+      "found" : null,
+      "name" : "other config",
+      "path" : "/h/.config/app/a.yml"
+    },
+    {
+      "content" : "",
+      "found" : "place",
+      "name" : "Chrome",
+      "path" : "/h/Library/Application Support/Google/Chrome/Default/History"
+    },
+    {
+      "content" : "",
+      "found" : "name",
+      "name" : "pem",
+      "path" : "/p/server.pem"
+    },
+    {
+      "content" : "",
+      "found" : "name",
+      "name" : "p12",
+      "path" : "/p/cert.P12"
+    },
+    {
+      "content" : "74657874",
+      "found" : "name",
+      "name" : "key",
+      "path" : "/p/a.key"
+    },
+    {
+      "content" : "504b0304",
+      "found" : null,
+      "name" : "Keynote is no key",
+      "path" : "/p/a.key"
+    },
+    {
+      "content" : "",
+      "found" : "name",
+      "name" : "terraform state",
+      "path" : "/p/terraform.tfstate"
+    },
+    {
+      "content" : "",
+      "found" : "name",
+      "name" : "Keepass",
+      "path" : "/p/db.kdbx"
+    },
+    {
+      "content" : "",
+      "found" : "name",
+      "name" : "client secret",
+      "path" : "/p/client_secret_12.json"
+    },
+    {
+      "content" : "780a2d2d2d2d2d424547494e205253412050524956415445204b45592d2d2d2d2d0a4d4949",
+      "found" : "key",
+      "name" : "private key inside",
+      "path" : "/p/notes.txt"
+    },
+    {
+      "content" : "2d2d2d2d2d424547494e205047502050524956415445204b455920424c4f434b2d2d2d2d2d",
+      "found" : "key",
+      "name" : "PGP private key inside",
+      "path" : "/p/notes.txt"
+    },
+    {
+      "content" : "2d2d2d2d2d424547494e2043455254494649434154452d2d2d2d2d0a4d4949",
+      "found" : null,
+      "name" : "certificate is fine",
+      "path" : "/p/notes.txt"
+    },
+    {
+      "content" : "2d2d2d2d2d424547494e20",
+      "found" : null,
+      "name" : "begin at the very end",
+      "path" : "/p/notes.txt"
+    },
+    {
+      "content" : "746f6b656e3a206768705f61423364614233646142336461423364614233646142336461423364614233646142336461423364",
+      "found" : "token",
+      "name" : "GitHub token",
+      "path" : "/p/a.md"
+    },
+    {
+      "content" : "6768705f616263",
+      "found" : null,
+      "name" : "GitHub token too short",
+      "path" : "/p/a.md"
+    },
+    {
+      "content" : "6768705f614233646142336461423364614233646142336461423364614233646142",
+      "found" : "token",
+      "name" : "GitHub token at the end",
+      "path" : "/p/a.md"
+    },
+    {
+      "content" : "786768705f61423364614233646142336461423364614233646142336461423364614233646142336461423364",
+      "found" : null,
+      "name" : "in the middle of a word",
+      "path" : "/p/a.md"
+    },
+    {
+      "content" : "414b494151375137513751375137513751375137",
+      "found" : "token",
+      "name" : "AWS",
+      "path" : "/p/a.md"
+    },
+    {
+      "content" : "414b494171377137713771377137713771377137",
+      "found" : null,
+      "name" : "AWS lower case",
+      "path" : "/p/a.md"
+    },
+    {
+      "content" : "786f78622d313233343536373839302d31323334353637383930",
+      "found" : "token",
+      "name" : "Slack",
+      "path" : "/p/a.md"
+    },
+    {
+      "content" : "736b2d616e742d61423364614233646142336461423364614233646142336461423364614233646142336461423364",
+      "found" : "token",
+      "name" : "Anthropic",
+      "path" : "/p/a.md"
+    },
+    {
+      "content" : "3d736b2d61423364614233646142336461423364614233646142336461423364614233646142336461423364",
+      "found" : "token",
+      "name" : "OpenAI",
+      "path" : "/p/a.md"
+    },
+    {
+      "content" : "61736b2d61423364614233646142336461423364614233646142336461423364614233646142336461423364",
+      "found" : null,
+      "name" : "sk- in a word",
+      "path" : "/p/a.md"
+    },
+    {
+      "content" : "41497a6161423364614233646142336461423364614233646142336461423364614233646142336461423364",
+      "found" : "token",
+      "name" : "Google",
+      "path" : "/p/a.md"
+    },
+    {
+      "content" : "2f2f72656769737472792f3a5f61757468546f6b656e3d61423364614233646142336461423364614233646142336461423364614233646142336461423364",
+      "found" : "token",
+      "name" : "npm",
+      "path" : "/p/a.md"
+    },
+    {
+      "content" : "6177735f7365637265745f6163636573735f6b6579203d2061423364614233646142336461423364614233646142336461423364614233646142336461423364",
+      "found" : "token",
+      "name" : "AWS secret",
+      "path" : "/p/a.md"
+    },
+    {
+      "content" : "6768705f78206768705f61423364614233646142336461423364614233646142336461423364614233646142336461423364",
+      "found" : "token",
+      "name" : "second try hits",
+      "path" : "/p/a.md"
+    },
+    {
+      "content" : "6700680070005f006100420033006400610042003300640061004200330064006100420033006400610042003300640061004200330064006100420033006400610042003300640061004200330064006100420033006400",
+      "found" : "token",
+      "name" : "UTF-16",
+      "path" : "/p/a.txt"
+    },
+    {
+      "content" : "78",
+      "found" : null,
+      "name" : "no name",
+      "path" : ""
+    }
+  ],
+  "sizes" : [
+    {
+      "name" : "0",
+      "pieces" : 0,
+      "sealed" : 0,
+      "size" : 0
+    },
+    {
+      "name" : "1",
+      "pieces" : 1,
+      "sealed" : 65552,
+      "size" : 1
+    },
+    {
+      "name" : "65535",
+      "pieces" : 1,
+      "sealed" : 65552,
+      "size" : 65535
+    },
+    {
+      "name" : "65536",
+      "pieces" : 1,
+      "sealed" : 65552,
+      "size" : 65536
+    },
+    {
+      "name" : "65537",
+      "pieces" : 1,
+      "sealed" : 131088,
+      "size" : 65537
+    },
+    {
+      "name" : "1048575",
+      "pieces" : 1,
+      "sealed" : 1048592,
+      "size" : 1048575
+    },
+    {
+      "name" : "1048576",
+      "pieces" : 1,
+      "sealed" : 1048592,
+      "size" : 1048576
+    },
+    {
+      "name" : "1048577",
+      "pieces" : 2,
+      "sealed" : 1114144,
+      "size" : 1048577
+    },
+    {
+      "name" : "3080192",
+      "pieces" : 3,
+      "sealed" : 3080240,
+      "size" : 3080192
+    },
+    {
+      "name" : "26214400",
+      "pieces" : 25,
+      "sealed" : 26214800,
+      "size" : 26214400
+    },
+    {
+      "name" : "26214401",
+      "pieces" : 0,
+      "sealed" : 26279936,
+      "size" : 26214401
+    },
+    {
+      "name" : "-1",
+      "pieces" : 0,
+      "sealed" : 0,
+      "size" : -1
+    }
+  ]
+}

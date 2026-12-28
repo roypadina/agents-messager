@@ -49,6 +49,26 @@ private struct Payload032: Decodable {
     var ask: Bool?
 }
 
+/// `Payload` of releases 0.3.4 to 0.5.0: 0.3.3 plus `rename`. A STRICT `Kind` enum: a `file` fails the decode, the engine drops it
+/// quietly. `files` and `fc` are fields it does not know. Never edit this copy.
+private struct Payload050: Decodable {
+    enum Kind: String, Decodable { case msg, left, pairRequest = "pair-request", pairAccept = "pair-accept", pairReveal = "pair-reveal", pairReject = "pair-reject", name, receipt, rename }
+    var id: String
+    var ts: Int64
+    var kind: Kind
+    var chat: Payload032.Chat?
+    var agent: String?
+    var text: String?
+    var reason: String?
+    var name: String?
+    var rc: Bool?
+    var ids: [String]?
+    var pv: Int?
+    var av: String?
+    var mpv: Int?
+    var ask: Bool?
+}
+
 /// The relay frame handling of every release from 0.1.0 to 0.2.1 (RelayClient.handle): what it does with a frame.
 private func relayFrame021(_ text: String) -> String {
     struct Frame: Decodable { var t: String; var id: Int?; var ts: Int64?; var body: String?; var op: String?; var ref: String?; var why: String? }
@@ -211,6 +231,38 @@ final class CompatTests: EngineTestCase {
                              "chat": ["id": i.id, "salt": i.salt, "members": i.members, "title": i.title]])
         await eventually("accepted") { await a.e.chats().first?.messages.contains { $0.text == "from an old app" } == true }
         XCTAssertTrue(drops(a).isEmpty, "\(drops(a))")
+    }
+
+    // MARK: Files: additive fields `fc` and `files`, an additive kind `file`
+
+    func testEveryOlderDecoderReadsAMessageWithFilesAndDropsOnlyTheFileState() throws {
+        var m = Payload(kind: .msg)
+        (m.agent, m.text, m.fc) = ("claude", "Sent 1 file.", 25)
+        m.files = [FileRef(id: Enc.b64u(Enc.random(16)), name: "a.csv", size: 5, sha: Enc.b64u(Enc.random(32)), key: Enc.b64u(Enc.random(32)))]
+        let d = try JSONEncoder().encode(m)
+        XCTAssertEqual(try JSONDecoder().decode(Payload050.self, from: d).text, "Sent 1 file.")
+        XCTAssertEqual(try JSONDecoder().decode(Payload032.self, from: d).text, "Sent 1 file.")
+        XCTAssertEqual(try JSONDecoder().decode(Payload021.self, from: d).text, "Sent 1 file.")
+        var s = Payload(kind: .file)
+        (s.file, s.state) = (Enc.b64u(Enc.random(16)), "saved")
+        XCTAssertNil(try? JSONDecoder().decode(Payload050.self, from: JSONEncoder().encode(s)))
+    }
+
+    /// A peer that never said `fc` (0.5.0 and older) gets no file and no question comes up; a peer that stops saying it (a downgrade) neither.
+    func testNoFileGoesToAPeerThatNeverSaidItTakesThem() async throws {
+        let (a, b) = try await paired()
+        await hello(a)
+        let id = try await a.e.create(alias: "bob", title: "Plan", text: "first", session: "s1").chatId
+        await eventually("a knows b takes files") { await a.e.connections().first?.fc == 25 }
+        clock.advance(days: 0.001)
+        await rawJSON(b, a, ["id": Enc.b64u(Enc.random(16)), "ts": clock.ms, "kind": "name", "name": "Bob", "pv": 2, "av": "0.5.0", "mpv": 1])  // b went back to 0.5.0
+        await eventually("a knows it does not") { await a.e.connections().first?.fc == nil }
+        let u = FileManager.default.temporaryDirectory.appendingPathComponent("am-compat-\(UUID().uuidString).csv")
+        try Data("a,b\n".utf8).write(to: u); defer { try? FileManager.default.removeItem(at: u) }
+        let args = try FileStage.copyAll(["paths": [u.path]], cwd: "/tmp", home: a.home)
+        do { _ = try await a.e.sendFiles(chat: id, staged: args["files"] as! [[String: Any]], text: "", session: "s1"); XCTFail("sent") } catch { XCTAssertTrue("\(error)".contains("does not take files"), "\(error)") }
+        let q = await a.e.fileQuestions(); XCTAssertEqual(q, []); XCTAssertEqual(relay.fileCalls, [])
+        XCTAssertEqual((try? FileManager.default.contentsOfDirectory(atPath: FileStage.folder(a.home).path)) ?? [], [], "no copy stays behind")
     }
 
     // MARK: Handshake

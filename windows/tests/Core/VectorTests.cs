@@ -11,7 +11,7 @@ namespace AgentsMessager.Tests;
 /// The shared test vectors in `vectors/` (see `vectors/README.md`): the Swift engine wrote them, this engine must compute the same.
 /// A failure names the entry. Never change a vector file by hand: `Tests/AgentsMessagerCoreTests/VectorTests.swift` writes them.
 /// </summary>
-public class VectorTests
+public partial class VectorTests
 {
     // MARK: Reading
 

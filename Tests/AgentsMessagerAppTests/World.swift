@@ -41,6 +41,7 @@ final class World {
         var config = EngineConfig()
         config.retryBase = 0.02
         config.excludedFolders = []
+        config.filesFolder = home.url.appendingPathComponent("saved")  // never the real Downloads
         config.proto = proto; config.minPeerProto = minPeer
         let engine = try Engine(home: home, name: name, transport: relay.transport(), config: config)
         await engine.start()

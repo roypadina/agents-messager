@@ -368,9 +368,13 @@ final class VectorTests: XCTestCase {
         }
         let versions: Obj = ["pv": 2, "av": "0.5.0", "mpv": 1]
         let msg: Obj = ["chat": chat(), "agent": "claude", "text": "hi"]
+        func file(_ c: Obj = [:]) -> Obj { ["id": b(16), "name": "a.csv", "size": 5, "sha": b(32), "key": b(32)].merging(c) { $1 } }
+        func withFile(_ c: Obj) -> Obj { p("msg", msg.merging(["files": [file(c)]]) { $1 }) }
         let req1: Obj = ["invite": x(64), "name": "Dana", "box": x(16), "relay": "https://relay.example", "token": x(16), "nonce": b(16)]
         let req2 = req1.merging(["invite": "eyJ2IjoyfQ", "k": b(16)]) { $1 }
         let kinds: [(String, Obj)] = [
+            ("msg with a file", p("msg", msg.merging(["files": [file()]]) { $1 })), ("msg with 10 files", p("msg", msg.merging(["text": "", "files": (0..<10).map { file(["id": Enc.b64u(bytes("file \($0)", 16))]) }]) { $1 })), ("msg, takes files", p("msg", msg.merging(["fc": 25]) { $1 }.merging(versions) { $1 })),
+            ("file saved", p("file", ["chat": chat(), "file": b(16), "state": "saved"])), ("file full", p("file", ["chat": chat(), "file": b(16), "state": "refused", "fc": 25].merging(versions) { $1 })), ("name, takes files", p("name", ["name": "Dana", "fc": 25].merging(versions) { $1 })),
             ("msg minimal", p("msg", msg)), ("msg full", p("msg", msg.merging(["text": "\(hebrew) \(family)\n\"/\\", "agent": "claude-2", "rc": true]) { $1 }.merging(versions) { $1 })), ("msg, empty text", p("msg", msg.merging(["text": ""]) { $1 })),
             ("left minimal", p("left", ["chat": chat(), "reason": "terminated"])), ("left full", p("left", ["chat": chat(hebrew), "reason": "declined"].merging(versions) { $1 })), ("left, removed", p("left", ["chat": chat(), "reason": "removed"])),
             ("pair-request, protocol 1", p("pair-request", req1)), ("pair-request minimal", p("pair-request", req2)), ("pair-request full", p("pair-request", req2.merging(versions) { $1 })),
@@ -430,6 +434,11 @@ final class VectorTests: XCTestCase {
         for n in [15, 16, 64, 65] { try lim("box: \(n)", p("pair-request", req2.merging(["box": x(n)]) { $1 })) }
         for n in [63, 64, 65] { try lim("invite, protocol 1: \(n)", p("pair-request", req1.merging(["invite": x(n)]) { $1 })) }
         for n in [0, 1, 4096, 4097] { try lim("invite: \(n)", p("pair-request", req2.merging(["invite": "@FILL@"]) { $1 }), ("A", n)) }
+        for n in [0, 1, 10, 11] { try lim("files: \(n)", p("msg", msg.merging(["files": (0..<n).map { file(["id": Enc.b64u(bytes("file \($0)", 16))]) }]) { $1 })) }
+        for n in [-1, 0, 1, FileSeal.maxBytes, FileSeal.maxBytes + 1, Int.max] { try lim("file size: \(n)", withFile(["size": n])) }
+        for (what, unit, n) in [("letters", "a", 0), ("letters", "a", 1), ("letters", "a", 255), ("letters", "a", 256), ("4-byte emoji", smile, 255), ("4-byte emoji", smile, 256), ("families", family, 36), ("families", family, 37)] { try lim("file name: \(n) \(what)", withFile(["name": "@FILL@"]), (unit, n)) }
+        for n in [0, 15, 16, 17] { try lim("file id: \(n) bytes", withFile(["id": b(n)])); try lim("file of a state: \(n) bytes", p("file", ["chat": chat(), "file": b(n), "state": "saved"])) }
+        for n in [0, 31, 32, 33] { try lim("file sha: \(n) bytes", withFile(["sha": b(n)])); try lim("file key: \(n) bytes", withFile(["key": b(n)])) }
 
         // Decodes, but `validate` refuses it.
         let ka = Enc.b64u(pub("a")), kb = Enc.b64u(pub("b"))
@@ -450,6 +459,8 @@ final class VectorTests: XCTestCase {
             ("no members", m(["chat": chat("Plan", ["members": [String]()])])), ("1 member", m(["chat": chat("Plan", ["members": [ka]])])), ("3 members", m(["chat": chat("Plan", ["members": [ka, kb, ka]])])),
             ("the same member twice", m(["chat": chat("Plan", ["members": [ka, ka]])])), ("another member", m(["chat": chat("Plan", ["members": [ka, Enc.b64u(pub("c"))]])])), ("member of 31 bytes", m(["chat": chat("Plan", ["members": [ka, b(31)]])])),
             ("two things wrong: the id comes first", p("msg", ["id": "x"])),
+            ("the same file twice", p("msg", msg.merging(["files": [file(), file()]]) { $1 })), ("one bad file among good ones", p("msg", msg.merging(["files": [file(), file(["id": b(3)])]]) { $1 })), ("file without chat", p("file", ["file": b(16), "state": "saved"])),
+            ("file without file", p("file", ["chat": chat(), "state": "saved"])), ("file without state", p("file", ["chat": chat(), "file": b(16)])), ("file with an unknown state", p("file", ["chat": chat(), "file": b(16), "state": "opened"])), ("file state in capitals", p("file", ["chat": chat(), "file": b(16), "state": "Saved"])),
         ]
         let invalid = try each(refused) { try entry($0.0, json($0.1)) }
         for e in invalid { XCTAssertFalse(["valid", "does not decode"].contains(e["result"] as? String), "\(e["name"]!): \(e["result"]!)") }
@@ -459,6 +470,7 @@ final class VectorTests: XCTestCase {
             ("members the other way round", m(["chat": chat("Plan", ["members": [kb, ka]])])), ("unknown fields", m(["x": 1, "zz": ["a": [1, NSNull()]], "chat": chat("Plan", ["color": "red"])])), ("fields of another kind", m(["ids": [String](), "token": "x", "ask": false])),
             ("null for an optional field", m(["pv": NSNull(), "av": NSNull(), "rc": NSNull(), "ids": NSNull()])), ("ts 0", m(["ts": 0])), ("negative ts", m(["ts": -5])), ("largest ts", m(["ts": Int64.max])), ("versions out of range", m(["pv": -1, "mpv": 5000, "av": "<b>"])),
             ("zero character in the text", m(["text": "a\u{0}b"])),
+            ("a path as a file name", withFile(["name": "../../.ssh/config"])), ("unknown field of a file", withFile(["run": true])), ("fc out of range", m(["fc": -1])), ("null for files", m(["files": NSNull(), "fc": NSNull()])),
         ]
         var tolerated = try each(fine) { try entry($0.0, json($0.1)) }
 
@@ -475,6 +487,8 @@ final class VectorTests: XCTestCase {
         ]
         var broken = try each(wrong) { try entry($0.0, json($0.1)) }
         for f in ["id", "salt", "members", "title"] { var c = chat(); c[f] = nil; broken.append(try entry("chat without \(f)", json(m(["chat": c])))) }
+        for f in ["id", "name", "size", "sha", "key"] { var c = file(); c[f] = nil; broken.append(try entry("a file without \(f)", json(m(["files": [c]])))); c[f] = NSNull(); broken.append(try entry("a file with null for \(f)", json(m(["files": [c]])))) }
+        for (n, c) in [("files as an object", m(["files": file()])), ("null among the files", m(["files": [file(), NSNull()]])), ("file size as text", withFile(["size": "5"])), ("file size 1.5", withFile(["size": 1.5])), ("fc as text", m(["fc": "25"])), ("fc true", m(["fc": true])), ("state a number", p("file", ["chat": chat(), "file": b(16), "state": 1]))] as [(String, Obj)] { broken.append(try entry(n, json(c))) }
         let cut = String(hello.dropLast())
         let texts: [Case] = [("empty", ""), ("null", "null"), ("a list", "[\(hello)]"), ("a text", "\"msg\""), ("cut", cut), ("text after it", hello + "x"), ("two objects", hello + hello), 
                        ("single quotes", hello.replacingOccurrences(of: "\"", with: "'")), ("a comment", "/* */" + hello), ("ts 1.5", raw("\(nowMs)", "1.5")), ("ts too large", raw("\(nowMs)", "9223372036854775808")), ("a newline inside a text", raw("Dana", "Da\nna"))]

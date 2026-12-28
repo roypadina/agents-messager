@@ -47,9 +47,24 @@ public struct ChatInfo: Codable, Equatable, Sendable {
     }
 }
 
+/// One file of a message (PROTOCOL.md section 11): where its sealed pieces lie is said by `id`, what is in them by the rest. The kind of file is
+/// not sent: the receiver looks for itself.
+public struct FileRef: Codable, Equatable, Sendable {
+    public var id: String  // b64u 16 bytes
+    public var name: String  // as the sender has it: remote text, cleaned before anything uses it
+    public var size: Int
+    public var sha: String  // b64u SHA-256 of the whole file
+    public var key: String  // b64u 32 bytes, for this file only
+
+    func validate() throws {
+        guard Enc.fromB64u(id)?.count == 16, Enc.fromB64u(sha)?.count == 32, Enc.fromB64u(key)?.count == 32, FileSeal.pieces(size) > 0,
+              (1...255).contains(name.unicodeScalars.count) else { throw AMError("file") }
+    }
+}
+
 /// One struct for all kinds; which fields are required depends on `kind` (see `validate`).
 public struct Payload: Codable, Equatable {
-    public enum Kind: String, Codable { case msg, left, pairRequest = "pair-request", pairAccept = "pair-accept", pairReveal = "pair-reveal", pairReject = "pair-reject", name, receipt, rename }
+    public enum Kind: String, Codable { case msg, left, pairRequest = "pair-request", pairAccept = "pair-accept", pairReveal = "pair-reveal", pairReject = "pair-reject", name, receipt, rename, file }
 
     public var id: String
     public var ts: Int64
@@ -72,6 +87,10 @@ public struct Payload: Codable, Equatable {
     public var pv: Int?  // the sender's peer protocol
     public var av: String?  // the sender's app version
     public var mpv: Int?  // the lowest peer protocol the sender still talks to
+    public var fc: Int?  // the sender takes files, up to this many MB (section 11); absent = it does not, or cannot
+    public var files: [FileRef]?  // msg: the files that belong to it
+    public var file: String?  // file: which file of the RECEIVER of this frame
+    public var state: String?  // file: saved | refused
     public var ask: Bool?  // name (version hello): the sender does not know my version yet, answer with a hello
 
     public init(id: String = Enc.b64u(Enc.random(16)), ts: Int64 = Int64(Date().timeIntervalSince1970 * 1000), kind: Kind) {
@@ -85,6 +104,7 @@ public struct Payload: Codable, Equatable {
     static let tokenRegex = #"^[A-Za-z0-9_-]{16,128}$"#
     static let reasons: Set<String> = ["terminated", "declined", "removed"]
     static let rejectReasons: Set<String> = ["declined", "mismatch", "conflict", "used", "cancelled"]
+    static let fileStates: Set<String> = ["saved", "refused"]
     static let inviteV2Regex = #"^[A-Za-z0-9_-]{1,4096}$"#
 
     func matches(_ s: String?, _ regex: String) -> Bool { s?.range(of: regex, options: .regularExpression) != nil }
@@ -97,6 +117,10 @@ public struct Payload: Codable, Equatable {
             try chat.unwrapped("chat").validate()
             guard matches(agent, Self.agentRegex) else { throw AMError("agent") }
             guard let text, text.count <= 40000 else { throw AMError("text") }
+            if let files {
+                guard (1...FileStage.maxFiles).contains(files.count), Set(files.map(\.id)).count == files.count else { throw AMError("files") }
+                for f in files { try f.validate() }
+            }
         case .left:
             try chat.unwrapped("chat").validate()
             guard let reason, Self.reasons.contains(reason) else { throw AMError("reason") }
@@ -125,6 +149,10 @@ public struct Payload: Codable, Equatable {
         case .receipt:
             try chat.unwrapped("chat").validate()
             guard let ids, (1...Self.maxReceiptIds).contains(ids.count), ids.allSatisfy({ Enc.fromB64u($0)?.count == 16 }) else { throw AMError("ids") }
+        case .file:
+            try chat.unwrapped("chat").validate()
+            guard Enc.fromB64u(file ?? "")?.count == 16 else { throw AMError("file") }
+            guard let state, Self.fileStates.contains(state) else { throw AMError("state") }
         case .rename:  // shared topic changed: `chat` is the chat as created (its title stays the id's input), `text` the new title
             try chat.unwrapped("chat").validate()
             guard let text, (1...200).contains(text.count), text.utf8.count <= 800 else { throw AMError("text") }

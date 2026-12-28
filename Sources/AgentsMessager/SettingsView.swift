@@ -66,6 +66,38 @@ struct SettingsView: View {
                     }
                 }
             }
+            PDGroup("Files", caption: "Every send and every save asks you, unless you allowed it for a session or a person. Saved files are never opened by the app. Up to \(FileSeal.maxMB) MB each.") {
+                PDToggle("Agents may ask to send files", isOn: Binding(get: { model.files.send }, set: { on in Task { await model.setFiles(send: on) } }))
+                PDToggle("Take files from other people", caption: "Off: they are told that this Mac takes no files.", isOn: Binding(get: { model.files.take }, set: { on in Task { await model.setFiles(take: on) } }))
+                PDBlock {
+                    HStack(alignment: .firstTextBaseline) {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("Save files in")
+                            Text(ApprovalText.path(model.files.folder.path)).font(PDType.meta).foregroundStyle(theme.secondaryInk).lineLimit(1).truncationMode(.middle).help(model.files.folder.path)
+                        }
+                        Spacer()
+                        Button("Change…") {
+                            let p = NSOpenPanel()
+                            (p.canChooseDirectories, p.canChooseFiles, p.canCreateDirectories) = (true, false, true)
+                            p.message = "Do not choose a folder your agents work in: files from outside would lie among your own."
+                            if p.runModal() == .OK, let u = p.url { Task { await model.setFiles(folder: u.path) } }
+                        }.pdButton(small: true, tip: "Choose another folder")
+                        if model.ownFolder { Button("Use Downloads") { Task { await model.setFiles(folder: "") } }.pdButton(small: true, tip: "Back to Downloads") }
+                    }
+                }
+                ForEach(model.allowances) { a in
+                    PDBlock {
+                        HStack(alignment: .firstTextBaseline) {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(FileText.row(a)).lineLimit(2)
+                                Text("Without asking · \(FileText.until(a))").font(PDType.meta).foregroundStyle(theme.secondaryInk)
+                            }
+                            Spacer()
+                            Button("Revoke") { Task { await model.revokeFiles(a.id) } }.pdButton(small: true, tip: "Ask again each time")
+                        }
+                    }
+                }
+            }
             PDGroup("Relay") {
                 PDBlock { Text(model.relay).textSelection(.enabled) }
             }

@@ -6,7 +6,8 @@ public enum TestVerbs {
     public static let usage = """
         verbs: invite [name] [hours] | open <link> | continue-pairing <id> | pairings | confirm <id> <alias> | reject <id> | revoke <inviteId> | alerts | dismiss-alert <id> |
         connections | chats | transcript <chat> | terminate <chat> | decline <chat> | block <alias> on|off | remove <alias> |
-        continue <chat> | ask-join <chat> <sessionId> | sessions
+        continue <chat> | ask-join <chat> <sessionId> | sessions |
+        files | files-answer <id> yes|no | files-allow send|save <alias> | own <alias> on|off | files-folder <path>
         """
 
     /// One request line `{"verb":..,"args":[..]}` -> `{"ok":bool,"text":..}`.
@@ -71,6 +72,18 @@ public enum TestVerbs {
         case "ask-join": try await engine.askSessionToJoin(chat: try arg(0), session: try arg(1)); return "ok"
         case "sessions":
             return await engine.sessions.values.map { "\($0.info.id)\t\($0.info.agent)\t\($0.info.cwd)\twake=\($0.info.wake.map { "\($0.adapter):\($0.target)" }.joined(separator: ","))\tjoined=\($0.joined.keys.sorted().joined(separator: ","))" }.joined(separator: "\n")
+        case "files": return await engine.fileQuestions().map { q in "\(q.id)\t\(q.use.rawValue)\t\(q.chat)\t\(q.plain)\t" + q.items.map(\.name).joined(separator: "|") }.joined(separator: "\n")
+        case "files-answer":
+            let id = try arg(0), yes = try arg(1) == "yes"
+            guard let q = await engine.fileQuestions().first(where: { $0.id == id }) else { throw AMError("no question \(id)") }
+            if q.use == .send { try await engine.answerSend(id: id, yes: yes) }
+            else if let m = q.message { if yes { try await engine.saveFiles(chat: q.chat, message: m) } else { try await engine.refuseFiles(chat: q.chat, message: m) } }
+            return "ok"
+        case "files-allow":
+            guard let use = FileUse(rawValue: try arg(0)) else { throw AMError("send or save") }
+            try await engine.allowFiles(use, chat: nil, person: try await key(engine, alias: try arg(1)), for: nil); return "ok"
+        case "own": try await engine.setOwnComputer(try await key(engine, alias: try arg(0)), try arg(1) == "on"); return "ok"
+        case "files-folder": try await engine.setFileSettings(folder: try arg(0)); return "ok"
         default: throw AMError("unknown verb \(verb)\n" + usage)
         }
     }

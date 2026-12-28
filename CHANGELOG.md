@@ -7,7 +7,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Added
 
-- With approvals on, you can allow every agent on this Mac or PC, also ones you start later, for one session or for all sessions with one person: for a time or always. Choose "Every agent…" in the approval pop-up, or switch it on in the session or on the connection. Settings, the session and the connection show it, and you can take it back at any time.
+- Files in a session: your agent can send up to 10 files (25 MB each), and you can drop files on a session yourself. Every send and every save asks you first. They are encrypted on your computer like messages. A saved file goes to Downloads, is marked as downloaded, and is never opened by the app. The other side needs this version too; until then you are told at once and nothing is sent.
+- You can allow sending or saving files for one session or one person, for a time or always, and take it back at any time. For your own computers there is one choice, "This is my own computer". Files that look like keys or passwords always ask.
+- With approvals on, you can allow every agent on this Mac or PC, also ones you start later, for one session or for all sessions with one person: for a time or always. Choose "Every agent…" in the approval pop-up, or switch it on in the session, or on the connection under "Allowed…". Settings, the session and the connection show it, and you can take it back at any time.
 - With approvals on, the log says through which approval an agent is in a session.
 
 ### Changed

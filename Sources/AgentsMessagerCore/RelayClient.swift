@@ -267,6 +267,54 @@ public final class RelayClient: RelayTransport, @unchecked Sendable {
     }
 }
 
+// Files (PROTOCOL.md section 11).
+extension RelayClient {
+    static func fileURL(origin: URL, box: String, _ parts: String...) -> URL? {
+        boxURL(origin: origin, box: box).map { u in (["file"] + parts).reduce(u) { $0.appendingPathComponent($1) } }
+    }
+
+    private func file(_ method: String, _ url: URL?, token: String, body: Data? = nil) async -> FileAnswer {
+        guard let url else { return .retry("bad relay url or box") }
+        var req = URLRequest(url: url)
+        req.httpMethod = method
+        req.httpBody = body
+        req.timeoutInterval = 60  // without any byte moving, not for the whole piece
+        req.setValue("application/octet-stream", forHTTPHeaderField: "Content-Type")
+        req.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
+        do {
+            let (data, resp) = try await postSession.data(for: req)
+            let status = (resp as? HTTPURLResponse)?.statusCode ?? 0, why = String(String(decoding: data.prefix(60), as: UTF8.self))
+            switch status {
+            case 200: return .ok(data)
+            case 404 where why != "not found": return .retry("http 404")  // Cloudflare's own page, not the relay (seen right after a deploy)
+            case 400..<500 where status != 408 && status != 429: return .no(status, why)
+            default: return .retry(status == 429 ? why : "http \(status)")
+            }
+        } catch { return .retry(error.localizedDescription) }
+    }
+
+    public func fileCreate(relayOrigin: URL, box: String, token: String, id: String, bytes: Int, pieces: Int) async -> FileAnswer {
+        let body = try? JSONSerialization.data(withJSONObject: ["id": id, "bytes": bytes, "pieces": pieces])
+        return await file("POST", Self.fileURL(origin: relayOrigin, box: box), token: token, body: body)
+    }
+
+    public func filePut(relayOrigin: URL, box: String, token: String, id: String, n: Int, data: Data) async -> FileAnswer {
+        await file("PUT", Self.fileURL(origin: relayOrigin, box: box, id, String(n)), token: token, body: data)
+    }
+
+    public func fileTakeBack(relayOrigin: URL, box: String, token: String, id: String) async { _ = await file("DELETE", Self.fileURL(origin: relayOrigin, box: box, id), token: token) }
+
+    public func fileGet(id: String, n: Int) async -> FileAnswer {
+        guard let c = lock.withLock({ creds }) else { return .retry("not connected") }
+        return await file("GET", Self.fileURL(origin: origin, box: c.box, id, String(n)), token: c.token)
+    }
+
+    public func fileDelete(id: String) async {
+        guard let c = lock.withLock({ creds }) else { return }
+        _ = await file("DELETE", Self.fileURL(origin: origin, box: c.box, id), token: c.token)
+    }
+}
+
 private final class OpenDelegate: NSObject, URLSessionWebSocketDelegate, @unchecked Sendable {
     weak var client: RelayClient?
     // the read token is a Bearer header: refuse redirects like the POST session

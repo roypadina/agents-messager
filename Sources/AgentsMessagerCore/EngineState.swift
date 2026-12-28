@@ -22,6 +22,7 @@ public struct Connection: Codable, Equatable, Sendable {
     public var pv: Int?  // their peer protocol; nil = nothing heard since this version, 1 = a release up to 0.2.1
     public var av: String?  // their app version, when they said it
     public var mpv: Int?  // the lowest peer protocol they talk to
+    public var fc: Int?  // they take files, up to this many MB; nil = not (yet)
     public var hello: String?  // the versions this side last announced to them (`Engine.helloTag`)
     public var vts: Int64?  // `ts` of the payload that set pv/av/mpv: an older one (a redelivered frame) changes nothing
 }
@@ -37,12 +38,13 @@ public struct ChatMsg: Codable, Equatable, Sendable {
     public var stable: String?  // for `mine`: that session's stable agent id, to find it again after a resume
     public var failed: Bool?  // for `mine`: the post failed for good (log record `msgfail`)
     public var rc: Bool?  // inbound: the sender understands seen receipts (payload `rc`)
+    public var files: [FileItem]?  // its files and what became of them (EngineFiles.swift)
     public var seenAt: Int64?  // inbound: when the first local agent saw it (`aseen`); `mine`: when the peer told us an agent of theirs saw it (`rcpt`)
     /// Inbound: when this app received it (the `in` record's `at`, so it exists for every old message too). Derived on load, never
     /// stored or sent: it is not a coding key, so the log, the wire and the CLI/MCP output stay exactly as before.
     public var rts: Int64?
 
-    enum CodingKeys: String, CodingKey { case seq, mine, agent, text, ts, id, session, stable, failed, rc, seenAt }
+    enum CodingKeys: String, CodingKey { case seq, mine, agent, text, ts, id, session, stable, failed, rc, files, seenAt }
 }
 
 public struct Chat: Codable, Equatable, Sendable {
@@ -148,6 +150,7 @@ struct Rec: Codable {
     var sess: SessRec?, dorm: DormRec?
     var ids: [String]?  // `aseen` / `rcpt`: message ids
     var seq: Int?, by: String?, n: Int?  // `read` (chatId, seq), `hist-clear` (chatId?, seq = high-water, by, n) and `act` (chatId?, by, why = what); no message text, ever
+    var file: FileMark?, fsend: FileSend?  // `file`: what became of a file of a message; `fsend` (snapshot) / `fsend-del` (id): files on their way out
 }
 
 /// One audit entry, never any text: a history clear (log record `hist-clear`: who, which chat (nil = all), how many messages went) or an
@@ -177,6 +180,8 @@ struct State {
     var gone = Set<String>()  // ids of chats cleared away after they closed: a late message for one is dropped, never a new request
     var sess: [String: SessRec] = [:]  // agent sessions with joins, restored on start
     var dorm: [String: DormRec] = [:]
+    var fsends: [String: FileSend] = [:]
+    var fsendEnded = false  // the log may still hold lines of ended ones
     var seq = 0
     static let maxAudit = 500
     static let seenKeepMs: Int64 = 90 * 86_400_000
@@ -210,6 +215,9 @@ struct State {
         case "rcpt0": receiptsOn = true
         case "msgfail":
             if let c = r.chatId, let i = r.id, let k = chats[c]?.messages.firstIndex(where: { $0.id == i && $0.mine }) { chats[c]?.messages[k].failed = true }
+        case "file": if let c = r.chatId, let f = r.file { note(c, f) }
+        case "fsend": if let x = r.fsend { fsends[x.id] = x }
+        case "fsend-del": if let i = r.id { fsends[i] = nil; fsendEnded = true }
         case "sess": if let x = r.sess { sess[x.info.id] = x }
         case "sess-del": if let i = r.id { sess[i] = nil }
         case "dorm": if let x = r.dorm { dorm[x.key] = x }
@@ -235,6 +243,15 @@ struct State {
         func stamp(_ ms: inout [ChatMsg]) { for i in ms.indices where ms[i].mine == mine && ms[i].seenAt == nil && set.contains(ms[i].id) { ms[i].seenAt = at } }
         if chats[chat] != nil { stamp(&chats[chat]!.messages) }
         if orphans[chat] != nil { stamp(&orphans[chat]!) }
+    }
+
+    mutating func note(_ chat: String, _ f: FileMark) {
+        func set(_ ms: inout [ChatMsg]) {
+            guard let i = ms.firstIndex(where: { $0.id == f.msg && $0.mine == (f.mine == true) }), let k = ms[i].files?.firstIndex(where: { $0.ref.id == f.id }) else { return }
+            ms[i].files![k].mark = f
+        }
+        if chats[chat] != nil { set(&chats[chat]!.messages) }
+        if orphans[chat] != nil { set(&orphans[chat]!) }
     }
 
     /// Lines that do not decode are skipped, never fatal.
@@ -298,7 +315,7 @@ struct State {
             switch r.t {
             case "in" where chats.contains(cid):
                 if let f = r.from, let m = r.msg, let seen = try? enc.encode(Rec(t: "seen", at: r.at, id: m.id, from: f)) { out.append(seen) }
-            case "out" where chats.contains(cid), "aseen" where chats.contains(cid), "rcpt" where chats.contains(cid): break
+            case "out" where chats.contains(cid), "aseen" where chats.contains(cid), "rcpt" where chats.contains(cid), "file" where chats.contains(cid): break
             case "drop" where noise, "msgfail" where noise, "act" where audit, "hist-clear" where audit: break  // event noise; the audit only when the user wipes it
             case "chat" where delete.contains(r.chat?.info.id ?? ""), "read" where delete.contains(cid): break
             case "post" where r.post.map({ finished.contains($0.pid) && chats.contains(postChat[$0.pid] ?? "") }) == true: break
@@ -316,6 +333,15 @@ struct State {
             guard let r = try? dec.decode(Rec.self, from: l) else { return true }
             let pid = r.post?.pid ?? r.pid
             return !(["post", "posted", "postfail"].contains(r.t) && pid.map(pids.contains) == true)
+        }
+    }
+
+    /// The log without the files that are no longer on their way out.
+    static func droppingSends(_ lines: [Data], keep: Set<String>) -> [Data] {
+        let dec = JSONDecoder(), mark = Data("fsend".utf8)
+        return lines.filter { l in
+            guard l.range(of: mark) != nil, let r = try? dec.decode(Rec.self, from: l), ["fsend", "fsend-del"].contains(r.t) else { return true }
+            return keep.contains(r.fsend?.id ?? r.id ?? "")
         }
     }
 
@@ -337,10 +363,11 @@ struct State {
             case "pairing", "pairing-del": last["pairing|\(r.pairing?.id ?? r.id ?? "")"] = i
             case "alert": last["alert|\(r.alert?.id ?? "")"] = i
             case "sess", "sess-del": last["sess|\(r.sess?.info.id ?? r.id ?? "")"] = i
+            case "fsend", "fsend-del": last["fsend|\(r.fsend?.id ?? r.id ?? "")"] = i
             case "dorm", "dorm-del": last["dorm|\(r.dorm?.key ?? r.key ?? "")"] = i
             case "cap": if r.at > now - 86_400_000 { keep.insert(i) }
             case "chat": last["chat|\(r.chat?.info.id ?? "")"] = i
-            case "in", "out", "seen", "msgfail", "aseen", "rcpt": if r.at > now - seenKeepMs { keep.insert(i) }
+            case "in", "out", "seen", "msgfail", "aseen", "rcpt", "file": if r.at > now - seenKeepMs { keep.insert(i) }
             case "rcpt0": keep.insert(i)
             case "gone": last["gone|\(r.chatId ?? "")"] = i
             case "post": if let p = r.post { open[p.pid] = i }

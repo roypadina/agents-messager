@@ -140,7 +140,7 @@ class PopupWindow: NSPanel {
 /// The window of a notification at the top right: it never takes focus from what the user is typing. Only a click into it does, and then Escape closes it
 /// (`onEscape`). The card draws its own shape and shadow, the rest of the window is transparent and lets clicks through.
 @MainActor
-private final class NoticeWindow {
+final class NoticeWindow {
     private final class Panel: PopupWindow {
         var onEscape: (() -> Void)?
         override var canBecomeKey: Bool { true }

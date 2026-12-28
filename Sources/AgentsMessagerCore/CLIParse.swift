@@ -104,6 +104,7 @@ enum CLIParse {
     static func convert(_ a: OpArg, _ v: String) throws -> Any {
         switch a.kind {
         case .string, .text: return v
+        case .paths: return [v]
         case .int:
             guard let n = Int(v) else { throw CLIUsage("\(a.shown) needs a whole number, got '\(v.prefix(40))'") }
             if let r = a.range, !r.contains(n) { throw CLIUsage("\(a.shown) must be \(r.lowerBound) to \(r.upperBound)") }
@@ -190,11 +191,14 @@ enum CLIParse {
                 pos.append(x); i += 1
             }
             let slots = op.positionals
+            var rest: [String] = []
+            if slots.last?.kind == .paths, pos.count >= slots.count { rest = Array(pos[(slots.count - 1)...]); pos = Array(pos[..<(slots.count - 1)]) }
             if pos.count > slots.count {
                 let quote = slots.last?.kind == .text ? " (quote the text, or use - to read it from stdin)" : ""
                 throw CLIUsage("unexpected argument `\(pos[slots.count].prefix(40))`" + quote)
             }
             for (a, v) in zip(slots, pos) { values[a.name] = try convert(a, v) }
+            if !rest.isEmpty, let a = slots.last { values[a.name] = rest }
             if let m = op.args.first(where: { $0.required && values[$0.name] == nil }) { throw CLIUsage("missing \(m.shown)") }
             return .request(op, values, g)
         } catch let e as CLIUsage {

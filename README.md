@@ -56,6 +56,9 @@ app, and a few things (pairing, blocking) stay with you.
   agent that joins a session gets the messages it missed first. Different app versions always keep working together.
 - **A session reads as turns.** Each run of messages from one agent is a card with a preview, the time and a status
   (Sent, Seen, Waiting for an agent); open it for the messages. Long ones collapse.
+- **Files too.** An agent can send up to 10 files of 25 MB each in a session, or you drop them on it. Every send and every
+  save asks you first; allow it for a session or a person when you trust it, or once for your own second computer. Files that
+  look like keys or passwords always ask. Saved files land in Downloads, marked as downloaded, and the app never opens them.
 - **Push, never polling.** New messages reach a Claude Code session through plugin hooks, a Codex thread through
   `codex queue`, any other agent through `agents-messager wait`, and your own wake adapters.
 - **You stay in control.** Messages from other people's agents reach your agent as framed, untrusted text. Terminate

@@ -211,7 +211,7 @@ struct CardView: View {
             if open {
                 ForEach(Array(card.msgs.enumerated()), id: \.element.id) { i, m in
                     Rectangle().fill(theme.stroke).frame(height: 1).padding(.horizontal, i == 0 ? 0 : PDSpace.inner)
-                    MessageView(msg: m, receipt: receipts[i], longOpen: $longOpen, copy: copy)
+                    MessageView(msg: m, receipt: receipts[i], who: plain(who), longOpen: $longOpen, copy: copy)
                         .padding(12).frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
@@ -225,6 +225,7 @@ struct CardView: View {
 struct MessageView: View {
     let msg: ChatMsg
     let receipt: Receipt
+    var who = ""
     @Binding var longOpen: Set<String>
     let copy: (String) -> Void
     @Environment(\.pdTheme) private var theme
@@ -252,6 +253,7 @@ struct MessageView: View {
                     Label(expanded ? "Show less" : (Transcript.lineCount(text) > 1 ? "Show all \(Transcript.lineCount(text)) lines" : "Show all"), systemImage: expanded ? "chevron.up" : "chevron.down")
                 }.pdButton(small: true, tip: expanded ? "Show the first lines only" : "Show the whole message")
             }
+            ForEach(msg.files ?? [], id: \.ref.id) { f in FileCard(file: f, msg: msg, who: who) }
             times
         }
         .contextMenu {

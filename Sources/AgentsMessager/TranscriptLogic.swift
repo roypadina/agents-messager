@@ -106,7 +106,8 @@ enum Transcript {
         var lastDay = "", lastT: Int64 = 0, dividerDone = false
         var agentsSeen = Set<String>()
         func flush() { if let c = cur { rows.append(.card(c)); cur = nil } }
-        for m in msgs {
+        for var m in msgs {
+            if m.agent == "app" { m.agent = "" }  // files the person sent by hand: no agent wrote it
             let t = max(when(m), lastT)  // a clock that jumped back never moves a message to an earlier day
             let day = calendar.startOfDay(for: date(t)).formatted(.iso8601.year().month().day())
             if day != lastDay { flush(); rows.append(.day(dayTitle(t, calendar: calendar, now: now), key: day)); lastDay = day }

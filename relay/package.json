@@ -2,5 +2,5 @@
   "name": "agents-messager-relay",
   "private": true,
   "type": "module",
-  "scripts": { "test": "node --test test/relay.test.mjs" }
+  "scripts": { "test": "node --test test/*.test.mjs" }
 }

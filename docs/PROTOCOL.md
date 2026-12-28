@@ -52,7 +52,7 @@ Owner -> server:
 ## 3. Payload (inside the envelope)
 
 ```
-common : {"id":"<b64u 16 bytes>","ts":<ms>,"kind":"msg"|"left"|"pair-request"|"pair-reveal"|"pair-accept"|"pair-reject"|"name"|"receipt"|"rename"}
+common : {"id":"<b64u 16 bytes>","ts":<ms>,"kind":"msg"|"left"|"pair-request"|"pair-reveal"|"pair-accept"|"pair-reject"|"name"|"receipt"|"rename"|"file"}
 msg    : + "chat":{"id","salt","members":[keyA,keyB],"title"}, "agent":"<label>", "text":"<text>"
 left   : + "chat":{...}, "reason":"terminated"|"declined"|"removed"
 pair-request : + "k":"<b64u 16>","invite":"<the invite string>","name","box","relay","token":"<Y>","nonce":"<nA, b64u 16>"   (section 4)
@@ -62,6 +62,9 @@ pair-reject  : + "t":"<b64u 32>"?,"reason":"declined"|"mismatch"|"conflict"|"use
 name         : + "name":"<1..100 chars>" — the sender's own display name changed (only from an active connection; no chat). The receiver updates that connection's `name`, and its local alias too when the alias still follows the name; a local rename stays. Dedupe like any message (`seen`).
 receipt      : + "chat":{...}, "ids":[<id of a message of the RECEIVER of this frame>, 1..100]  — an agent on the sender's side has now seen those messages (section 9)
 rename       : + "chat":{...as created: the title stays the one the chat id was made from}, "text":"<new shared topic, 1..200 chars>" — either side renamed the session's topic (0.3.4). The newest `ts` wins (ties: larger payload `id`); the receiver stores it as `Chat.sharedTitle` and tells its joined agents once. Versions up to 0.3.3 drop the unknown kind quietly and keep the old title (acked, one text-free `drop` line), and every frame they send still carries the created title, which the receiver accepts. Never for an ended chat, never creates a chat.
+file         : + "chat":{...}, "file":"<file id>", "state":"saved"|"refused" — what became of a file of a message of the RECEIVER of this frame (section 11); sent only to a peer whose payloads carry `fc`
+msg (files)  : + "files":[{"id":"<b64u 16>","name","size":<bytes>,"sha":"<b64u 32>","key":"<b64u 32>"}, 1..10]  (section 11); sent only to a peer whose payloads carry `fc`
+every kind   : + "fc":<MB> — the sender takes files, up to this many MB each (section 11); absent = it does not
 msg (new)    : + "rc":true — the sender understands `receipt`; omitted by older versions
 every kind (protocol 2+): + "pv":<int>,"av":"<app version>","mpv":<int> — the sender's peer protocol, app version and the lowest peer protocol it talks to (section 10); absent = protocol 1
 name (protocol 2+): + "ask":true — a version hello whose sender does not know my version yet: answer with a hello (section 10)
@@ -261,6 +264,45 @@ update instead of failing silently.
   `update-required` from our `mpv`); (4) release with the Sparkle critical-update tag; (5) once that release is out, raise the
   relay's `MIN_PROTO` / `MIN_APP` if the relay contract changed (`wrangler.toml`, deploy). Tests: the pinned decoders in
   `Tests/AgentsMessagerCoreTests/CompatTests.swift` (copies of what is installed: never edit them, add the new version's copy).
+
+## 11. Files
+
+A file travels beside its message: sealed pieces wait in the receiver's mailbox at the relay, the message says what they are. The relay sees a
+random id, a size in steps of 64 KB, a time and the sender's token. It never sees a name, a kind, a key or content.
+
+**Sealing** (`FileSeal`; bytes in `vectors/files.json`). A file has 1 to 26,214,400 bytes (25 MB), its own random 16-byte `id` and its own random
+32-byte `key`. Piece `n` is the bytes from `n * 1,048,576`; the last one is filled with zeros up to a multiple of 65,536. Each piece is sealed
+with ChaCha20-Poly1305: nonce = 4 zero bytes + `n` as 8 bytes big-endian, AAD = `am-file1|<recipient box>|<sender key b64u>|<file id>|<n>|<number of pieces>`,
+result = ciphertext + 16-byte tag. One key is for one frozen copy: the sender checks its SHA-256 before every (re)start of an upload, because other
+bytes under the same key and nonce would break the seal.
+
+**Relay routes** (`Authorization: Bearer <token>`; `{id}` = 22 b64u characters):
+
+| Route | Token | Result |
+|---|---|---|
+| `POST /v1/box/{box}/file` `{"id","bytes":<all sealed bytes>,"pieces"}` | a send token without a use limit (a confirmed connection; never a pairing token) | 200, also for the same again; 409 same id with other numbers or another sender; 400; 403; 413; 429 `quota` or `busy` |
+| `PUT /v1/box/{box}/file/{id}/{n}` raw sealed piece | the token that made it, still allowed | 200; a piece that is there is never replaced; 400 wrong length; 404; 411 no Content-Length; 413; 429 `rate` |
+| `GET /v1/box/{box}/file/{id}/{n}` | the read token | 200 the piece; 404 |
+| `DELETE /v1/box/{box}/file/{id}` | the read token, or the token that made it | 200, also when it is gone; 403 |
+
+- Limits: 100 MB waiting per send token, 200 MB per mailbox, 300 pieces a minute per token; for the whole relay 2 GB kept, 10,000 pieces a day, 500 MB
+  a day per network address (IPv6: per /64; only a salted hash is kept, for a day). They are far below the free plan's limits, so files stop
+  (`busy`) long before messages would. A file is gone after 3 days, an unfinished upload after 1.
+- A relay from before files answers 404 `not found` to all of them. A 404 with another text (Cloudflare's own, right after a deploy) is tried again.
+
+**Sender.** All pieces first, then the `msg` with `files`. So the other side never sees a file that is not there, and it need not be online. Messages have
+their own queue and never wait for a file. Not through after 24 hours = given up.
+
+**Receiver.** A message whose `files` break a limit is dropped whole, like any invalid payload. `name` is remote text: only `FileName.clean(name)` is
+shown or used. It fetches, opens, checks size and SHA-256, saves, then deletes the file at the relay and posts `file` `saved`; a no posts `refused`.
+
+**Whether** a file leaves or is saved is local and never on the wire: a question to the user, or a standing yes kept in `<home>/file-rules.json`
+(ENGINE.md "Files"). `fc` is left out when the user set files to Never.
+
+**Older versions** (0.1.0 to 0.5.0) ignore `fc` and `files` and drop the kind `file`; they are never sent the last two, because their payloads carry no
+`fc`. The hello of section 10 is sent again when `fc` changes, so an update or a changed setting is known within seconds. Socket ops `files.send`,
+`files.list`, `files.cancel`: the caller's own process (CLI or MCP server) copies the files into `<home>/files/out/<22 b64u>` and passes
+`files:[{"stage","path","size"}]` instead of `paths`; the app reads no path an agent names.
 
 ## Left-open items follow-up (2026-12-14)
 - Inviter side: a `pair-request` whose `relay` is not the default creates the pairing in `needsContinue`; nothing is posted to that relay (no reveal, no reject, also not when the user declines) until the user presses Continue, which sends the reveal. Relay hosts must be https to a named public host: loopback, private, link-local, numeric and `.local` / `.lan` / `.internal` hosts are refused (a debug build may use a local dev relay). The host is checked by name, not by the address it resolves to.

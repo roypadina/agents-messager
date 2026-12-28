@@ -114,6 +114,9 @@ class CLITestCase: EngineTestCase {
         ("chats.clear", ["chats", "clear", "--all"], ["all": true]),
         ("send", ["send", "C1", "hello"], ["chat_id": "C1", "text": "hello"]),
         ("read", ["read", "C1", "--wait", "5"], ["chat_id": "C1", "wait_seconds": 5]),
+        ("files.send", ["files", "send", "C1", "/etc/hosts", "--text", "see"], ["chat_id": "C1", "text": "see", "paths": ["/etc/hosts"]]),
+        ("files.list", ["files", "list", "C1"], ["chat_id": "C1"]),
+        ("files.cancel", ["files", "cancel", "S1"], ["send_id": "S1"]),
         ("join-prompt", ["join-prompt", "C1"], ["chat_id": "C1"]),
         ("audit", ["audit"], [:]),
     ]
@@ -142,7 +145,11 @@ final class CLITests: CLITestCase {
             XCTAssertEqual(r.code, 0, "\(id) \(r.err)"); XCTAssertEqual(r.out, "fine")
             let sent = try XCTUnwrap(log.lines.last, id)
             XCTAssertEqual(sent["op"] as? String, "cli"); XCTAssertEqual(sent["name"] as? String, id)
-            XCTAssertEqual(sent["args"] as? NSDictionary, expected as NSDictionary, id)
+            if id == "files.send" {  // the command made the copies: the app hears of them, and of no path to read
+                let a = try XCTUnwrap(sent["args"] as? [String: Any]), f = try XCTUnwrap(a["files"] as? [[String: Any]])
+                XCTAssertNil(a["paths"]); XCTAssertEqual(a["text"] as? String, "see"); XCTAssertEqual(f.map { $0["path"] as? String }, ["/private/etc/hosts"])
+                XCTAssertTrue(FileManager.default.fileExists(atPath: FileStage.folder(CLI.home([:], { var i = CLIIO(); i.socket = sock; return i }())).appendingPathComponent(f[0]["stage"] as! String).path))
+            } else { XCTAssertEqual(sent["args"] as? NSDictionary, expected as NSDictionary, id) }
             XCTAssertNotNil(sent["ancestors"] as? [Int]); XCTAssertEqual((sent["session"] as? [String: Any])?["transient"] as? Bool, true)
         }
         XCTAssertEqual(log.lines.count, valid.count)
