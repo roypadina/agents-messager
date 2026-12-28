@@ -170,7 +170,7 @@ extension Engine {
     /// The excluded list changed: nothing is left to ask or to allow about a folder that is not on it.
     func dropFolderApprovals(except folders: [String]) {
         func gone(_ token: String) -> Bool { token.hasPrefix(Self.folderPrefix) && !folders.contains(String(token.dropFirst(Self.folderPrefix.count))) }
-        for sid in Array(sessions.keys) { sessions[sid]?.permits = sessions[sid]!.permits.filter { !gone($0.key) } }
+        for (sid, st) in sessions { sessions[sid]?.permits = st.permits.filter { !gone($0.key) } }
         let before = requests.count
         requests = requests.filter { !gone($0.value.token) }
         if requests.count != before { onChange?() }
@@ -223,15 +223,16 @@ extension Engine {
         if requests.count != before { onChange?() }
     }
 
-    /// Ops that name a chat without joining it (set topic / instructions, terminate, continue, clear, join prompt): a held agent may not use them.
+    /// Ops that name a chat without joining it (set topic / instructions, terminate, continue, clear, remove, join prompt): a held agent may not use
+    /// them, on an ended session either. docs/APPROVALS.md lists every op.
     public func requireApproval(chat: String, session sid: String) throws {
-        guard approvalOn, let ch = try? findChat(chat), ch.state != .closed else { return }
+        guard approvalOn, let ch = try? findChat(chat) else { return }
         try requireApproved(sid, chat: ch.info.id)
     }
-    /// `chats clear --all`: the agent must be approved for every open session first.
+    /// `chats clear --all`: the agent must be approved for every session first.
     public func requireApprovalForAll(session sid: String) throws {
         guard approvalOn else { return }
-        for ch in s.chats.values.sorted(by: { $0.info.id < $1.info.id }) where ch.state != .closed { try requireApproved(sid, chat: ch.info.id) }
+        for ch in s.chats.values.sorted(by: { $0.info.id < $1.info.id }) { try requireApproved(sid, chat: ch.info.id) }
     }
 
     /// Blocking or removing a connection silences or ends every session with that person: the agent must be approved for each open one.

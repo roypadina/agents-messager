@@ -1,0 +1,53 @@
+# What an agent can do before you approve it
+
+This applies only while approvals are on (Settings > Agent approvals, off by default). It covers every command and MCP tool, by its op id
+([CLI.md](CLI.md)). `asks` = the call waits for your answer in the app. `free` = it works without asking, and the last column says why that is
+fine. `only you` = no agent can ever do it, approved or not.
+
+The tests of both apps read this table: an op that is missing here, or that behaves differently, fails them. A new op starts as `asks`
+unless there is a good line for the last column.
+
+| Op | Before approval | Why |
+|---|---|---|
+| `status` | free | Counts, versions and the names of connections whose app is out of date. No messages. |
+| `whoami` | free | Only about the agent itself. |
+| `name.set` | free | Only the agent's own name on this computer. The pop-up also shows its session ID and folder. |
+| `settings.show` | free | Your name, the pop-up time and the excluded folders. Changes nothing. |
+| `settings.popup` | free | How long session pop-ups stay. An approval pop-up stays until you answer. Logged. |
+| `settings.exclude` | free | It only takes access away. Logged, and you can undo it in Settings. |
+| `settings.include` | asks | It gives agents in that folder access again. Once per folder. |
+| `me.name` | free | Your connections see the new name, but nobody gets access. Logged, and you can change it back. |
+| `invite.create` | free | An invite connects nobody until you compare the code and confirm in the app. |
+| `invite.list` | free | States and your notes, without the links. |
+| `invite.revoke` | free | It can only stop a connection from being made. |
+| `pair.accept` | free | Nobody is connected until you compare the code and confirm in the app. |
+| `pair.list` | free | States and names, never the code. |
+| `pair.wait` | free | As `pair.list`. |
+| `pair.reject` | free | It can only stop a connection from being made. |
+| `pair.show` | free | It brings the app's window forward. You still decide there. |
+| `pair.confirm` | only you | You compare the code and confirm in the app. |
+| `approve` | only you | No agent can approve itself or another agent. |
+| `connections.list` | free | Names and states. No messages. |
+| `connections.block` | asks | It silences every open session with that person. |
+| `connections.unblock` | free | Messages come in again, but the agent cannot read them. Logged. |
+| `connections.rename` | free | Only your local name for them; their own name stays visible. Logged. |
+| `connections.reset-name` | free | Back to their own name. Logged. |
+| `connections.remove` | asks | It ends every open session with that person. |
+| `chats.list` | free | Session IDs, shared topics and counts. Not your private names, instructions or messages. |
+| `chats.create` | asks | It starts a session in your name. |
+| `chats.join` | asks | It gives the messages and your instructions. |
+| `chats.show` | asks | It shows your instructions and private name, also for an ended session. |
+| `chats.rename` | asks | Both sides see the new topic. |
+| `chats.set-topic` | asks | It changes your private name, also for an ended session. |
+| `chats.set-instructions` | asks | It changes what your agents are told, also for an ended session. |
+| `chats.leave` | free | Only the agent itself leaves. |
+| `chats.terminate` | asks | It ends the session for both sides. |
+| `chats.remove` | asks | It deletes the session here, also an ended one. |
+| `chats.continue` | asks | It lets a paused session go on. |
+| `chats.clear` | asks | It deletes messages, also of an ended session. `--all` needs every session. |
+| `send` | asks | It writes in your name. |
+| `read` | asks | It gives the messages. |
+| `join-prompt` | asks | It is the way into the session. |
+| `audit` | free | Who changed what and when. No messages, private names or instructions. |
+
+Blocking or removing a connection asks only when a session with that person is open.

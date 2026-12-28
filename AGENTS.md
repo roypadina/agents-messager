@@ -40,6 +40,7 @@ This covers everything one version exchanges with another or with its own past:
 - `swift test` (full, serial) and, for relay changes, `cd relay && npm test`.
 - `docs/PROTOCOL.md` describes any new field, kind, frame or record, including what older versions do with it.
 - `CHANGELOG.md` `[Unreleased]` says what users see.
+- A new op has its row in `docs/APPROVALS.md`: what it does before the user approved the agent. The tests of both apps check it.
 
 ## Keep the app generic
 

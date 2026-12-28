@@ -179,7 +179,8 @@ public sealed partial class Engine
             OnChange?.Invoke();
     }
 
-    /// <summary>Ops that name a chat without joining it (set topic / instructions, terminate, continue, clear, join prompt): a held agent may not use them.</summary>
+    /// <summary>Ops that name a chat without joining it (set topic / instructions, terminate, continue, clear, remove, join prompt): a held agent may not use
+    /// them, on an ended session either. docs/APPROVALS.md lists every op.</summary>
     public Task RequireApproval(string chat, string session) => On(() =>
     {
         if (!ApprovalOn)
@@ -187,16 +188,15 @@ public sealed partial class Engine
         Chat ch;
         try { ch = FindChatCore(chat); }
         catch (AMError) { return; }
-        if (ch.State != ChatState.Closed)
-            RequireApproved(session, ch.Info.Id);
+        RequireApproved(session, ch.Info.Id);
     });
 
-    /// <summary>`chats clear --all`: the agent must be approved for every open session first.</summary>
+    /// <summary>`chats clear --all`: the agent must be approved for every session first.</summary>
     public Task RequireApprovalForAll(string session) => On(() =>
     {
         if (!ApprovalOn)
             return;
-        foreach (var ch in S.Chats.Values.Where(ch => ch.State != ChatState.Closed).OrderBy(ch => ch.Info.Id, StringComparer.Ordinal))
+        foreach (var ch in S.Chats.Values.OrderBy(ch => ch.Info.Id, StringComparer.Ordinal))
             RequireApproved(session, ch.Info.Id);
     });
 

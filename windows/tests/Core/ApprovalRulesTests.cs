@@ -109,6 +109,61 @@ public sealed class ApprovalRulesTests : EngineTestCase
         Assert.Empty(await Asked(b));
     }
 
+    /// <summary>docs/APPROVALS.md lists every op, and each does what its row says.</summary>
+    [Fact] public async Task EveryOpIsInTheTableAndDoesWhatItSays()
+    {
+        var rows = new Dictionary<string, string>();
+        foreach (var l in File.ReadLines(CLITestCase.RepoPath("docs", "APPROVALS.md")).Where(l => l.StartsWith("| `", StringComparison.Ordinal)))
+        {
+            var cells = l.Split('|', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+            Assert.True(cells is { Length: 3 } && cells[2].Length > 10, l);
+            Assert.True(rows.TryAdd(cells[0].Trim('`'), cells[1]), l);
+        }
+        Assert.Equal(Ops.Table.Select(o => o.Id).Order(), rows.Keys.Order());
+        var (b, ended) = await World();
+        await b.E.SetApprovalGate(false);
+        await b.E.SetInstructions(ended, "PRIVATE", "app");
+        await b.E.Terminate(ended);
+        await Hello(b, "own");
+        var open = (await b.E.Create("alice", "Open one", "hi", "own")).ChatId;
+        var f = Path.Combine(Path.GetTempPath(), "am-private");
+        await b.E.ExcludeFolder(f, exclude: true, "own");
+        await b.E.SetApprovalGate(true);
+        JsonObject Args(string chat) => new()
+        {
+            ["chat_id"] = chat, ["alias"] = "alice", ["user"] = "alice", ["title"] = "T", ["text"] = "t", ["topic_name"] = "n", ["instructions"] = "i",
+            ["folder"] = f, ["pairing_id"] = "none", ["id"] = "none", ["invite_link"] = "none", ["request_id"] = "none", ["name"] = "alice", ["seconds"] = 20,
+        };
+        foreach (var o in Ops.Table)
+        {
+            var s = Agent("op-" + o.Id);  // a new agent each time: one waiting request must not stand in for another op's
+            foreach (var chat in new[] { open, ended })
+            {
+                await b.E.Hello(s);
+                var r = await Op(b, o.Id, s, Args(chat));
+                var about = $"{o.Id} on the {(chat == open ? "open" : "ended")} session: exit {r.Exit} {r.Text}";
+                Assert.True(rows[o.Id] switch
+                {
+                    "asks" => r.Exit == 6 || (chat == ended && r.Exit == 5),
+                    "only you" => r.Exit == 4,
+                    "free" => r.Exit != 6,
+                    _ => false,
+                }, about);
+                Assert.DoesNotContain("PRIVATE", r.Text + r.Data.ToJsonString());
+            }
+        }
+        foreach (var id in new[] { "chats.show", "chats.set-topic", "chats.set-instructions", "chats.remove", "chats.clear" })
+            Assert.Equal((id, 6), (id, (await Op(b, id, Agent("op-" + id), new JsonObject { ["chat_id"] = ended, ["topic_name"] = "n", ["instructions"] = "i" })).Exit));
+        await b.E.Hello(Agent("all"));
+        Assert.Equal(6, (await Op(b, "chats.clear", Agent("all"), new JsonObject { ["all"] = true })).Exit);
+        var left = await b.E.Chats();
+        Assert.Equal(2, left.Count);
+        Assert.Equal("PRIVATE", left.Single(c => c.Info.Id == ended).Instructions);
+        Assert.Single(left.Single(c => c.Info.Id == open).Messages);
+        await b.E.SetApprovalGate(false);
+        Assert.Equal(0, (await Op(b, "chats.remove", Agent("all"), new JsonObject { ["chat_id"] = ended })).Exit);  // approvals off: as before
+    }
+
     [Fact] public async Task PrivateTopicNameIsListedOnlyForAnApprovedAgent()
     {
         var (b, chat) = await World();

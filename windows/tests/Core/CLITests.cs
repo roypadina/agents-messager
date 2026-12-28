@@ -63,7 +63,7 @@ public abstract class CLITestCase : EngineTestCase
         return new CLIRun(code, string.Join('\n', output.All), string.Join('\n', errors.All));
     }
 
-    protected static string RepoPath(params string[] parts) =>
+    internal static string RepoPath(params string[] parts) =>
         Path.GetFullPath(Path.Combine([AppContext.BaseDirectory, "..", "..", "..", "..", "..", "..", .. parts]));
 }
 

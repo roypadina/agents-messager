@@ -131,6 +131,52 @@ final class ApprovalRulesTests: EngineTestCase {
         XCTAssertTrue(ok.text.contains("Secret client"))
     }
 
+    // MARK: Every op (docs/APPROVALS.md)
+
+    func testEveryOpIsInTheTableAndDoesWhatItSays() async throws {
+        let doc = try String(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../docs/APPROVALS.md").standardized, encoding: .utf8)
+        var rows: [String: String] = [:]
+        for l in doc.split(separator: "\n") where l.hasPrefix("| `") {
+            let f = l.split(separator: "|").map { $0.trimmingCharacters(in: .whitespaces) }
+            XCTAssertEqual(f.count, 3, "\(l)"); XCTAssertGreaterThan(f[2].count, 10, "say why: \(f[0])")
+            XCTAssertNil(rows.updateValue(f[1], forKey: f[0].replacingOccurrences(of: "`", with: "")), "twice: \(f[0])")
+        }
+        XCTAssertEqual(Set(rows.keys), Set(Ops.table.map(\.id)), "docs/APPROVALS.md must list every op")
+        let (b, ended) = try await world(gate: false)
+        _ = try await b.e.setInstructions(chat: ended, to: "PRIVATE", by: "app")
+        try await b.e.terminate(chat: ended)
+        await hello(b, "own")
+        let open = try await b.e.create(alias: "alice", title: "Open one", text: "hi", session: "own").chatId
+        let f = "/tmp/am-private"
+        try await b.e.excludeFolder(f, exclude: true, session: "own")
+        try await b.e.setApprovalGate(true)
+        for o in Ops.table {
+            // A new agent each time: one waiting request must not stand in for another op's.
+            let s = agent("op-\(o.id)")
+            for chat in [open, ended] {
+                await b.e.hello(s)
+                let r = try await op(b, o.id, s, ["chat_id": chat, "alias": "alice", "user": "alice", "title": "T", "text": "t", "topic_name": "n", "instructions": "i", "folder": f,
+                                                 "pairing_id": "none", "id": "none", "invite_link": "none", "request_id": "none", "name": "alice", "seconds": 20])
+                switch rows[o.id] {
+                case "asks": XCTAssertTrue(chat == open ? r.exit == 6 : [5, 6].contains(r.exit), "\(o.id) on the \(chat == open ? "open" : "ended") session: exit \(r.exit) \(r.text)")
+                case "only you": XCTAssertEqual(r.exit, 4, o.id)
+                case "free": XCTAssertNotEqual(r.exit, 6, "\(o.id): \(r.text)")
+                default: XCTFail("\(o.id): asks, free or only you")
+                }
+                XCTAssertFalse((r.text + "\(r.data)").contains("PRIVATE"), o.id)
+            }
+        }
+        for id in ["chats.show", "chats.set-topic", "chats.set-instructions", "chats.remove", "chats.clear"] {
+            let r = try await op(b, id, agent("op-\(id)"), ["chat_id": ended, "topic_name": "n", "instructions": "i"]); XCTAssertEqual(r.exit, 6, id)
+        }
+        await b.e.hello(agent("all"))
+        let all = try await op(b, "chats.clear", agent("all"), ["all": true]); XCTAssertEqual(all.exit, 6)
+        let left = await b.e.chats()
+        XCTAssertEqual(left.count, 2); XCTAssertEqual(left.first { $0.info.id == ended }?.instructions, "PRIVATE"); XCTAssertEqual(left.first { $0.info.id == open }?.messages.count, 1)
+        try await b.e.setApprovalGate(false)
+        let off = try await op(b, "chats.remove", agent("all"), ["chat_id": ended]); XCTAssertEqual(off.exit, 0, "approvals off: as before")
+    }
+
     // MARK: Requests
 
     func testOneUnansweredNewSessionRequestPerAgent() async throws {
