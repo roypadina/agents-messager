@@ -362,6 +362,9 @@ final class ApprovalRulesTests: EngineTestCase {
         return p
     }
 
+    /// Not `waitUntilExit`: called from a task it sometimes never returns.
+    func end(_ p: Process) async { p.terminate(); await eventually("the process ended") { !p.isRunning } }
+
     func same(_ id: String, _ p: Process?) -> SessionInfo {
         SessionInfo(id: id, agent: "claude", cwd: "/tmp/agents-messager-test", pid: p.map { Int($0.processIdentifier) }, stable: "one-id")
     }
@@ -394,7 +397,7 @@ final class ApprovalRulesTests: EngineTestCase {
             let now = try await mayUse(b, chat, "b"), other = try await mayUse(b, chat, "a"), saved = await b.e.savedApprovals()
             XCTAssertTrue(now); XCTAssertFalse(other); XCTAssertEqual(saved.count, 1, "the saved approval stays saved")
             // Only one is left: the saved approval works again, and the question goes away by itself.
-            two.terminate(); two.waitUntilExit()
+            await end(two)
             await eventually("the question is gone", timeout: 10) { await self.asked(b, "a").isEmpty }
             let again = try await mayUse(b, chat, "a"); XCTAssertTrue(again)
             await b.e.stop()
@@ -411,12 +414,11 @@ final class ApprovalRulesTests: EngineTestCase {
             let q = await b.e.approvalRequests(); XCTAssertEqual(q.filter(\.twin), [], what)
             await b.e.stop()
         }
-        func end(_ p: Process) { p.terminate(); p.waitUntilExit() }
         try await check("resumed, or moved to another account: a new process, the old one is gone") { b, _, one in
-            end(one); await b.e.disconnect("a"); await b.e.hello(self.same("new", try self.process())); return "new"
+            await end(one); await b.e.disconnect("a"); await b.e.hello(self.same("new", try self.process())); return "new"
         }
         try await check("crashed: nothing told the app") { b, _, one in
-            end(one); await b.e.hello(self.same("new", try self.process())); return "new"
+            await end(one); await b.e.hello(self.same("new", try self.process())); return "new"
         }
         try await check("/clear and back: another id in the same process") { b, _, one in
             var i = self.same("a", one); i.stable = "after-clear"
@@ -430,7 +432,7 @@ final class ApprovalRulesTests: EngineTestCase {
             let (b, chat) = try await world(), one = try process()
             try await approved(b, chat, same("a", one))
             await b.e.stop()
-            if resumed { end(one) }
+            if resumed { await end(one) }
             let c = try await peer("Bob", home: b.home)
             await c.e.hello(resumed ? same("new", try process()) : same("a", one))
             let may = try await mayUse(c, chat, resumed ? "new" : "a"); XCTAssertTrue(may, "app restart, resumed \(resumed)")
@@ -490,14 +492,14 @@ final class ApprovalRulesTests: EngineTestCase {
         for shellEnds in [true, false] {
             let (b, chat) = try await world(), h = AgentHost(engine: b.e), before = try process(), other = try process(), real = try process()
             try await approved(b, chat, same("T1", before))
-            before.terminate(); before.waitUntilExit()  // the agent is closed for now
+            await end(before)  // the agent is closed for now
             try await open(h, 1, "T1", other)
-            if shellEnds { other.terminate(); other.waitUntilExit() }
+            if shellEnds { await end(other) }
             try await open(h, 2, "T1", real)
             let taken = try await reads(h, 1, chat); XCTAssertFalse(taken, "\(shellEnds)")
             let mine = try await reads(h, 2, chat); XCTAssertEqual(mine, shellEnds, "asked while the other one runs")
             if !shellEnds {
-                other.terminate(); other.waitUntilExit()
+                await end(other)
                 let again = try await reads(h, 2, chat); XCTAssertTrue(again)
             }
             await b.e.stop()
@@ -508,7 +510,7 @@ final class ApprovalRulesTests: EngineTestCase {
     func testACommandCannotSetWhatAnAgentIsCalled() async throws {
         let (b, chat) = try await world(), h = AgentHost(engine: b.e), before = try process(), real = try process()
         try await approved(b, chat, same("T1", before))
-        before.terminate(); before.waitUntilExit(); await b.e.disconnect("T1")
+        await end(before); await b.e.disconnect("T1")
         let s: [String: Any] = ["id": "T1", "agent": "foo", "cwd": "/tmp/agents-messager-test", "transient": true, "stable": "one-id"]
         let first = try await ask(h, 9, ["op": "cli", "name": "name.set", "session": s, "args": ["name": "shop"]]); XCTAssertEqual(first["isError"] as? Bool, false, "\(first)")
         try await open(h, 2, "T1", real)
@@ -539,7 +541,7 @@ final class ApprovalRulesTests: EngineTestCase {
         let before = try await mayUse(b, chat, "fixed"); XCTAssertFalse(before)
         let q = await asked(b, "fixed"); try await b.e.decideApproval(id: try XCTUnwrap(q.first).id, .once)
         _ = await b.e.hookStop(fixed(one)); let same = try await mayUse(b, chat, "fixed"); XCTAssertTrue(same)
-        one.terminate(); one.waitUntilExit()
+        await end(one)
         _ = await b.e.hookStop(fixed(two))
         let after = try await mayUse(b, chat, "fixed"); XCTAssertFalse(after)
     }
@@ -550,7 +552,7 @@ final class ApprovalRulesTests: EngineTestCase {
         await b.e.hello(same("b", try process()))
         let held = try await mayUse(b, chat, "b"); XCTAssertFalse(held)
         let q = await asked(b, "b"); try await b.e.decideApproval(id: try XCTUnwrap(q.first).id, .deny)
-        one.terminate(); one.waitUntilExit()
+        await end(one)
         let may = try await mayUse(b, chat, "b"); XCTAssertFalse(may)
         let none = await asked(b, "b"); XCTAssertEqual(none, [], "and nobody is asked again")
     }
