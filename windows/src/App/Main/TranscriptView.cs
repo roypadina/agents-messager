@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using PadinaDesign;
 using static PadinaDesign.PD;
@@ -14,7 +15,7 @@ internal sealed class TranscriptView : Grid
 {
     private sealed record Line(string Id, TranscriptRow? Event = null, TranscriptCard? Card = null,
         ChatMsg? Message = null, Receipt? Receipt = null, bool Open = false, bool Last = false, string Who = "", bool Closed = false,
-        FrameworkElement? Content = null)
+        FrameworkElement? Content = null, Rows<FileRow>? Files = null)
     {
         public bool Same(Line other) => this == other ||
             Card is { } a && other.Card is { } b && a.Mine == b.Mine && a.Agent == b.Agent &&
@@ -31,6 +32,8 @@ internal sealed class TranscriptView : Grid
     private readonly FrameworkElement commands;
     private readonly Line[] heading;
     private readonly Action<string> copy;
+    private readonly Dictionary<string, Task<BitmapSource?>> pictures = [];  // of saved files, by path: a row is drawn again each time it scrolls into view
+    private FileActions? files;
     private IReadOnlyList<TranscriptRow> transcript = [];
     private Chat? chat;
     private string who = "";
@@ -45,7 +48,7 @@ internal sealed class TranscriptView : Grid
     private bool jumping;
 
     public TranscriptView(Chat chat, string who, long? dividerSeq, Action<string> copy, bool openAll = false,
-        bool startAtEnd = false, bool startAtTop = false, IReadOnlyList<FrameworkElement>? header = null)
+        bool startAtEnd = false, bool startAtTop = false, IReadOnlyList<FrameworkElement>? header = null, FileActions? files = null)
     {
         (this.copy, this.openAll) = (copy, openAll);
         heading = header?.Select((view, i) => new Line("detail-" + i, Content: view.Margin(0, 0, 0, 9))).ToArray() ?? [];
@@ -81,7 +84,7 @@ internal sealed class TranscriptView : Grid
         };
         Children.Add(list);
         Children.Add(latest);
-        SetChat(chat, who, dividerSeq);
+        SetChat(chat, who, dividerSeq, files);
         list.ItemsSource = lines;
         AddHandler(GotKeyboardFocusEvent, new KeyboardFocusChangedEventHandler((_, _) => savedFocus = LiveFocus.Capture(this)), true);
         Loaded += (_, _) =>
@@ -113,10 +116,12 @@ internal sealed class TranscriptView : Grid
         };
     }
 
-    public void SetChat(Chat next, string person, long? dividerSeq)
+    public void SetChat(Chat next, string person, long? dividerSeq, FileActions? actions = null)
     {
+        var sameFiles = actions?.Progress == files?.Progress && actions?.CanSave == files?.CanSave;
+        files = actions;
         if (chat is { } old && next.State == old.State && next.Reason == old.Reason && next.ClosedByMe == old.ClosedByMe &&
-            person == who && dividerSeq == divider &&
+            person == who && dividerSeq == divider && sameFiles &&
             (ReferenceEquals(next.Messages, old.Messages) || next.Messages.SequenceEqual(old.Messages))) return;
         var previousSeq = chat?.Messages.LastOrDefault()?.Seq;
         var added = previousSeq != next.Messages.LastOrDefault()?.Seq;
@@ -251,7 +256,8 @@ internal sealed class TranscriptView : Grid
             {
                 var msg = card.Msgs[i];
                 next.Add(new Line($"message-{msg.Seq}", Message: msg, Receipt: Transcript.Receipt(msg, closed),
-                    Open: longOpen.Contains(msg.Id), Last: i == card.Msgs.Count - 1));
+                    Open: longOpen.Contains(msg.Id), Last: i == card.Msgs.Count - 1, Files: msg.Files is not { } sent ? null
+                        : new(sent.Select(f => FileRow.Of(f, msg, Shown.Plain(who), files?.Progress.GetValueOrDefault(f.Ref.Id), files?.CanSave == true, DateTimeOffset.UtcNow)).ToArray())));
             }
         }
         if (c.Messages.Count == 0) next.Add(new Line("empty"));
@@ -271,7 +277,7 @@ internal sealed class TranscriptView : Grid
             TranscriptRow.FirstFrom first => EventRow(PDGlyph.Person, $"Messages from {first.Agent} start here", first.Mine),
             TranscriptRow.Ended end => EventRow(PDGlyph.Close, end.Text, false),
             _ when line.Card is { } card => CardHeader(card, line.Who, line.Closed, line.Open),
-            _ when line.Message is { } msg => Message(msg, line.Receipt!, line.Open, line.Last),
+            _ when line.Message is { } msg => Message(msg, line.Receipt!, line.Open, line.Last, line.Files),
             _ => Hint("No messages yet.")
         });
     }
@@ -345,7 +351,7 @@ internal sealed class TranscriptView : Grid
             receipt.NeedsAttention ? PDFont.SmallStrong : PDFont.Small, receipt.NeedsAttention ? PDColor.Ink : PDColor.SecondaryInk));
     }
 
-    private FrameworkElement Message(ChatMsg msg, Receipt receipt, bool expanded, bool last)
+    private FrameworkElement Message(ChatMsg msg, Receipt receipt, bool expanded, bool last, Rows<FileRow>? attached)
     {
         var text = Shown.Plain(msg.Text, multiline: true);
         var longMessage = Transcript.IsLong(text);
@@ -367,6 +373,14 @@ internal sealed class TranscriptView : Grid
             body.Children.Add(new PDFlow(6, new PDButton(expanded ? "Show less" : lines > 1 ? $"Show all {lines} lines" : "Show all",
                 Toggle, expanded ? "Show the first lines only" : "Show the whole message", small: true,
                 glyph: expanded ? PDGlyph.Up : PDGlyph.Down).Id("long-" + msg.Id)));
+        if (attached is { } rows)
+            foreach (var row in rows)
+            {
+                Task<BitmapSource?>? picture = null;
+                if (row is { Path: { } path, Kind: FileKind.Picture } && !pictures.TryGetValue(path, out picture))
+                    pictures[path] = picture = Task.Run(() => FilePreview.Of(path));
+                body.Children.Add(FileViews.Card(row, Shown.Plain(who), () => files?.Save(msg.Id, row.Id), () => files?.Refuse(msg.Id, row.Id), files is { } f ? f.Reveal : _ => { }, picture));
+            }
         body.Children.Add(new PDFlow(5,
             Text("Sent " + Transcript.Clock(msg.Ts), PDFont.Small, PDColor.SecondaryInk),
             !msg.Mine && msg.Rts is { } rts

@@ -64,7 +64,7 @@ public abstract class World : EngineTestCase
 
     internal async Task<AppPeer> Person(string name)
     {
-        var p = await Peer(name, config: new EngineConfig { RetryBase = 0.02 });
+        var p = await Peer(name, config: new EngineConfig { RetryBase = 0.02, FilesFolder = Path.Combine(Dirs.New("am-saved"), "saved") });
         var gate = new FakePresence();
         return new AppPeer(p.E, p.Home, new AppModel(p.E, p.Home, gate, Copied.Add), gate);
     }

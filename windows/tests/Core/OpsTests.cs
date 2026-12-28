@@ -91,7 +91,7 @@ public sealed partial class OpsTests : EngineTestCase
             "pair.confirm", "approve", "connections.list", "connections.block", "connections.unblock", "connections.rename",
             "connections.reset-name", "connections.remove", "chats.list", "chats.create", "chats.join", "chats.show", "chats.rename",
             "chats.set-topic", "chats.set-instructions", "chats.leave", "chats.terminate", "chats.remove", "chats.continue",
-            "chats.clear", "send", "read", "join-prompt", "audit"
+            "chats.clear", "send", "read", "files.send", "files.list", "files.cancel", "join-prompt", "audit"
         ], ids);
         var sensitive = ids.Where(id => id.Contains("confirm") || id.Contains("continue") || id.Contains("dismiss") || id.Contains("alert"));
         Assert.Equal(["pair.confirm", "chats.continue"], sensitive);
@@ -99,15 +99,15 @@ public sealed partial class OpsTests : EngineTestCase
         Assert.Null(Ops.ByTool.GetValueOrDefault("connect_user"));
 
         var withTool = Ops.Table.Select(op => op.Tool).OfType<string>().ToArray();
-        Assert.Equal(35, withTool.Length);
-        Assert.Equal(35, withTool.ToHashSet().Count);
+        Assert.Equal(38, withTool.Length);
+        Assert.Equal(38, withTool.ToHashSet().Count);
         Assert.Equal(withTool, Ops.ToolDefs.Select(d => d.Name));
         Assert.Equal([
             "status", "whoami", "set_agent_name", "get_settings", "set_popup_seconds", "exclude_folder", "include_folder",
             "set_my_name", "create_invite", "list_invites", "cancel_pairing", "accept_invite", "list_pairings", "list_connections",
             "block_connection", "unblock_connection", "rename_connection", "reset_connection_name", "remove_connection",
             "list_chats", "create_chat", "join_chat", "show_session", "rename_chat", "set_session_topic", "set_session_instructions",
-            "leave_chat", "terminate_chat", "remove_chat", "continue_chat", "clear_history", "send_message", "read_chat", "join_prompt", "list_audit"
+            "leave_chat", "terminate_chat", "remove_chat", "continue_chat", "clear_history", "send_message", "read_chat", "send_file", "list_files", "cancel_file", "join_prompt", "list_audit"
         ], withTool);
         foreach (var old in Tools.Definitions.Where(d => d.Name != "connect_user"))
         {

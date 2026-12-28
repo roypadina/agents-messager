@@ -10,7 +10,8 @@ public static class TestVerbs
     public static string Usage { get; } = """
         verbs: invite [name] [hours] | open <link> | continue-pairing <id> | pairings | confirm <id> <alias> | reject <id> | revoke <inviteId> | alerts | dismiss-alert <id> |
         connections | chats | transcript <chat> | terminate <chat> | decline <chat> | block <alias> on|off | remove <alias> |
-        continue <chat> | ask-join <chat> <sessionId> | sessions
+        continue <chat> | ask-join <chat> <sessionId> | sessions |
+        files | files-answer <id> yes|no | files-allow send|save <alias> | own <alias> on|off | files-folder <path>
         """.Replace("\r\n", "\n", StringComparison.Ordinal);
 
     public static async Task<byte[]> Handle(Engine engine, byte[] line)
@@ -114,6 +115,28 @@ public static class TestVerbs
                     $"{session.Info.Id}\t{session.Info.Agent}\t{session.Info.Cwd}\twake=" +
                     string.Join(",", session.Info.Wake.Select(w => $"{w.Adapter}:{w.Target}")) +
                     "\tjoined=" + string.Join(",", session.Joined.Keys.Order(StringComparer.Ordinal)))));
+            case "files":
+                return string.Join("\n", (await engine.FileQuestions()).Select(q =>
+                    $"{q.Id}\t{q.Use.Word()}\t{q.Chat}\t{(q.Plain ? "true" : "false")}\t" + string.Join("|", q.Items.Select(i => i.Name))));
+            case "files-answer":
+                var yes = Arg(1) == "yes";
+                var question = (await engine.FileQuestions()).Find(q => q.Id == Arg(0)) ?? throw new AMError($"no question {Arg(0)}");
+                if (question.Use == FileUse.Send)
+                    await engine.AnswerSend(question.Id, yes);
+                else if (yes)
+                    await engine.SaveFiles(question.Chat, question.Message!);
+                else
+                    await engine.RefuseFiles(question.Chat, question.Message!);
+                return "ok";
+            case "files-allow":
+                await engine.AllowFiles(FileWords.Parse<FileUse>(Arg(0)) ?? throw new AMError("send or save"), null, await Key(engine, Arg(1)));
+                return "ok";
+            case "own":
+                await engine.SetOwnComputer(await Key(engine, Arg(0)), Arg(1) == "on");
+                return "ok";
+            case "files-folder":
+                await engine.SetFileSettings(folder: Arg(0));
+                return "ok";
             default:
                 throw new AMError($"unknown verb {verb}\n" + Usage);
         }

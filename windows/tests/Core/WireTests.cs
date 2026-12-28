@@ -91,4 +91,36 @@ public class WireTests
         foreach (var variant in new[] { chat.Id.ToLowerInvariant(), chat.Id.Replace("-", ""), " " + chat.Id })
             Assert.False((chat with { Id = variant }).VerifyId(), variant);
     }
+
+    [Fact]
+    public void TestFiles()
+    {
+        static FileRef One() => new() { Id = Enc.B64u(Enc.Random(16)), Name = "דוח 📎.pdf", Size = 5, Sha = Enc.B64u(Enc.Random(32)), Key = Enc.B64u(Enc.Random(32)) };
+        static Payload? Back(Payload p) => Payload.TryDecode(p.Encode());
+        var good = Msg() with { Fc = 25, Files = [One(), One() with { Size = FileSeal.MaxBytes }] };
+        good.Validate();
+        Assert.Equal(good, Back(good));
+        Assert.NotEqual(good, good with { Files = [good.Files[0], One()] });
+        (Msg() with { Files = [.. Enumerable.Range(0, 10).Select(_ => One())] }).Validate();
+        var f = One();
+        foreach (var bad in new ImmutableList<FileRef>[]
+        {
+            [], [f, f], [.. Enumerable.Range(0, 11).Select(_ => One())], [f with { Id = "x" }], [f with { Size = 0 }], [f with { Size = -1 }], [f with { Size = FileSeal.MaxBytes + 1L }],
+            [f with { Sha = f.Id }], [f with { Key = f.Id }], [f with { Name = "" }], [f with { Name = new string('x', 256) }]
+        })
+            Assert.Throws<AMError>(() => (Msg() with { Files = bad }).Validate());
+        var answer = Payload.New(PayloadKind.File) with { Chat = Chat, File = f.Id, State = "saved" };
+        answer.Validate();
+        (answer with { State = "refused" }).Validate();
+        Assert.Equal(answer, Back(answer));
+        Assert.Contains("\"kind\":\"file\"", System.Text.Encoding.UTF8.GetString(answer.Encode()));
+        foreach (var bad in new[] { answer with { State = "gone" }, answer with { State = null }, answer with { File = null }, answer with { File = "x" }, answer with { Chat = null } })
+            Assert.Throws<AMError>(bad.Validate);
+        // what does not decode is dropped, never half read
+        var json = System.Text.Encoding.UTF8.GetString(good.Encode());
+        foreach (var broken in new[] { json.Replace("\"files\":[", "\"files\":[null,"), json.Replace("\"size\":5", "\"size\":\"5\""), json.Replace("\"sha\"", "\"sha2\"") })
+            Assert.Null(Payload.TryDecode(System.Text.Encoding.UTF8.GetBytes(broken)));
+        foreach (var text in new object[] { good, f, answer })
+            Assert.DoesNotContain(f.Key, text.ToString());
+    }
 }

@@ -15,6 +15,9 @@ public static class FileName
     private static readonly HashSet<string> Devices = ["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$", "CONIN_", "CONOUT_",
         .. "0123456789\u00B9\u00B2\u00B3".SelectMany(d => new[] { $"COM{d}", $"LPT{d}" })];
 
+    private static readonly HashSet<string> Instructions = ["claude.md", "claude.local.md", "agents.md", "agents.override.md", "agent.md", "skill.md", "gemini.md", "qwen.md", "copilot-instructions.md", "memory.md",
+        "desktop.ini"];  // and File Explorer would take its settings, an icon on a stranger's server among them, from this one
+
     public static string Clean(string raw)
     {
         var last = raw[(raw.LastIndexOfAny(['/', '\\']) + 1)..];
@@ -23,14 +26,17 @@ public static class FileName
             u.Append(Rune.IsWhiteSpace(s) ? " " : s.IsBmp && Bad.Contains((char)s.Value) ? "_" : s.ToString());
         // The frame around remote text would change this word, and the agent then looks for a file that is not there.
         var (stem, ext) = Split(Trim(u.ToString().Replace("chat-message", "chat_message", StringComparison.OrdinalIgnoreCase)));
-        if (ext.Length > 0 && FileKinds.Of(ext).Runs())
-            stem = stem.Replace('.', '_'); // invoice.pdf.exe
-        if (Devices.Contains(Trim(stem.Split('.')[0]).ToUpperInvariant()))
-            stem = "_" + stem;
+        if (ext.Length > 0 && FileKinds.Of(ext).Runs() && (!FileKinds.Source.Contains(ext.ToLowerInvariant()) ||
+            stem.Split('.', StringSplitOptions.RemoveEmptyEntries).Skip(1).Any(FileKinds.Known)))
+            stem = stem.Replace('.', '_'); // invoice.pdf.exe, invoice.pdf.js; not jquery.min.js
         var tail = ext.Length == 0 ? "" : "." + ext;
+        // A program would read a dash as an option; an agent that works in that folder would take the others for its user's own instructions.
+        string Guarded(string s) => s.StartsWith('-') || Devices.Contains(Trim(s.Split('.')[0]).ToUpperInvariant()) ||
+            Instructions.Contains((s + tail).ToLowerInvariant().Replace('\u017F', 's')) ? "_" + s : s;
+        stem = Guarded(stem);
         while (Text.Scalars(stem) + tail.Length > MaxScalars || Encoding.UTF8.GetByteCount(stem) + tail.Length > MaxBytes)
             stem = stem[..^(char.IsLowSurrogate(stem[^1]) ? 2 : 1)];
-        stem = Trim(stem);
+        stem = Guarded(Trim(stem));  // once more: "CLAUDE .md" and "CON", many spaces and a word only now have that name
         return (stem.Length == 0 ? "file" : stem) + tail;
     }
 
@@ -70,8 +76,8 @@ public static class FileKinds
     internal static readonly (FileKind Kind, string[] Endings)[] Endings =
     [
         (FileKind.Text, ["txt", "md", "markdown", "rst", "log", "text", "adoc", "org", "tex", "srt", "vtt", "diff", "patch"]),
-        (FileKind.Code, ["swift", "cs", "c", "h", "cc", "cpp", "hpp", "m", "mm", "go", "rs", "java", "kt", "kts", "scala", "js", "mjs", "cjs", "jsx", "ts", "tsx", "vue", "svelte", "css", "scss", "less",
-            "py", "rb", "php", "pl", "lua", "r", "jl", "dart", "ex", "exs", "erl", "hs", "clj", "fs", "vb", "sql", "graphql", "proto", "json", "jsonl", "json5", "yaml", "yml", "toml", "xml", "xsd",
+        (FileKind.Code, ["swift", "cs", "c", "h", "cc", "cpp", "hpp", "m", "mm", "go", "rs", "java", "kt", "kts", "scala", "mjs", "cjs", "jsx", "ts", "tsx", "vue", "svelte", "css", "scss", "less",
+            "php", "lua", "r", "jl", "dart", "ex", "exs", "erl", "hs", "clj", "fs", "vb", "sql", "graphql", "proto", "json", "jsonl", "json5", "yaml", "yml", "toml", "xml", "xsd",
             "ini", "cfg", "conf", "properties", "gradle", "cmake", "tf", "hcl", "ipynb", "csproj", "sln", "slnx", "lock"]),
         (FileKind.Table, ["csv", "tsv", "xls", "xlsx", "ods", "numbers", "parquet"]),
         (FileKind.Document, ["pdf", "doc", "docx", "odt", "rtf", "pages", "ppt", "pptx", "odp", "epub", "html", "htm", "ics", "vcf", "eml"]),
@@ -81,12 +87,15 @@ public static class FileKinds
         (FileKind.Program, ["exe", "msi", "msp", "mst", "msix", "msixbundle", "appx", "appxbundle", "appinstaller", "bat", "cmd", "com", "scr", "pif", "cpl", "dll", "sys", "ocx", "ps1", "psm1", "psd1", "ps1xml", "vbs", "vbe", "jse",
             "wsf", "wsh", "wsc", "sct", "hta", "msc", "reg", "inf", "gadget", "jar", "jnlp", "class", "chm", "hlp", "mht", "mhtml", "xll", "xlam", "xlsm", "xltm", "docm", "dotm", "pptm", "potm", "ppam", "ppsm", "sldm", "iqy", "slk",
             "app", "pkg", "mpkg", "command", "tool", "sh", "bash", "zsh", "csh", "ksh", "fish", "scpt", "scptd", "applescript", "workflow", "action", "definition", "mobileconfig", "terminal", "prefpane", "kext", "dylib", "so",
-            "bin", "run", "elf", "deb", "rpm", "apk", "appimage", "flatpak", "snap", "desktop", "saver", "qlgenerator", "osax", "plugin", "bundle", "xpi", "crx", "vsix", "wasm", "pyw", "pyc", "pyz", "ahk", "application"]),
+            "bin", "run", "elf", "deb", "rpm", "apk", "appimage", "flatpak", "snap", "desktop", "saver", "qlgenerator", "osax", "plugin", "bundle", "xpi", "crx", "vsix", "wasm", "pyw", "pyc", "pyz", "ahk", "application", "js", "py", "rb", "pl"]),
         (FileKind.Shortcut, ["lnk", "url", "scf", "search-ms", "searchconnector-ms", "library-ms", "settingcontent-ms", "appref-ms", "website", "webloc", "inetloc", "fileloc", "ftploc", "afploc", "theme", "themepack", "diagcab", "rdp", "vncloc", "webarchive"]),
         (FileKind.Archive, ["zip", "tar", "gz", "tgz", "bz2", "tbz", "xz", "txz", "zst", "7z", "rar", "lz", "lzma", "lz4", "br", "z", "cab", "ace", "arj", "lzh", "cpio", "xar", "sit", "sitx", "iso", "img", "dmg", "sparseimage", "sparsebundle", "vhd", "vhdx", "vmdk", "udf"]),
         (FileKind.Database, ["sqlite", "sqlite3", "db", "db3", "mdb", "accdb", "dump", "bak", "pst", "ost", "mbox"])
     ];
     private static readonly Dictionary<string, FileKind> ByEnding = Endings.SelectMany(e => e.Endings.Select(x => (x, e.Kind))).ToDictionary(p => p.x, p => p.Kind, StringComparer.Ordinal);
+    /// <summary>Source code that a double click starts on some computers.</summary>
+    internal static readonly HashSet<string> Source = ["js", "py", "rb", "pl"];
+    internal static bool Known(string ext) => ByEnding.ContainsKey(ext.ToLowerInvariant());
     /// <summary>These are zip files inside.</summary>
     private static readonly HashSet<string> Zipped = ["docx", "xlsx", "pptx", "odt", "ods", "odp", "epub", "pages", "numbers", "key"];
     /// <summary>With text and code: files made of characters. A zero byte in them says the name lies.</summary>
@@ -104,7 +113,9 @@ public static class FileKinds
             return (named, false);
         // Things that run, whatever they are called.
         if (h.StartsWith("MZ"u8) || Starts(h, 0x7F, 0x45, 0x4C, 0x46) || Starts(h, 0xCF, 0xFA, 0xED, 0xFE) || Starts(h, 0xCE, 0xFA, 0xED, 0xFE) || Starts(h, 0xFE, 0xED, 0xFA, 0xCF) ||
-            Starts(h, 0xFE, 0xED, 0xFA, 0xCE) || Starts(h, 0xCA, 0xFE, 0xBA, 0xBE) || h.StartsWith("#!"u8) || Starts(h, 0xEF, 0xBB, 0xBF, 0x23, 0x21) || h.StartsWith("xar!"u8))
+            Starts(h, 0xFE, 0xED, 0xFA, 0xCE) || Starts(h, 0xCA, 0xFE, 0xBA, 0xBE) || h.StartsWith("xar!"u8))
+            return (FileKind.Program, true);
+        if (h.StartsWith("#!"u8) || Starts(h, 0xEF, 0xBB, 0xBF, 0x23, 0x21))
             return (FileKind.Program, named != FileKind.Code);
         if (Starts(h, 0x4C, 0, 0, 0, 0x01, 0x14, 0x02, 0) || h.StartsWith("[InternetShortcut]"u8))
             return (FileKind.Shortcut, true);

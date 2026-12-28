@@ -70,10 +70,13 @@ public abstract class CLITestCase : EngineTestCase
 public sealed class CLITests : CLITestCase
 {
     private readonly (string Id, string[] Args, JsonObject Expected)[] valid;
+    private readonly string fileToSend;
 
     public CLITests()
     {
         var folder = Path.Combine(Dirs.New(), "x");
+        fileToSend = Path.Combine(FileDisk.Real(Dirs.New()), "hosts");
+        File.WriteAllText(fileToSend, "127.0.0.1 localhost\n");
         valid =
         [
             ("status", ["status"], new()),
@@ -116,6 +119,9 @@ public sealed class CLITests : CLITestCase
             ("chats.clear", ["chats", "clear", "--all"], new() { ["all"] = true }),
             ("send", ["send", "C1", "hello"], new() { ["chat_id"] = "C1", ["text"] = "hello" }),
             ("read", ["read", "C1", "--wait", "5"], new() { ["chat_id"] = "C1", ["wait_seconds"] = 5 }),
+            ("files.send", ["files", "send", "C1", fileToSend, "--text", "see"], new() { ["chat_id"] = "C1", ["text"] = "see", ["paths"] = new JsonArray(fileToSend) }),
+            ("files.list", ["files", "list", "C1"], new() { ["chat_id"] = "C1" }),
+            ("files.cancel", ["files", "cancel", "S1"], new() { ["send_id"] = "S1" }),
             ("join-prompt", ["join-prompt", "C1"], new() { ["chat_id"] = "C1" }),
             ("audit", ["audit"], new())
         ];
@@ -159,7 +165,17 @@ public sealed class CLITests : CLITestCase
             Assert.NotNull(sent);
             Assert.Equal("cli", sent["op"]?.GetValue<string>());
             Assert.Equal(id, sent["name"]?.GetValue<string>());
-            Assert.True(JsonNode.DeepEquals(expected, sent["args"] as JsonObject), id);
+            if (id == "files.send")  // the command made the copies: the app hears of them, and of no path to read
+            {
+                var a = Assert.IsType<JsonObject>(sent["args"]);
+                var f = Assert.IsType<JsonObject>(Assert.Single(Assert.IsType<JsonArray>(a["files"])));
+                Assert.Null(a["paths"]);
+                Assert.Equal("see", a["text"]?.GetValue<string>());
+                Assert.Equal(fileToSend, f["path"]?.GetValue<string>());
+                Assert.True(File.Exists(Path.Combine(FileStage.Folder(CLI.HomeOf(new Dictionary<string, string>(), new CLIIO { Socket = sock })), f["stage"]!.GetValue<string>())));
+            }
+            else
+                Assert.True(JsonNode.DeepEquals(expected, sent["args"] as JsonObject), id);
             Assert.NotNull(sent["ancestors"] is JsonArray ancestors && ancestors.All(n => n is JsonValue value && value.TryGetValue<int>(out _))
                 ? ancestors : null);
             Assert.Equal(true, (sent["session"] as JsonObject)?["transient"]?.GetValue<bool>());

@@ -46,7 +46,7 @@ public sealed record Standing(int Fix, int Turn, int Active, int Quiet)
         var codes = model.Pairings.Count(p => p.NeedsYou);
         return new Standing(
             (model.Compat.UpdateRequired ? 1 : 0) + model.Alerts.Count,
-            turn + model.Approvals.Count + codes,
+            turn + model.Approvals.Count + model.AskedFiles.Count + codes,
             active + model.Pairings.Count - codes,
             roles.Count - turn - active);
     }

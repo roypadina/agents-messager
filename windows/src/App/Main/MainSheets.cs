@@ -116,6 +116,41 @@ internal static class MainSheets
             PDGlyph.Shield, time, Cancel(close, "Change nothing (Esc)"), allow);
     }
 
+    /// <summary>
+    /// The sheet with every file of a question, and the answer. It closes by itself when the question is gone or changes under it (another file, a key
+    /// found meanwhile): a changed one comes back as a new sheet, so nobody says yes to what was not shown.
+    /// </summary>
+    public static async Task Files(AppModel model, FileQuestion q, Window owner)
+    {
+        bool? answer = null;
+        var changed = false;
+        Action close = () => { };
+        void Changed(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            if (changed || model.FileQuestions.Find(x => x.Id == q.Id) is { } now && FileCard.Signature(now) == FileCard.Signature(q)) return;
+            changed = true;
+            close();
+        }
+        model.PropertyChanged += Changed;
+        try
+        {
+            Show(owner, shut =>
+            {
+                close = shut;
+                return FileViews.Sheet(q, yes => { answer = yes; shut(); }, shut);
+            }, 460);
+        }
+        finally { model.PropertyChanged -= Changed; }
+        if (answer is { } said) await model.Answer(q, said);
+        else if (changed) return;
+        else if (q.Name is null && q.Use == FileUse.Send) await model.Answer(q, false);  // the user's own: there is nothing to come back to
+        else
+        {
+            model.HideFiles(q.Id);
+            model.ReviewingFiles = null;
+        }
+    }
+
     public static FrameworkElement RenameConnection(AppModel model, Connection person, Action close)
     {
         var field = Field("Name", person.Alias);

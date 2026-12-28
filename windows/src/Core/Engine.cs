@@ -23,6 +23,8 @@ public sealed record EngineConfig
     public int Proto { get; init; } = AgentsMessager.Proto.Current;
     public int MinPeerProto { get; init; } = AgentsMessager.Proto.MinPeer;
     public string AppVersion { get; init; } = AppInfo.Version;
+    public int FilesPerHour { get; init; } = 60;  // files one person may get under a standing yes; then the user is asked again
+    public string? FilesFolder { get; init; }  // where received files go when Settings names no folder; null = Downloads
 }
 
 /// <summary>Result of one wake attempt: `Retry` is transient (timeout, thread not loaded yet), `GiveUp` cannot succeed (no binary, bad id).</summary>
@@ -78,6 +80,7 @@ public sealed partial class Engine : Actor
     internal ImmutableList<ApprovalRule> Rules = [];  // the same for every agent on this computer; `approvals.json`
     internal bool ApprovalsFailed = false;  // `approvals.json` was there but could not be read: the next save keeps it aside
     internal Dictionary<string, ApprovalRequest> Requests = [];  // waiting for the user; memory only
+    internal readonly FileWork FileWork = new();  // EngineFiles.cs
     internal Dictionary<string, Dormant> Dormant = [];  // "adapter|target" -> joins of a session whose process died; persisted as `dorm` records
     internal Action? OnChange = null;
     internal Action<string>? OnRequest = null;
@@ -111,6 +114,8 @@ public sealed partial class Engine : Actor
         Grants = approvals.Grants ?? [];
         Rules = approvals.Rules ?? [];
         ApprovalsFailed = approvals.Failed;
+        FileWork.Rules = FileRule.Load(Home);
+        FileWork.Settings = AppSettings.Load(Home);
     }
 
     // Tests select snapshots while running on the actor.
@@ -252,6 +257,7 @@ public sealed partial class Engine : Actor
         SendHellos();
         NotifyCompatAtStart();
         KickOutbox();
+        StartFiles();
     });
 
     /// <summary>The unfinished posts of removed chats (their `left` carries the title) leave the log as soon as they are done, also after a restart.</summary>
@@ -262,6 +268,8 @@ public sealed partial class Engine : Actor
     {
         Stopped = true;
         EndDrainSleep();
+        foreach (var t in FileWork.Sleep.Values)
+            _ = t.CancelAsync();
         Transport.Stop();  // sessions stay as they are: the app's sockets close next and every waiter sees EOF and reconnects after the restart
     });
 
@@ -274,6 +282,8 @@ public sealed partial class Engine : Actor
     {
         Log.Append(r);
         S.Apply(r);
+        if (r.T.StartsWith("conn", StringComparison.Ordinal))
+            DropFileRules();
         if (r.T.StartsWith("pairing", StringComparison.Ordinal))
             WakePairWaiters();
         if (r.T.StartsWith("conn", StringComparison.Ordinal))
@@ -334,12 +344,12 @@ public sealed partial class Engine : Actor
         {
             // a newer peer's kind this version does not know: still learn its version (it may say this app must be updated)
             if (conn is { State: ConnState.Active, Blocked: not true } && CoreJson.TryDecode(plain, CoreJson.Wire.PeerVersionInfo) is { Pv: not null } v)
-                NoteVersion(VersionInRange(v.Pv), v.Av, VersionInRange(v.Mpv), v.Ts ?? 0, conn);
+                NoteVersion(VersionInRange(v.Pv), v.Av, VersionInRange(v.Mpv), VersionInRange(v.Fc), v.Ts ?? 0, conn);
             Bad(conn is null ? "unknown sender" : invalid ?? "invalid", env.From);
             return;
         }
         if (conn is { State: ConnState.Active, Blocked: not true })
-            conn = NoteVersion(VersionInRange(p.Pv), p.Av, VersionInRange(p.Mpv), p.Ts, conn);  // every payload says which version sent it
+            conn = NoteVersion(VersionInRange(p.Pv), p.Av, VersionInRange(p.Mpv), VersionInRange(p.Fc), p.Ts, conn);  // every payload says which version sent it
 
         if (p.Kind is PayloadKind.PairRequest or PayloadKind.PairReveal or PayloadKind.PairAccept or PayloadKind.PairReject)  // also from a known key
         {
@@ -432,7 +442,7 @@ public sealed partial class Engine : Actor
             Drop(m, "closed chat", env.From, p.Id);
             return;
         }
-        else if (p.Kind is PayloadKind.Left or PayloadKind.Rename)
+        else if (p.Kind is PayloadKind.Left or PayloadKind.Rename or PayloadKind.File)
         {
             Drop(m, "unknown chat", env.From, p.Id);
             return;
@@ -446,6 +456,12 @@ public sealed partial class Engine : Actor
         if (p.Kind == PayloadKind.Rename)
         {
             ChatRenamed(p, existing!, env.From, m);
+            return;
+        }
+
+        if (p.Kind == PayloadKind.File)
+        {
+            FileAnswered(p, existing!, env.From, m);
             return;
         }
 
@@ -466,7 +482,8 @@ public sealed partial class Engine : Actor
             return;
         var msg = new ChatMsg
         {
-            Seq = S.Seq + 1, Mine = false, Agent = p.Agent ?? "", Text = p.Text ?? "", Ts = p.Ts, Id = p.Id, Rc = p.Rc
+            Seq = S.Seq + 1, Mine = false, Agent = p.Agent ?? "", Text = p.Text ?? "", Ts = p.Ts, Id = p.Id, Rc = p.Rc,
+            Files = p.Files?.ConvertAll(FileItem.Received)
         };
         if (!Quietly(() => AppendCore(new Rec { T = "in", At = NowMs, ChatId = ci.Id, Msg = msg, From = env.From })))
             return;
@@ -475,6 +492,8 @@ public sealed partial class Engine : Actor
         Transport.Ack(m.Id);
         if (S.Chats.GetValueOrDefault(ci.Id)?.State != ChatState.Paused)
             Push(ci.Id);
+        if (msg.Files is not null)
+            FilesCame(ci.Id, msg.Id);
     }
 
     /// <summary>Check 2 for any kind: ts within the last 14 days and at most 1 day ahead; `(from, id)` not seen.</summary>
@@ -534,7 +553,7 @@ public sealed partial class Engine : Actor
     /// <summary>Builds the post (validated, sealed size checked: a clear error before anything is logged).</summary>
     internal PostRec PrepareCore(Payload payload, Connection to)
     {
-        var p = payload with { Pv = Config.Proto, Av = Config.AppVersion, Mpv = Config.MinPeerProto };  // every payload says which version sent it (section 10)
+        var p = payload with { Pv = Config.Proto, Av = Config.AppVersion, Mpv = Config.MinPeerProto, Fc = TakesFiles };  // every payload says which version sent it (section 10)
         try
         {
             p.Validate();
@@ -597,6 +616,7 @@ public sealed partial class Engine : Actor
         ResumePairingsCore();
         StartMigration();
         KickOutbox();
+        KickFiles();
     });
 
     internal async Task Drain()

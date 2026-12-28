@@ -116,11 +116,15 @@ internal sealed class MainWindow : PDWindow
                 Bar = page.BuildBar(next);
                 focus?.Restore(Bar);
             }
-            if (IsVisible && !showingDialog && (model.Confirming is not null || model.Error is not null ||
-                model.Renaming is not null || model.Widening is not null || showPairing is not null && model.Pairing is { } pairing && shownPairing != pairing))
+            if (IsVisible && !showingDialog && (SheetWaits || showPairing is not null && model.Pairing is { } pairing && shownPairing != pairing))
                 Dispatcher.BeginInvoke(DispatcherPriority.Background, ShowPendingDialog);
         });
     }
+
+    private bool SheetWaits => model.Error is not null || model.Confirming is not null || model.Renaming is not null || model.Widening is not null ||
+        model.Allowing is not null || FilesToAsk is not null;
+
+    private FileQuestion? FilesToAsk => model.Pairing is null ? model.OwnSend ?? model.Reviewed : null;
 
     private async void ShowPendingDialog()
     {
@@ -150,6 +154,12 @@ internal sealed class MainWindow : PDWindow
                 model.Widening = null;
                 MainSheets.Show(this, close => MainSheets.EveryAgent(model, scope, close, () => MainSheets.ShowError(model, this)), 460);
             }
+            else if (model.Allowing is { } target)
+            {
+                model.Allowing = null;
+                MainSheets.Show(this, close => FileViews.Allow(model, target, close, () => MainSheets.ShowError(model, this)), 500);
+            }
+            else if (FilesToAsk is { } files) await MainSheets.Files(model, files, this);
             else if (model.Pairing is { } pairing && showPairing is not null && shownPairing != pairing)
             {
                 shownPairing = pairing;
@@ -159,7 +169,7 @@ internal sealed class MainWindow : PDWindow
         finally
         {
             showingDialog = false;
-            if (model.Error is not null || model.Confirming is not null || model.Renaming is not null || model.Widening is not null) QueueUpdate();
+            if (SheetWaits) QueueUpdate();
         }
     }
 

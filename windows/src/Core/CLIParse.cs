@@ -148,6 +148,8 @@ internal static class CLIParse
             case OpArgKind.String:
             case OpArgKind.Text:
                 return JsonValue.Create(v);
+            case OpArgKind.Paths:
+                return new JsonArray(JsonValue.Create(v));
             case OpArgKind.Int:
                 if (!TryWholeNumber(v, out var n))
                     throw new CLIUsage($"{a.Shown} needs a whole number, got '{Text.Prefix(v, 40)}'");
@@ -272,6 +274,12 @@ internal static class CLIParse
             }
 
             var slots = op.Positionals;
+            var rest = new List<string>();
+            if (slots.LastOrDefault()?.Kind == OpArgKind.Paths && pos.Count >= slots.Count)
+            {
+                rest = pos[(slots.Count - 1)..];
+                pos = pos[..(slots.Count - 1)];
+            }
             if (pos.Count > slots.Count)
             {
                 var quote = slots.LastOrDefault()?.Kind == OpArgKind.Text ? " (quote the text, or use - to read it from stdin)" : "";
@@ -279,6 +287,8 @@ internal static class CLIParse
             }
             foreach (var (a, value) in slots.Zip(pos))
                 values[a.Name] = Convert(a, value);
+            if (rest.Count != 0)
+                values[slots[^1].Name] = new JsonArray(rest.Select(v => (JsonNode?)JsonValue.Create(v)).ToArray());
             if (op.Args.Find(a => a.Required && !values.ContainsKey(a.Name)) is { } missing)
                 throw new CLIUsage($"missing {missing.Shown}");
             return new CLIParsed.Request(op, values, g);

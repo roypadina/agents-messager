@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text;
 using System.Text.Json;
 
@@ -34,6 +35,11 @@ public sealed partial class Engine
         if (c.Blocked == true == on)
             return;
         AppendCore(new Rec { T = "conn", At = NowMs, Conn = c with { Blocked = on ? true : null } });
+        if (on)
+        {
+            foreach (var ch in S.Chats.Values.Where(ch => ch.With == key).ToArray())
+                DropFiles(ch.Info.Id);
+        }
         DropChanges(t => ApprovalChange.About(key, t));
     });
 
@@ -136,6 +142,8 @@ public sealed partial class Engine
         Stamps[ch.Info.Id] = [];
         AppendCore(new Rec { T = "chat", At = NowMs, Chat = ch with { State = ChatState.Open } });
         Push(ch.Info.Id);
+        FilesArrived(ch.Info.Id);  // and its files, where a standing yes covers them
+        KickFiles();
     });
 
     // MARK: Sending
@@ -159,9 +167,12 @@ public sealed partial class Engine
     });
 
     /// <summary>The send path itself; `Create` uses it for its first message, which may be empty (it only tells the peer the chat exists).</summary>
-    internal SendResult Post(string chat, string text, string agent, string session)
+    internal SendResult Post(string chat, string text, string agent, string session) =>
+        Post(JoinedChat(chat, session), text, agent, session, Sessions.GetValueOrDefault(session)?.Info.Stable);
+
+    /// <summary>`files`: uploaded already. Then the user or a waiting yes sends, perhaps after the agent is gone.</summary>
+    internal SendResult Post(Chat ch, string text, string agent, string? session, string? stable, string? id = null, ImmutableList<FileItem>? files = null)
     {
-        var ch = JoinedChat(chat, session);
         if (ch.State == ChatState.Paused)
             throw new AMError(PausedText);
         if (S.Connections.GetValueOrDefault(ch.With) is not { } c)
@@ -173,17 +184,19 @@ public sealed partial class Engine
             throw new AMError(PausedText);
         }
         var now = NowMs;
-        var p = Payload.New(PayloadKind.Msg, now) with { Chat = ch.Info, Agent = agent, Text = text, Rc = true };
+        var p = Payload.New(PayloadKind.Msg, now) with { Chat = ch.Info, Agent = agent, Text = text, Rc = true, Files = files?.ConvertAll(f => f.Ref) };
+        if (id is not null)
+            p = p with { Id = id };
         EnqueueCore(PrepareCore(p, c));
         NoteStamp(ch.Info.Id);
         var msg = new ChatMsg
         {
             Seq = S.Seq + 1, Mine = true, Agent = agent, Text = text, Ts = now, Id = p.Id, Session = session,
-            Stable = Sessions.GetValueOrDefault(session)?.Info.Stable
+            Stable = stable, Files = files
         };
         AppendCore(new Rec { T = "out", At = now, ChatId = ch.Info.Id, Msg = msg });
         // Own send moves the read position, but never past an inbound message this session has not read.
-        if (Sessions.TryGetValue(session, out var st) && st.Joined.TryGetValue(ch.Info.Id, out var j) &&
+        if (session is not null && Sessions.TryGetValue(session, out var st) && st.Joined.TryGetValue(ch.Info.Id, out var j) &&
             j.ReadSeq >= (ch.Messages.LastOrDefault(m => !m.Mine)?.Seq ?? 0))
             Sessions[session] = st with { Joined = st.Joined.SetItem(ch.Info.Id, j with { ReadSeq = msg.Seq }) };
         var backlog = Retry.Keys.Any(pid => S.Outbox.GetValueOrDefault(pid)?.Box == c.Box);

@@ -1,3 +1,4 @@
+using System.IO;
 using AgentsMessager.App;
 
 namespace AgentsMessager.Tests;
@@ -26,7 +27,7 @@ internal sealed class PictureWorld : EngineTestCase
 
     private async Task<Person> Start(string name, Home? home, int version, int minimum)
     {
-        var peer = await Peer(name, home, config: Config() with { ExcludedFolders = [], Proto = version, MinPeerProto = minimum });
+        var peer = await Peer(name, home, config: Config() with { ExcludedFolders = [], FilesFolder = Path.Combine(Dirs.New("am-saved"), "saved"), Proto = version, MinPeerProto = minimum });
         return new(peer, new AppModel(peer.E, peer.Home, new Presence(), _ => { }, now: () => Clock.Date));
     }
 

@@ -38,7 +38,7 @@ internal static class PopupCards
                 PD.Box(PanelParts.Hint(note, state.Error is not null), PDColor.Soft, PDRadius.Quote, 11, 7);
         });
         var more = app is null ? null : new Live<int>(app,
-            () => app.Approvals.Count + (app.Card?.Info?.NeedsYou == true ? 1 : 0),
+            () => app.Approvals.Count + app.AskedFiles.Count + (app.Card?.Info?.NeedsYou == true ? 1 : 0),
             count => count == 0 ? new Border { Visibility = Visibility.Collapsed }
                 : PanelParts.Hint(ApprovalText.More(count)!));
         var buttons = new List<PDPopupButton>
@@ -106,6 +106,25 @@ internal static class PopupCards
         };
     }
 
+    /// <summary>The question about files, or its second step (`wide`). `act`: the button, and the seconds of a menu (null = always).</summary>
+    internal static PDPopupContent Files(FileQuestion q, int more, bool wide, Action<FileChoice, double?> act)
+    {
+        var card = wide ? FileCard.Wide(q) : FileCard.Of(q);
+        PDMenuEntry Time(FileOffer o, string label, double? seconds) => new(label, () => act(o.Choice, seconds));
+        return new(new PDSign(PDMark.Square, PDGlyph.File, 44), card.Headline)
+        {
+            Text = card.Title,
+            Line = PD.V(2, PanelParts.KindLine(PDMark.Square, "Files", card.Place), !wide && q.Stable is { } id ? ApprovalId(id) : null),
+            Note = card.Note, Pill = new PDPill("Needs you", PDGlyph.Shield, PDRole.Turn, filled: true), More = wide ? "" : ApprovalText.More(more) ?? "",
+            Buttons = [.. card.Offers.Select(o => new PDPopupButton(o.Text, () => act(o.Choice, null), o.Filled ? PDButtonKind.Filled : PDButtonKind.Quiet, Items: o.Choice switch
+            {
+                FileChoice.Session => [.. ApprovalText.Durations.Select(d => Time(o, "For " + d.Label, d.Seconds)), Time(o, "Always", null)],
+                FileChoice.AllowFor => [.. ApprovalText.Durations.Select(d => Time(o, d.Label, d.Seconds))],
+                _ => null
+            }, Keeps: o.Choice == FileChoice.Show))],
+        };
+    }
+
     private static TextBlock IdLine(string id) => PD.Said("# " + id, PDFont.Code, PDColor.SecondaryInk);
 
     private static TextBlock ApprovalId(string id)
@@ -136,6 +155,7 @@ internal sealed class PopupQueue : IDisposable
     private readonly PopupModel session;
     private readonly Action<PairingInfo> review;
     private readonly Action closePanel;
+    private readonly Action<string> openChat;
     private readonly Dispatcher dispatcher = Dispatcher.CurrentDispatcher;
     private PairingModel? card;
     private PDPopup? popup;
@@ -143,15 +163,16 @@ internal sealed class PopupQueue : IDisposable
     private object? snapshot;
     private string? deciding;
     private (string Request, ApprovalScope Scope)? wide;  // the second step, "every agent", of this request
+    private string? wideFiles;  // the second step, "all sessions", of this question about files
     private bool scheduled;
     private bool disposed;
     private long shownAt;
 
     private sealed record PairingView(string Id, string PeerName, string? Hint, bool NeedsCode, int More);
 
-    internal PopupQueue(AppModel app, PopupModel session, Action<PairingInfo> review, Action closePanel)
+    internal PopupQueue(AppModel app, PopupModel session, Action<PairingInfo> review, Action closePanel, Action<string> openChat)
     {
-        (this.app, this.session, this.review, this.closePanel) = (app, session, review, closePanel);
+        (this.app, this.session, this.review, this.closePanel, this.openChat) = (app, session, review, closePanel, openChat);
         // Only the library's clock counts visible time and pauses under the pointer.
         session.Schedule = (_, _) => { };
         app.PropertyChanged += Changed;
@@ -179,18 +200,20 @@ internal sealed class PopupQueue : IDisposable
         var approval = app.ApprovalCard;
         var pairing = card?.Info is { NeedsYou: true } p ? p : null;
         var item = session.Current;
-        var waiting = (approval is null ? 0 : app.Approvals.Count) +
+        var files = app.FileCard;  // null while an approval or a sheet with files is open
+        if (wideFiles != files?.Id) wideFiles = null;
+        var waiting = (approval is null ? 0 : app.Approvals.Count) + (files is null ? 0 : app.AskedFiles.Count) +
             (pairing is null ? 0 : 1) + (item is null ? 0 : 1);
         var others = Math.Max(0, waiting - 1);
 
         // Keep the card the user is already reading. Then show the highest-priority one still waiting.
-        if (item is not null && (Equals(key, item) || approval is null && pairing is null))
+        if (item is not null && (Equals(key, item) || approval is null && pairing is null && files is null))
         {
             if (Equals(key, item)) return;
             Show(item, item, () => PopupCards.Session(session, item, app), session.Seconds(),
                 reason => { if (reason is PDPopupCloseReason.TimedOut or PDPopupCloseReason.Dismissed) session.Dismiss(); });
         }
-        else if (pairing is not null && (Equals(key, card) || approval is null))
+        else if (pairing is not null && (Equals(key, card) || approval is null && (files is null || !Equals(key, files.Id))))
         {
             void Review()
             {
@@ -210,13 +233,42 @@ internal sealed class PopupQueue : IDisposable
             void Step(ApprovalScope? scope) { wide = scope is null ? null : (approval.Id, scope); Schedule(); }
             var step = wide?.Scope;
             Show(approval.Id, (approval, step),  // not for a new "+2 more": an open "Allow for…" menu would lose its card
-                () => step is null ? PopupCards.Approval(approval, others, c => Decide(approval, () => app.Decide(approval, c)),
+                () => step is null ? PopupCards.Approval(approval, others, c => Decide(approval.Id, () => app.Decide(approval, c)),
                         () => { if (approval.Stable is { } id) app.Copy(id); }, Later, Step)
-                    : PopupCards.EveryAgent(approval, step, s => Decide(approval, () => app.AllowEveryAgent(step, s)), () => Step(null), Later), 0,
+                    : PopupCards.EveryAgent(approval, step, s => Decide(approval.Id, () => app.AllowEveryAgent(step, s)), () => Step(null), Later), 0,
                 reason => { if (reason == PDPopupCloseReason.Dismissed) Later(); });
+        }
+        else if (files is not null)
+        {
+            var step = wideFiles is not null;
+            Show(files.Id, (FileCard.Signature(files), step), () => PopupCards.Files(files, others, step, (choice, seconds) => Act(files, choice, seconds)), 0,
+                reason => { if (reason == PDPopupCloseReason.Dismissed) Act(files, FileChoice.Later, null); });
         }
         else
             Clear();
+        if (app.AskedFiles.IsEmpty) FileLookWindow.Close();
+    }
+
+    private void Act(FileQuestion q, FileChoice choice, double? seconds)
+    {
+        switch (choice)
+        {
+            case FileChoice.Yes or FileChoice.No: Decide(q.Id, () => app.Answer(q, choice == FileChoice.Yes)); break;
+            case FileChoice.Session: Decide(q.Id, () => app.AllowFiles(q.Use, q.Chat, q.Person, seconds)); break;
+            case FileChoice.AllowFor or FileChoice.AllowAlways: Decide(q.Id, () => app.AllowFiles(q.Use, null, q.Person, seconds)); break;
+            case FileChoice.Person or FileChoice.Back: wideFiles = choice == FileChoice.Person ? q.Id : null; Schedule(); break;
+            case FileChoice.Show when q.Use == FileUse.Send: FileLookWindow.Show(q, app.Home, why => { app.Error = why; openChat(q.Chat); }); break;
+            case FileChoice.Show: openChat(q.Chat); break;
+            case FileChoice.Review: app.ReviewingFiles = q.Id; openChat(q.Chat); break;
+            default: wideFiles = null; app.HideFiles(q.Id); break;
+        }
+    }
+
+    internal void ReviewFiles()
+    {
+        app.ReviewFiles();
+        if (app.FileCard is not null) Clear();
+        Schedule();
     }
 
     internal void ReviewApprovals()
@@ -226,10 +278,10 @@ internal sealed class PopupQueue : IDisposable
         Schedule();
     }
 
-    private async void Decide(ApprovalRequest request, Func<Task> answer)
+    private async void Decide(string id, Func<Task> answer)
     {
         if (deciding is not null) return;
-        deciding = request.Id;
+        deciding = id;
         try { await answer(); }
         finally { deciding = null; Schedule(); }
     }
@@ -280,5 +332,6 @@ internal sealed class PopupQueue : IDisposable
         session.PropertyChanged -= Changed;
         if (card is not null) card.PropertyChanged -= Changed;
         Clear();
+        FileLookWindow.Close();
     }
 }

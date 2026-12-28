@@ -191,12 +191,12 @@ public sealed class PanelPictures
     };
 
     internal static FrameworkElement Panel(AppModel model, IReadOnlySet<string>? expanded = null) =>
-        StatusPanelView.Build(model, Actions, Nothing, expanded);
+        StatusPanelView.Build(model, Actions, Nothing, Nothing, expanded);
 
     private static FrameworkElement Approval(ApprovalRequest request, int more) =>
         PDPopup.MakeContent(PopupCards.Approval(request, more, _ => { }, Nothing, Nothing));
 
-    private static FrameworkElement Settings(SettingsModel model, string? output = null, string? message = null) =>
+    internal static FrameworkElement Settings(SettingsModel model, string? output = null, string? message = null) =>
         SettingsWindow.Build(model, new SettingsWindow.StartupSetting(() => SignInState.Off, _ => { }, _ => { }),
             pictureOutput: output, pictureMessage: message);
 

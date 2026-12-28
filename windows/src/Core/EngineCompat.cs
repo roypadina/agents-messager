@@ -20,7 +20,8 @@ public static partial class Doorbell
 // with the unchanged name (every release since 0.1.0 treats that as a no-op), sent once per connection per version.
 public sealed partial class Engine
 {
-    internal string HelloTag => FormattableString.Invariant($"{Config.Proto}|{Config.AppVersion}|{Config.MinPeerProto}");
+    internal string HelloTag => FormattableString.Invariant($"{Config.Proto}|{Config.AppVersion}|{Config.MinPeerProto}") +
+        (TakesFiles is { } mb ? FormattableString.Invariant($"|{mb}") : "");
 
     internal PeerCompat PeerCompat(Connection c)
     {
@@ -55,7 +56,7 @@ public sealed partial class Engine
     /// Stores the versions a payload from an active connection carries (none = protocol 1, app unknown), unless a newer payload
     /// already set them (`ts` order: a redelivered old frame must not undo an update). Returns the connection as stored.
     /// </summary>
-    internal Connection NoteVersion(int? pv, string? av, int? mpv, long ts, Connection c)
+    internal Connection NoteVersion(int? pv, string? av, int? mpv, int? fc, long ts, Connection c)
     {
         ts = Math.Min(ts, NowMs);  // a peer with a clock far ahead must not pin its versions
         if (ts < c.Vts)
@@ -63,10 +64,11 @@ public sealed partial class Engine
         var n = Proto.Clean(pv) ?? Proto.Legacy;
         var a = Proto.CleanApp(av);
         var m = Proto.Clean(mpv) ?? Proto.Legacy;
-        if (c.Pv == n && c.Av == a && c.Mpv == m)
+        var f = Proto.Clean(fc);
+        if (c.Pv == n && c.Av == a && c.Mpv == m && c.Fc == f)
             return c;
         var before = PeerCompat(c);
-        var u = c with { Pv = n, Av = a, Mpv = m, Vts = ts };
+        var u = c with { Pv = n, Av = a, Mpv = m, Fc = f, Vts = ts };
         if (!Quietly(() => AppendCore(new Rec { T = "conn", At = NowMs, Conn = u })))
             return c;
         var after = PeerCompat(u);
@@ -111,7 +113,7 @@ public sealed partial class Engine
             return;
         if (!reply && c.Hello == HelloTag)
             return;
-        var p = Payload.New(PayloadKind.Name, NowMs) with { Name = Identity.Name, Ask = c.Pv is null && !reply ? true : null };
+        var p = Payload.New(PayloadKind.Name, NowMs) with { Name = Identity.Name, Ask = (c.Pv is null || c.Fc is null) && !reply ? true : null };  // an older version of this app loses what the others said about files
         if (!Quietly(() => EnqueueCore(PrepareCore(p, c))))
             return;
         if (c.Hello != HelloTag)

@@ -59,10 +59,13 @@ internal static class MainParts
     }
 
     // not in the library yet: the compact PDSheet used for a single question.
-    public static FrameworkElement QuestionSheet(string title, string text, string glyph, UIElement content, params UIElement[] buttons)
+    public static FrameworkElement QuestionSheet(string title, string text, string glyph, UIElement content, params UIElement[] buttons) =>
+        QuestionSheet(PDRole.News, title, text, glyph, content, buttons);
+
+    public static FrameworkElement QuestionSheet(PDRole role, string title, string text, string glyph, UIElement content, params UIElement[] buttons)
     {
-        var sign = new PDSign(PDRole.News, glyph, 36) { VerticalAlignment = VerticalAlignment.Top };
-        var heading = Fill(V(4, Text(title, PDFont.Headline).Heading(1), Hint(text)), left: sign.Margin(0, 0, 10));
+        var sign = new PDSign(role, glyph, 36) { VerticalAlignment = VerticalAlignment.Top };
+        var heading = Fill(V(4, Text(title, PDFont.Headline, wrap: true).Heading(1), Hint(text)), left: sign.Margin(0, 0, 10));
         var footer = H(8, buttons);
         footer.HorizontalAlignment = HorizontalAlignment.Right;
         return V(10, heading, content, footer).Margin(20, 18, 20, 16);

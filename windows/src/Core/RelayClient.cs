@@ -543,6 +543,114 @@ public sealed class RelayClient : IRelayTransport, IDisposable
         }
     }
 
+    // Files (PROTOCOL.md section 11).
+
+    internal static Uri? FileUrl(Uri origin, string box, params string[] parts) =>
+        BoxUrl(origin, box) is { } url ? new Uri(string.Join('/', [url.AbsoluteUri, "file", .. parts.Select(Uri.EscapeDataString)])) : null;
+
+    /// <summary>One sealed piece, sent in small parts: every part that moves starts the time limit anew.</summary>
+    private sealed class Moving(byte[] body, Action moved) : HttpContent
+    {
+        protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context) =>
+            SerializeToStreamAsync(stream, context, CancellationToken.None);
+
+        protected override async Task SerializeToStreamAsync(Stream stream, TransportContext? context, CancellationToken cancellationToken)
+        {
+            for (var at = 0; at < body.Length; at += 16_384)
+            {
+                await stream.WriteAsync(body.AsMemory(at, Math.Min(16_384, body.Length - at)), cancellationToken);
+                moved();
+            }
+        }
+
+        protected override bool TryComputeLength(out long length)
+        {
+            length = body.Length;
+            return true;
+        }
+    }
+
+    private async Task<FileAnswer> File(HttpMethod method, Uri? url, string token, byte[]? body = null)
+    {
+        if (url is null)
+            return new FileAnswer.Retry("bad relay url or box");
+        HttpClient session;
+        CancellationTokenSource lifetime;
+        lock (Gate)
+        {
+            if (Disposed)
+                return new FileAnswer.Retry("stopped");
+            session = PostSession ??= NewSession();
+            lifetime = CancellationTokenSource.CreateLinkedTokenSource((PostLifetime ??= new()).Token);
+        }
+        using var timeout = lifetime;
+        void Moved() => timeout.CancelAfter(TimeSpan.FromSeconds(60));  // without any byte moving, not for the whole piece
+        Moved();
+        try
+        {
+            using var request = new HttpRequestMessage(method, url);
+            if (body is not null)
+            {
+                request.Content = new Moving(body, Moved);
+                request.Content.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+            }
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
+            using var response = await session.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token);
+            var status = (int)response.StatusCode;
+            // The relay is not trusted with more than a sealed piece; of an error only the first word is used.
+            var limit = status == 200 ? FileSeal.Piece + 1024 : 60;
+            using var data = new MemoryStream();
+            await using var stream = await response.Content.ReadAsStreamAsync(timeout.Token);
+            var chunk = new byte[16_384];
+            while (data.Length < limit && await stream.ReadAsync(chunk, timeout.Token) is > 0 and var n)
+            {
+                Moved();
+                data.Write(chunk, 0, n);
+            }
+            if (status == 200)
+                return data.Length < limit ? new FileAnswer.Ok(data.ToArray()) : new FileAnswer.Retry("bad 200 body");
+            var why = Encoding.UTF8.GetString(data.GetBuffer(), 0, (int)Math.Min(data.Length, limit));
+            return status switch
+            {
+                404 when why != "not found" => new FileAnswer.Retry("http 404"),  // Cloudflare's own page, not the relay (seen right after a deploy)
+                >= 400 and < 500 and not 408 and not 429 => new FileAnswer.No(status, why),
+                429 => new FileAnswer.Retry(why),
+                _ => new FileAnswer.Retry(FormattableString.Invariant($"http {status}"))
+            };
+        }
+        catch (Exception e) when (e is HttpRequestException or IOException or OperationCanceledException or
+            ObjectDisposedException or ArgumentException or FormatException)
+        {
+            return new FileAnswer.Retry("relay request failed");
+        }
+    }
+
+    public Task<FileAnswer> FileCreate(Uri relayOrigin, string box, string token, string id, long bytes, int pieces) =>
+        File(HttpMethod.Post, FileUrl(relayOrigin, box), token,
+            Encoding.UTF8.GetBytes(Json(new JsonObject { ["id"] = id, ["bytes"] = bytes, ["pieces"] = pieces }) ?? ""));
+
+    public Task<FileAnswer> FilePut(Uri relayOrigin, string box, string token, string id, int n, byte[] data) =>
+        File(HttpMethod.Put, FileUrl(relayOrigin, box, id, n.ToString(CultureInfo.InvariantCulture)), token, data);
+
+    public Task FileTakeBack(Uri relayOrigin, string box, string token, string id) =>
+        File(HttpMethod.Delete, FileUrl(relayOrigin, box, id), token);
+
+    private (string Box, string Token)? Own()
+    {
+        lock (Gate)
+            return Creds is { } c ? (c.Box, c.Token) : null;
+    }
+
+    public async Task<FileAnswer> FileGet(string id, int n) => Own() is { } c
+        ? await File(HttpMethod.Get, FileUrl(Origin, c.Box, id, n.ToString(CultureInfo.InvariantCulture)), c.Token)
+        : new FileAnswer.Retry("not connected");
+
+    public async Task FileDelete(string id)
+    {
+        if (Own() is { } c)
+            await File(HttpMethod.Delete, FileUrl(Origin, c.Box, id), c.Token);
+    }
+
     internal sealed record PostReply([property: JsonRequired] long Id);
 
     private static HttpClient NewSession() => new(new SocketsHttpHandler
@@ -550,7 +658,7 @@ public sealed class RelayClient : IRelayTransport, IDisposable
         // A redirect must never carry a Bearer header to another origin.
         AllowAutoRedirect = false,
         UseCookies = false
-    });
+    }) { Timeout = Timeout.InfiniteTimeSpan };  // each request has its own limit
 
     private static void Notify<T>(Action<T>? callback, T value)
     {

@@ -152,6 +152,8 @@ public static partial class CLI
     internal static Task<T> Offload<T>(Func<T> f) =>
         Task.Factory.StartNew(f, CancellationToken.None, TaskCreationOptions.LongRunning, TaskScheduler.Default);
 
+    internal static Home HomeOf(IReadOnlyDictionary<string, string> env, CLIIO io) => new(Path.GetDirectoryName(Path.GetFullPath(SocketPath(env, io)))!);
+
     internal static string SocketPath(IReadOnlyDictionary<string, string> env, CLIIO io) =>
         io.Socket ?? Home.FromEnv(env.GetValueOrDefault("AGENTS_MESSAGER_HOME")).File("agent.sock");
 
@@ -182,6 +184,11 @@ public static partial class CLI
         }
 
         var (info, ancestors) = CLISession.Resolve((g.Session, g.Agent), env, cwd, io.Ancestors());
+        if (op.Args.Any(a => a.Kind == OpArgKind.Paths))  // this process reads the files, with what it may read; the app gets copies
+        {
+            try { values = FileStage.CopyAll(values, cwd, HomeOf(env, io)); }
+            catch (Exception e) { return Fail($"agents-messager: {e.Message}", 1, g.Json, io); }
+        }
         var request = new JsonObject
         {
             ["op"] = "cli", ["name"] = op.Id, ["args"] = values, ["session"] = info.Wire, ["ancestors"] = AncestorArray(ancestors)
@@ -194,12 +201,15 @@ public static partial class CLI
         }
         catch (AgentSocketError.NotRunning e)
         {
+            FileStage.Discard(values, HomeOf(env, io));
             return Fail(e.Message, 3, g.Json, io, NotRunning);
         }
         catch (Exception e)
         {
             return Fail($"agents-messager: {e.Message}", 1, g.Json, io);
         }
+        if (SocketJson.Bool(reply["ok"]) != true)
+            FileStage.Discard(values, HomeOf(env, io));  // not understood; after an answer of the op the app has tidied up
 
         // A protocol refusal is different from a command that ran and returned an error.
         if (SocketJson.Bool(reply["ok"]) != true)

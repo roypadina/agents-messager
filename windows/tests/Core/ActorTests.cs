@@ -72,6 +72,12 @@ public class ActorTests
         public Task Revoke(string hash) => Task.CompletedTask;
         public Task<PostResult> Post(Uri relayOrigin, string box, string token, byte[] body) =>
             Task.FromResult<PostResult>(new PostResult.Ok(1));
+        private static Task<FileAnswer> NoFiles => Task.FromResult<FileAnswer>(new FileAnswer.No(404, "not found"));
+        public Task<FileAnswer> FileCreate(Uri relayOrigin, string box, string token, string id, long bytes, int pieces) => NoFiles;
+        public Task<FileAnswer> FilePut(Uri relayOrigin, string box, string token, string id, int n, byte[] data) => NoFiles;
+        public Task FileTakeBack(Uri relayOrigin, string box, string token, string id) => Task.CompletedTask;
+        public Task<FileAnswer> FileGet(string id, int n) => NoFiles;
+        public Task FileDelete(string id) => Task.CompletedTask;
 
         public Task Allow(string hash, int? uses, long? exp)
         {

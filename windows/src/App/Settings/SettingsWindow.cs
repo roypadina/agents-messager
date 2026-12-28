@@ -6,6 +6,7 @@ using Microsoft.Win32;
 using PadinaDesign;
 using WindowsKit;
 using static PadinaDesign.PD;
+using static AgentsMessager.App.MainParts;
 
 namespace AgentsMessager.App;
 
@@ -108,6 +109,7 @@ internal sealed class SettingsWindow : PDWindow
                 null, name),
             new PDGroup("Pop-ups", "A pairing request waits until you answer it.", null, popup),
             approvalGroup,
+            FilesGroup(model, owner),
             new PDGroup("Relay", new PDBlock(PanelParts.Selectable("Relay", model.Relay, PDFont.Body))),
             new PDGroup("Excluded folders", "Agents running inside these folders cannot use Agents Messager.", null, new ExcludedFolders(model, owner)),
             new PDGroup("Agents", $"Adds the agents-messager command (any agent can use it, or its MCP server) and wires the agent hosts it knows on {Words.ThisDevice} (Claude Code plugin, Codex tool entry). Restart open agent sessions afterwards.",
@@ -115,6 +117,32 @@ internal sealed class SettingsWindow : PDWindow
             about,
             new Live<(string? Message, bool Present)>(model, () => (pictureMessage ?? model.Message, (pictureMessage ?? model.Message) is not null),
                 m => m.Present ? PanelParts.Hint(m.Message!) : new Border { Visibility = Visibility.Collapsed })))], titles: false);
+    }
+
+    private static PDGroup FilesGroup(SettingsModel model, Window? owner)
+    {
+        PDToggle Switch(string title, Func<bool> now, Func<bool, Task> set, string caption = "")
+        {
+            PDToggle? toggle = null;
+            toggle = new PDToggle(title, now(), async on => { await set(on); toggle!.On = now(); }, caption);
+            PairingSheet.Observe(toggle, model, () => toggle.On = now());
+            return toggle;
+        }
+        void Change()
+        {
+            var picker = new OpenFolderDialog { Title = "Choose a folder for received files, not one your agents work in" };
+            if ((owner is null ? picker.ShowDialog() : picker.ShowDialog(owner)) == true) _ = model.SetFiles(folder: picker.FolderName);
+        }
+        return new PDGroup("Files", $"Every send and every save asks you, unless you allowed it for a session or a person. Saved files are never opened by the app. Up to {FileSeal.MaxMB} MB each.", null,
+            Switch("Agents may ask to send files", () => model.Files.Send, on => model.SetFiles(send: on)),
+            Switch("Take files from other people", () => model.Files.Take, on => model.SetFiles(take: on), $"Off: they are told that {Words.ThisDevice} takes no files."),
+            new Live<(string Folder, bool Own)>(model, () => (model.Files.Folder, model.OwnFolder), f => new PDBlock(Fill(
+                V(2, Text("Save files in", PDFont.Body), Said(ApprovalText.Path(f.Folder), PDFont.Meta, PDColor.SecondaryInk, lines: 2).Tip(f.Folder)),
+                right: H(7, new PDButton("Change…", Change, "Choose another folder. Not one your agents work in: files from outside would lie among your own.", small: true),
+                    f.Own ? new PDButton("Use Downloads", () => _ = model.SetFiles(folder: ""), "Back to Downloads", small: true) : null).Margin(8)))),
+            new Live<Rows<FileAllowance>>(model, () => new(model.Allowances), all => V(0, [.. all.Select(a => new PDBlock(Fill(
+                V(2, Said(FileText.Row(a), PDFont.Body, lines: 2), Said("Without asking · " + FileText.Until(a), PDFont.Meta, PDColor.SecondaryInk)),
+                right: new PDButton("Revoke", () => _ = model.RevokeFiles(a.Id), "Ask again each time", small: true).Id("Revoke" + a.Id).Margin(8))))])));
     }
 
     internal sealed class StartupSetting

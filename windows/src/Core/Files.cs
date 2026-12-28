@@ -247,7 +247,7 @@ internal static class Files
     }
 
     [DllImport("kernel32.dll", EntryPoint = "CreateFileW", CharSet = CharSet.Unicode, SetLastError = true)]
-    private static extern SafeFileHandle CreateFile(string name, uint access, uint share, nint security, uint disposition,
+    internal static extern SafeFileHandle CreateFile(string name, uint access, uint share, nint security, uint disposition,
         uint flags, nint template);
 
     [DllImport("kernel32.dll", SetLastError = true)]

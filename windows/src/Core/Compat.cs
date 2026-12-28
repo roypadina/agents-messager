@@ -89,6 +89,7 @@ public sealed record VersionPeek
     public int? Pv { get; init; }
     public string? Av { get; init; }
     public int? Mpv { get; init; }
+    public int? Fc { get; init; }
     public long? Ts { get; init; }
 
     public static VersionPeek? TryDecode(ReadOnlySpan<byte> json) => CoreJson.TryDecode(json, CoreJson.Wire.VersionPeek);

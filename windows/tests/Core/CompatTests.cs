@@ -72,6 +72,33 @@ public sealed partial class CompatTests : EngineTestCase
             payload.Ids?.Any(id => id is null) != true ? payload : null;
     }
 
+    // Releases 0.3.4 through 0.5.0 also know `rename`. A `file` is an unknown kind to them, `files` and `fc` are unknown fields. Never edit this copy.
+    private sealed record Payload050
+    {
+        public required string Id { get; init; }
+        public required long Ts { get; init; }
+        public required string Kind { get; init; }
+        public PinnedChat? Chat { get; init; }
+        public string? Agent { get; init; }
+        public string? Text { get; init; }
+        public string? Reason { get; init; }
+        public string? Name { get; init; }
+        public bool? Rc { get; init; }
+        public string[]? Ids { get; init; }
+        public int? Pv { get; init; }
+        public string? Av { get; init; }
+        public int? Mpv { get; init; }
+        public bool? Ask { get; init; }
+    }
+
+    private static Payload050? Decode050(byte[] data)
+    {
+        var payload = CoreJson.TryDecode(data, ReleasedJson.Default.Payload050);
+        return payload?.Kind is "msg" or "left" or "pair-request" or "pair-accept" or "pair-reveal" or "pair-reject" or "name" or "receipt" or "rename" &&
+            payload.Chat?.Members.Any(member => member is null) != true &&
+            payload.Ids?.Any(id => id is null) != true ? payload : null;
+    }
+
     private sealed record Frame021
     {
         public required string T { get; init; }
@@ -99,6 +126,7 @@ public sealed partial class CompatTests : EngineTestCase
     [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase, RespectNullableAnnotations = true)]
     [JsonSerializable(typeof(Payload021))]
     [JsonSerializable(typeof(Payload032))]
+    [JsonSerializable(typeof(Payload050))]
     [JsonSerializable(typeof(Frame021))]
     private sealed partial class ReleasedJson : JsonSerializerContext;
 
@@ -279,6 +307,46 @@ public sealed partial class CompatTests : EngineTestCase
     }
 
     // Version handshake
+
+    // Files: additive fields `fc` and `files`, an additive kind `file`.
+
+    [Fact]
+    public void EveryOlderDecoderReadsAMessageWithFilesAndDropsOnlyTheFileState()
+    {
+        var m = Payload.New(PayloadKind.Msg) with
+        {
+            Agent = "claude", Text = "Sent 1 file.", Fc = 25,
+            Files = [new FileRef { Id = Enc.B64u(Enc.Random(16)), Name = "a.csv", Size = 5, Sha = Enc.B64u(Enc.Random(32)), Key = Enc.B64u(Enc.Random(32)) }]
+        };
+        var d = m.Encode();
+        Assert.Equal("Sent 1 file.", Decode050(d)?.Text);
+        Assert.Equal("Sent 1 file.", Decode032(d)?.Text);
+        Assert.Equal("Sent 1 file.", Decode021(d)?.Text);
+        Assert.Null(Decode050((Payload.New(PayloadKind.File) with { File = Enc.B64u(Enc.Random(16)), State = "saved" }).Encode()));
+    }
+
+    /// <summary>A peer that never said `fc` (0.5.0 and older) gets no file and no question comes up; a peer that stops saying it (a downgrade) neither.</summary>
+    [Fact]
+    public async Task NoFileGoesToAPeerThatNeverSaidItTakesThem()
+    {
+        var (a, b) = await Paired();
+        await Hello(a);
+        var id = (await a.E.Create("bob", "Plan", "first", "s1")).ChatId;
+        await Eventually("a knows b takes files", async () => (await a.E.Connections())[0].Fc == 25);
+        Clock.Advance(0.001);
+        await RawJson(b, a, new JsonObject  // b went back to 0.5.0
+        {
+            ["id"] = Enc.B64u(Enc.Random(16)), ["ts"] = Clock.Ms, ["kind"] = "name", ["name"] = "Bob", ["pv"] = 2, ["av"] = "0.5.0", ["mpv"] = 1
+        });
+        await Eventually("a knows it does not", async () => (await a.E.Connections())[0].Fc is null);
+        var u = Path.Combine(Dirs.New(), "a.csv");
+        File.WriteAllText(u, "a,b\n");
+        var files = FileStage.CopyAll(new JsonObject { ["paths"] = new JsonArray(u) }, Session.Cwd, a.Home)["files"]!.AsArray().Select(f => f!.AsObject()).ToArray();
+        Assert.Contains("does not take files", (await Assert.ThrowsAsync<AMError>(() => a.E.SendFiles(id, files, "", "s1"))).Message);
+        Assert.Empty(await a.E.FileQuestions());
+        Assert.Equal([], Relay.FileCalls);
+        Assert.Empty(Directory.GetFiles(FileStage.Folder(a.Home)));  // no copy stays behind
+    }
 
     [Fact]
     public async Task BothSidesLearnEachOthersVersionsAndAnnounceOncePerVersion()

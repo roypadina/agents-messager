@@ -109,6 +109,33 @@ public sealed class RelayClientIntegrationTests
     }
 
     [Fact]
+    public async Task TestFileThereAndBack()
+    {
+        var origin = await RequireRelay();
+        var (box, read, send, id) = (Rnd(), Rnd(), Rnd(), Enc.B64u(Enc.Random(16)));
+        var (c, e) = Connect(origin, box, read);
+        using var client = c;
+        await e.Wait("connected", (_, conn) => conn.LastOrDefault());
+        await c.Allow(FakeRelay.Hash(send), null, null);
+        var (key, from, data) = (Enc.Random(32), Enc.B64u(Enc.Random(32)), Enc.Random(FileSeal.Piece + 70_001));
+        var pieces = FileSeal.Pieces(data.Length);
+        var sealedPieces = Enumerable.Range(0, pieces).Select(n => FileSeal.Seal(data.AsSpan(n * FileSeal.Piece, Math.Min(FileSeal.Piece, data.Length - n * FileSeal.Piece)), key, box, from, id, n, pieces)).ToArray();
+        Assert.Equal(new FileAnswer.No(404, "not found"), await c.FileGet(id, 0));
+        Assert.Equal(new FileAnswer.No(403, "forbidden"), await c.FileCreate(origin, box, Rnd(), id, FileSeal.SealedBytes(data.Length), pieces));
+        for (var i = 0; i < 2; i++)  // the same again is fine
+            Assert.IsType<FileAnswer.Ok>(await c.FileCreate(origin, box, send, id, FileSeal.SealedBytes(data.Length), pieces));
+        for (var n = 0; n < pieces; n++)
+            Assert.IsType<FileAnswer.Ok>(await c.FilePut(origin, box, send, id, n, sealedPieces[n]));
+        for (var n = 0; n < pieces; n++)
+            Assert.Equal(sealedPieces[n], Assert.IsType<FileAnswer.Ok>(await c.FileGet(id, n)).Data);
+        await c.FileDelete(id);
+        Assert.Equal(new FileAnswer.No(404, "not found"), await c.FileGet(id, 0));
+        Assert.IsType<FileAnswer.Ok>(await c.FileCreate(origin, box, send, id, FileSeal.SealedBytes(data.Length), pieces));
+        await c.FileTakeBack(origin, box, send, id);
+        Assert.Equal(new FileAnswer.No(404, "not found"), await c.FilePut(origin, box, send, id, 0, sealedPieces[0]));
+    }
+
+    [Fact]
     public async Task TestAllowBeforeConnectedIsSentOnOpen()
     {
         var origin = await RequireRelay();

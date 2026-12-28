@@ -13,14 +13,7 @@ public sealed partial class Engine
 
     internal static string Canon(string path)
     {
-        var separator = Path.DirectorySeparatorChar;
-        if (path == "~" || path.StartsWith("~/", StringComparison.Ordinal) ||
-            (OperatingSystem.IsWindows() && path.StartsWith("~\\", StringComparison.Ordinal)))
-        {
-            path = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile,
-                Environment.SpecialFolderOption.DoNotVerify) + (path.Length == 1 ? "" : separator + path[2..]);
-        }
-
+        path = FileDisk.Expand(path);
         try { path = Home.Resolved(path.Length == 0 ? "." : path); }
         catch (Exception e) when (e is ArgumentException or IOException or UnauthorizedAccessException or NotSupportedException)
         {
@@ -33,9 +26,12 @@ public sealed partial class Engine
     {
         var c = Canon(cwd);
         // Only whole path components match: work-x is not inside work.
-        return Excluded.Any(folder => c == folder ||
-            c.StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.Ordinal));
+        return Excluded.Any(folder => Under(c, folder));
     }
+
+    // A root ("/", `D:\`) itself ends in a separator.
+    private static bool Under(string path, string folder) => path == folder ||
+        path.StartsWith(Path.EndsInDirectorySeparator(folder) ? folder : folder + Path.DirectorySeparatorChar, StringComparison.Ordinal);
 
     public Task<ImmutableList<SessionInfo>> LiveSessions() => On(LiveSessionsCore);
 
@@ -603,6 +599,7 @@ public sealed partial class Engine
     internal void Ended(Chat ch)
     {
         var id = ch.Info.Id;
+        DropFiles(id);
         var text = Doorbell.Ended(ch.ClosedByMe, id);
         foreach (var sid in Sessions.Keys.ToArray())
         {
@@ -703,6 +700,7 @@ public sealed partial class Engine
         {
             ch = ch with { State = ChatState.Open };
             AppendCore(new Rec { T = "chat", At = NowMs, Chat = ch });
+            FilesArrived(id);  // a standing yes counts from now on
         }
         if (Sessions.TryGetValue(sid, out st) && !st.Joined.ContainsKey(id))
         {

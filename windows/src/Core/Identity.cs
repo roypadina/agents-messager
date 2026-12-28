@@ -57,6 +57,10 @@ public sealed record Identity
             throw new AMError($"cannot create {home.IdentityPath}"), protector);
     }
 
+    /// <summary>The secrets as they stand in identity.json: on Windows they are wrapped.</summary>
+    internal static string[] Stored(Home home) =>
+        Files.ReadIfExists(home.IdentityPath) is { } data && CoreJson.TryDecode(data, CoreJson.Wire.Identity) is { } id ? [id.PrivateKey, id.ReadToken] : [];
+
     public static Identity Rename(string newName, Home home)
     {
         var id = LoadOrCreate(home);

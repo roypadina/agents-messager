@@ -9,6 +9,10 @@ public sealed record AppSettings : IJsonOnDeserialized
 {
     public ImmutableList<string>? ExcludedFolders { get; init; }
     public long? PopupSeconds { get; init; }
+    // Files: true / null = ask, false = never. The standing yeses are in `file-rules.json`.
+    public bool? SendFiles { get; init; }
+    public bool? TakeFiles { get; init; }
+    public string? FilesFolder { get; init; }  // where received files go; null = Downloads\Agents Messager
 
     public static AppSettings Load(Home home)
     {

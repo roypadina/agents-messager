@@ -54,6 +54,29 @@ public sealed class AppModel : Observable
     public ImmutableList<AllowedAgent> Allowed { get; private set => SetList(ref field, value); } = [];
     /// <summary>Every agent on this PC: per session or per person.</summary>
     public ImmutableList<WideApproval> Wide { get; private set => SetList(ref field, value); } = [];
+    /// <summary>Files that wait for the user's yes, both ways.</summary>
+    public ImmutableList<FileQuestion> FileQuestions { get; private set => SetList(ref field, value, Same); } = [];
+    public ImmutableList<FileUpload> FileUploads { get; private set => SetList(ref field, value, Same); } = [];
+    public ImmutableDictionary<string, FileProgress> FileProgress
+    {
+        get;
+        private set { if (field.Count != value.Count || field.Except(value).Any()) Set(ref field, value); }
+    } = ImmutableDictionary<string, FileProgress>.Empty;
+    public ImmutableList<FileAllowance> FileAllowances { get; private set => SetList(ref field, value); } = [];
+    public (bool Send, bool Take, string Folder) FileSettings { get; private set => Set(ref field, value); } = (true, true, "");
+    public ImmutableHashSet<string> OwnComputers
+    {
+        get;
+        private set { if (!field.SetEquals(value)) Set(ref field, value); }
+    } = [];
+    /// <summary>Pop-up closed with Later: still "needs you".</summary>
+    public ImmutableHashSet<string> HiddenFiles
+    {
+        get;
+        private set { if (!field.SetEquals(value)) Set(ref field, value); }
+    } = [];
+    /// <summary>The sheet with messages, sending and saving.</summary>
+    public AllowTarget? Allowing { get; set => Set(ref field, value); }
     /// <summary>The sheet that says what it means, before it is saved.</summary>
     public ApprovalScope? Widening { get; set => Set(ref field, value); }
     /// <summary>Chat id whose shared topic the user is renaming (the sheet in the session view).</summary>
@@ -133,6 +156,9 @@ public sealed class AppModel : Observable
         a with { Chats = b.Chats, Wake = b.Wake } == b && a.Chats.SequenceEqual(b.Chats) && a.Wake.SequenceEqual(b.Wake);
     private static bool Same(SessionInfo a, SessionInfo b) => a with { Wake = b.Wake } == b && a.Wake.SequenceEqual(b.Wake);
 
+    private static bool Same(FileQuestion a, FileQuestion b) => a with { Items = b.Items } == b && a.Items.SequenceEqual(b.Items);
+    private static bool Same(FileUpload a, FileUpload b) => a with { Names = b.Names } == b && a.Names.SequenceEqual(b.Names);
+
     /// <summary>What is computed from a list changes with it.</summary>
     protected override void Raise(string name)
     {
@@ -142,8 +168,11 @@ public sealed class AppModel : Observable
             nameof(Chats) => [nameof(SortedChats), nameof(Attention), nameof(AttentionCount)],
             nameof(Viewed) => [nameof(Attention), nameof(AttentionCount)],
             nameof(Pairings) or nameof(Alerts) => [nameof(AttentionCount), nameof(NeedsYou)],
-            nameof(Approvals) => [nameof(AttentionCount), nameof(NeedsYou), nameof(ApprovalCard)],
-            nameof(HiddenApprovals) => [nameof(ApprovalCard)],
+            nameof(Approvals) => [nameof(AttentionCount), nameof(NeedsYou), nameof(ApprovalCard), nameof(FileCard)],
+            nameof(HiddenApprovals) => [nameof(ApprovalCard), nameof(FileCard)],
+            nameof(FileQuestions) => [nameof(AttentionCount), nameof(NeedsYou), nameof(AskedFiles), nameof(FileCard), nameof(Reviewed), nameof(OwnSend)],
+            nameof(HiddenFiles) => [nameof(FileCard)],
+            nameof(ReviewingFiles) => [nameof(FileCard), nameof(Reviewed)],
             nameof(Compat) => [nameof(NeedsYou)],
             nameof(LogEntries) or nameof(LogFilter) => [nameof(FilteredLog)],
             _ => []
@@ -175,6 +204,19 @@ public sealed class AppModel : Observable
         ApprovalsOn = await Engine.ApprovalsEnabled();
         Allowed = await Engine.AllowedAgents();
         Wide = await Engine.WideApprovals();
+        FileQuestions = await Engine.FileQuestions();
+        HiddenFiles = HiddenFiles.Intersect(FileQuestions.Select(q => q.Id));
+        FileUploads = await Engine.FileUploads();
+        FileProgress = await Engine.FileProgress();
+        FileAllowances = await Engine.FileAllowances();
+        var failed = await Engine.TakeFileFailures();
+        if (failed.Count > 0)
+            Error = string.Join("\n", (Error is { Length: > 0 } e ? new[] { e } : []).Concat(failed.Select(f => Shown.Plain(f))));
+        FileSettings = await Engine.FileSettings();
+        var own = ImmutableHashSet.CreateBuilder<string>();
+        foreach (var c in Connections)
+            if (await Engine.IsOwnComputer(c.Key)) own.Add(c.Key);
+        OwnComputers = own.ToImmutable();
         await ApprovalsChanged();
         HiddenApprovals = HiddenApprovals.Intersect(Approvals.Select(r => r.Id));
         Compat = await Engine.Compat();
@@ -212,9 +254,9 @@ public sealed class AppModel : Observable
 
     /// <summary>Chats waiting for the user: a request nobody answered, or messages not seen yet in a chat that is still going.</summary>
     public ImmutableList<Chat> Attention => [.. Chats.Where(c => c.State != ChatState.Closed && (c.State == ChatState.Request || Unread(c) > 0))];
-    public int AttentionCount => Attention.Count + Pairings.Count(p => p.NeedsYou) + Alerts.Count + Approvals.Count;
+    public int AttentionCount => Attention.Count + Pairings.Count(p => p.NeedsYou) + Alerts.Count + Approvals.Count + AskedFiles.Count;
     /// <summary>Something waits for the user: a code to compare or a warning to dismiss (the tray icon's "needs you" mark).</summary>
-    public bool NeedsYou => Pairings.Any(p => p.NeedsYou) || !Alerts.IsEmpty || !Approvals.IsEmpty || Compat.UpdateRequired;
+    public bool NeedsYou => Pairings.Any(p => p.NeedsYou) || !Alerts.IsEmpty || !Approvals.IsEmpty || !AskedFiles.IsEmpty || Compat.UpdateRequired;
 
     public void MarkViewed()
     {
@@ -410,6 +452,61 @@ public sealed class AppModel : Observable
     /// <summary>From the tray panel: bring the pop-up back.</summary>
     public void ReviewApprovals() => HiddenApprovals = [];
     public Task Decide(ApprovalRequest r, ApprovalChoice choice) => Run(() => Engine.DecideApproval(r.Id, choice));
+
+    // MARK: Files
+
+    /// <summary>Questions for the pop-up and the tray. What the user sends has its own sheet.</summary>
+    public ImmutableList<FileQuestion> AskedFiles => FileQuestions.FindAll(q => q.Use == FileUse.Save || q.Name is not null);
+    /// <summary>One pop-up at a time: an agent that asks for a session comes first.</summary>
+    public FileQuestion? FileCard => ApprovalCard is not null || Reviewed is not null ? null : AskedFiles.Find(q => !HiddenFiles.Contains(q.Id));
+    /// <summary>A question with more files than the pop-up can show: it is answered in a sheet of the main window.</summary>
+    public string? ReviewingFiles { get; set => Set(ref field, value); }
+    public FileQuestion? Reviewed => AskedFiles.Find(q => q.Id == ReviewingFiles);
+    public FileQuestion? OwnSend => FileQuestions.Find(q => q.Use == FileUse.Send && q.Name is null);
+    public void HideFiles(string id) => HiddenFiles = HiddenFiles.Add(id);
+    /// <summary>From the tray panel: bring the pop-up back.</summary>
+    public void ReviewFiles() => (HiddenFiles, ReviewingFiles) = ([], null);
+    public bool TakesFiles(string person) => Connections.Find(c => c.Key == person)?.Fc > 0;
+    public FileAllowance? FileAllowance(FileUse use, string? chat, string person) => FileAllowances.Find(a => a.What == use && a.Chat == chat && a.Person == person);
+
+    /// <summary>For the files the user saw: one that came to the question meanwhile is asked about again.</summary>
+    public async Task Answer(FileQuestion q, bool yes)
+    {
+        var ids = q.Items.ConvertAll(i => i.Id);
+        await Run(() => q.Use == FileUse.Send ? Engine.AnswerSend(q.Id, yes)
+            : yes ? Engine.SaveFiles(q.Chat, q.Message!, ids) : Engine.RefuseFiles(q.Chat, q.Message!, ids));
+        // The same question can come back ("there is a key in it"): then the pop-up asks, the sheet may have no window any more.
+        if (ReviewingFiles == q.Id) ReviewingFiles = null;
+    }
+    public Task SaveFile(string chat, string message, string file) => Run(() => Engine.SaveFiles(chat, message, [file]));
+    public Task RefuseFile(string chat, string message, string file) => Run(() => Engine.RefuseFiles(chat, message, [file]));
+    public async Task<bool> AllowFiles(FileUse use, string? chat, string person, double? seconds)
+    {
+        var done = false;
+        await Run(async () => { await Engine.AllowFiles(use, chat, person, seconds); done = true; });
+        return done;
+    }
+    public Task RevokeFiles(string id) => Run(() => Engine.RevokeFiles(id));
+    public async Task<bool> SetOwnComputer(string person, bool on)
+    {
+        var done = false;
+        await Run(async () => { await Engine.SetOwnComputer(person, on); done = true; });
+        return done;
+    }
+    public Task CancelUpload(string id) => Run(() => Engine.CancelSend(id));
+
+    /// <summary>Dropped or picked by the user: copied, then the sheet asks once.</summary>
+    public async Task SendFiles(IReadOnlyList<string> paths, string chat)
+    {
+        if (Chat(chat) is not { } ch || Connection(ch) is not { } c || paths.Count == 0) return;
+        await Run(async () =>
+        {
+            if (OwnSend is { } old) await Engine.CancelSend(old.Id);
+            if (!TakesFiles(c.Key))
+                throw new AMError($"{Shown.Plain(Engine.Who(c))}'s app cannot take files yet. They need a newer Agents Messager, or switched files off. Nothing was sent.");
+            await Engine.SendFiles(chat, await Task.Run(() => Engine.CopyToSend(paths, Home)));
+        });
+    }
 
     // MARK: Log
 
@@ -711,6 +808,10 @@ public sealed class SettingsModel : Observable
     public bool ApproveAgents { get; private set => Set(ref field, value); }
     public ImmutableList<SavedApproval> Saved { get; private set => SetList(ref field, value); } = [];
     public ImmutableList<WideApproval> Wide { get; private set => SetList(ref field, value); } = [];
+    public (bool Send, bool Take, string Folder) Files { get; private set => Set(ref field, value); } = (true, true, "");
+    /// <summary>The user chose the folder; false: Downloads.</summary>
+    public bool OwnFolder { get; private set => Set(ref field, value); }
+    public ImmutableList<FileAllowance> Allowances { get; private set => SetList(ref field, value); } = [];
     public string? SetupOutput { get; private set => Set(ref field, value); }
     public bool SettingUp { get; private set => Set(ref field, value); }
     /// <summary>First launch: what was set up by itself, shown in the first-run window.</summary>
@@ -739,6 +840,22 @@ public sealed class SettingsModel : Observable
         ApproveAgents = await Engine.ApprovalsEnabled();
         Saved = await Engine.SavedApprovals();
         Wide = await Engine.WideApprovals();
+        OwnFolder = AppSettings.Load(Home).FilesFolder is not null;
+        Files = await Engine.FileSettings();
+        Allowances = await Engine.FileAllowances();
+    }
+    /// <summary>`folder` "" = back to Downloads.</summary>
+    public async Task SetFiles(bool? send = null, bool? take = null, string? folder = null)
+    {
+        try { await Engine.SetFileSettings(send, take, folder); }
+        catch (Exception e) { Message = Shown.ErrorText(e); }
+        await ReloadApprovals();
+    }
+    public async Task RevokeFiles(string id)
+    {
+        try { await Engine.RevokeFiles(id); }
+        catch (Exception e) { Message = Shown.ErrorText(e); }
+        await ReloadApprovals();
     }
     public async Task SetApproveAgents(bool on)
     {

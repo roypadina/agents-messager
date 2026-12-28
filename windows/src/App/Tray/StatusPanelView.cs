@@ -10,7 +10,7 @@ namespace AgentsMessager.App;
 
 internal static class StatusPanelView
 {
-    internal static FrameworkElement Build(AppModel model, WindowActions actions, Action reviewApprovals,
+    internal static FrameworkElement Build(AppModel model, WindowActions actions, Action reviewApprovals, Action reviewFiles,
         IReadOnlySet<string>? startExpanded = null)
     {
         var head = new Live<(Standing Standing, string Summary)>(model,
@@ -20,7 +20,7 @@ internal static class StatusPanelView
                     new("Log…", () => actions.Tab(MainTab.Log)), null, new("Settings…", actions.Settings, "Ctrl+,"),
                     null, new("Quit Agents Messager", actions.Quit)]));
 
-        var items = new Items(model, actions, reviewApprovals, startExpanded);
+        var items = new Items(model, actions, reviewApprovals, reviewFiles, startExpanded);
         var notice = new Live<(string? Text, bool Problem)>(model, () => (model.Error ?? model.Notice, model.Error is not null),
             v => v.Text is not { } text ? new Border()
                 : new Border { Child = v.Problem ? PanelParts.Hint(text, problem: true) : MainParts.Done(text), Padding = new Thickness(14, 0, 14, 8) });
@@ -45,15 +45,15 @@ internal static class StatusPanelView
     {
         private readonly AppModel model;
         private readonly WindowActions actions;
-        private readonly Action reviewApprovals;
+        private readonly Action reviewApprovals, reviewFiles;
         private readonly IReadOnlySet<string>? startExpanded;
         private readonly PDStack list = V(7).Margin(14, 12, 14, 12);
         private readonly Dictionary<string, (object Value, UIElement View)> rows = [];
         private bool pending;
 
-        internal Items(AppModel model, WindowActions actions, Action reviewApprovals, IReadOnlySet<string>? startExpanded)
+        internal Items(AppModel model, WindowActions actions, Action reviewApprovals, Action reviewFiles, IReadOnlySet<string>? startExpanded)
         {
-            (this.model, this.actions, this.reviewApprovals, this.startExpanded) = (model, actions, reviewApprovals, startExpanded);
+            (this.model, this.actions, this.reviewApprovals, this.reviewFiles, this.startExpanded) = (model, actions, reviewApprovals, reviewFiles, startExpanded);
             Focusable = false;
             HorizontalContentAlignment = HorizontalAlignment.Stretch;
             Content = list;
@@ -120,20 +120,22 @@ internal static class StatusPanelView
         private PDRow Attention(PanelItem item)
         {
             var approval = item.Target is PanelNext.Approvals;
-            var mark = approval ? PDMark.Square : PDMark.Circle;
-            var glyph = item.Target is PanelNext.Alerts ? PDGlyph.Warning : PDGlyph.Shield;
+            var files = item.Target is PanelNext.Files;
+            var mark = approval || files ? PDMark.Square : PDMark.Circle;
+            var glyph = files ? PDGlyph.File : item.Target is PanelNext.Alerts ? PDGlyph.Warning : PDGlyph.Shield;
             var role = (PDRole)item.Role;
             void Open()
             {
                 if (approval) { reviewApprovals(); return; }
+                if (files) { reviewFiles(); return; }
                 actions.Tab(MainTab.Connections);
                 if (item.Target is PanelNext.Pairing p && model.Pairings.FirstOrDefault(i => i.Id == p.Id) is { } info)
                     model.Review(info);
             }
             var button = ActionButton(item.Action, Open, item.Tip, glyph, item.Step);
-            var pill = new PDPill(item.Pill, glyph, role, filled: true);
-            return MakeRow(new PDSign(mark, approval ? glyph : PDGlyph.People), item.Title, true,
-                PanelParts.KindLine(mark, approval ? "Approval" : "Connection", item.Place),
+            var pill = new PDPill(item.Pill, files ? PDGlyph.Shield : glyph, role, filled: true);
+            return MakeRow(new PDSign(mark, approval || files ? glyph : PDGlyph.People), item.Title, true,
+                PanelParts.KindLine(mark, approval ? "Approval" : files ? "Files" : "Connection", item.Place),
                 pill, button, item.Step, Open);
         }
     }

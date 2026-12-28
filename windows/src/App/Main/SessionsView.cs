@@ -156,6 +156,7 @@ internal sealed class SessionsView : Grid
         {
             new("Send to Agent", () => _ = model.CopyJoinPrompt(id), "Ctrl+Shift+J", Enabled: open),
             null,
+            new("Send Files…", () => FileViews.Pick(model, id, Window.GetWindow(this)), Enabled: open && model.TakesFiles(chat!.With)),
             new("Rename Topic…", () => { if (model.SelectedChat != id) model.Select(id); model.Renaming = id; }, "F2", Enabled: open),
             new("Terminate Session…", () => model.Confirming = new ConfirmAction.Terminate(id), Enabled: open),
             new("Remove Topic…", () => model.Confirming = new ConfirmAction.RemoveTopic(id), "Delete"),

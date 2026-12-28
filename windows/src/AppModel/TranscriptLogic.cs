@@ -112,8 +112,9 @@ public static partial class Transcript
             if (cur is not null) rows.Add(new TranscriptRow.Card(cur));
             cur = null;
         }
-        foreach (var m in msgs)
+        foreach (var msg in msgs)
         {
+            var m = msg.Agent == "app" ? msg with { Agent = "" } : msg;  // files the person sent by hand: no agent wrote it
             var t = Math.Max(When(m), lastT);  // a clock that jumped back never moves a message to an earlier day
             var day = Shown.Local(t, zone).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
             if (day != lastDay)

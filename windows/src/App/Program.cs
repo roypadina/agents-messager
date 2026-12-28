@@ -181,8 +181,8 @@ internal static class Program
                 ShowMain(MainTab.Connections, true, requireName: false);
                 model.Review(p);
                 if (pairing is { } window) window.Bring();
-            }, () => tray?.ClosePanel());
-            tray = new StatusTray(model, actions, popups.ReviewApprovals);
+            }, () => tray?.ClosePanel(), chat => { model.Select(chat); ShowMain(MainTab.Chats, true); });
+            tray = new StatusTray(model, actions, popups.ReviewApprovals, popups.ReviewFiles);
         }
 
         private void Add()

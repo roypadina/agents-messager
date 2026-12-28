@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -49,19 +50,70 @@ internal sealed class SessionDetail : Grid
                 PDButton.OnlyIcon(PDGlyph.Copy, "Copy session ID", () => model.Copy(id), PDButtonKind.Quiet)),
             new Live<string>(model, () => Current().Instructions ?? "", Instructions, PreserveScroll),
             new Live<AllowedState>(model, () => new(model.ApprovalsOn && Current().State != ChatState.Closed, new(model.AllowedIn(id)),
-                model.WideFor(ApprovalScope.Session(id)), model.WideFor(ApprovalScope.EverySession(Current().With))), Allowed, PreserveScroll)
+                model.WideFor(ApprovalScope.Session(id)), model.WideFor(ApprovalScope.EverySession(Current().With))), Allowed, PreserveScroll),
+            new Live<(bool Show, string Line, bool Takes)>(model, () => (Current().State != ChatState.Closed, AllowTarget.SessionLine(model, Current()), model.TakesFiles(Current().With)),
+                FilesLine, PreserveScroll)
         ];
-        Transcript = new TranscriptView(chat, model.Who(chat), model.DividerSeq(id), model.Copy, startAtTop: picture, header: header);
-        Children.Add(new Live<(ChatState State, string? Reason, bool ClosedByMe, Rows<ChatMsg> Messages, string Who, long Divider)>(model, () =>
+        FileActions Files(Chat c) => new(model.FileProgress, c.State is ChatState.Open or ChatState.Paused,
+            (message, file) => _ = model.SaveFile(id, message, file), (message, file) => _ = model.RefuseFile(id, message, file), Reveal);
+        Transcript = new TranscriptView(chat, model.Who(chat), model.DividerSeq(id), model.Copy, startAtTop: picture, header: header, files: Files(chat));
+        var transcript = new Live<(ChatState State, string? Reason, bool ClosedByMe, Rows<ChatMsg> Messages, string Who, long Divider, ImmutableDictionary<string, FileProgress> Saving)>(model, () =>
         {
             var c = Current();
-            return (c.State, c.Reason, c.ClosedByMe, new(c.Messages), model.Who(c), model.DividerSeq(id));
+            return (c.State, c.Reason, c.ClosedByMe, new(c.Messages), model.Who(c), model.DividerSeq(id), model.FileProgress);
         }, state =>
         {
-            Transcript.SetChat(Current(), state.Who, state.Divider);
+            var c = Current();
+            Transcript.SetChat(c, state.Who, state.Divider, Files(c));
             return Transcript;
-        }));
+        });
+        var uploads = new Live<Rows<UploadRow>>(model, () => new(model.FileUploads.Where(u => u.Chat == id).Select(UploadRow.Of).ToArray()),
+            rows => V(6, [.. rows.Select(u => FileViews.Upload(u, () => _ = model.CancelUpload(u.Id)).Margin(0, 8))]), PreserveScroll);
+        Children.Add(Fill(transcript, bottom: uploads));
         Margin = new Thickness(16);
+
+        // The text boxes of the transcript refuse what is dropped on them, so the session looks first.
+        AllowDrop = true;
+        Background = System.Windows.Media.Brushes.Transparent;
+        // Only files of the disk, and only as a copy: what is answered here goes back to the source, and after a "move" it would delete its files.
+        void Over(object sender, DragEventArgs e)
+        {
+            e.Effects = Current().State != ChatState.Closed && e.Data.GetDataPresent(DataFormats.FileDrop) ? e.AllowedEffects & DragDropEffects.Copy : DragDropEffects.None;
+            e.Handled = true;
+        }
+        PreviewDragEnter += Over;
+        PreviewDragOver += Over;
+        PreviewDrop += (_, e) =>
+        {
+            Over(this, e);
+            if (e.Effects == DragDropEffects.None) return;
+            string[]? paths;
+            try { paths = e.Data.GetData(DataFormats.FileDrop) as string[]; }
+            catch (System.Runtime.InteropServices.ExternalException) { return; }  // the source is another program: it can fail
+            if (paths is not { Length: > 0 }) return;
+            Window.GetWindow(this)?.Activate();  // the sheet that asks comes in front of the window the files came from
+            _ = model.SendFiles(paths, id);
+        };
+    }
+
+    /// <summary>What is allowed for files here, in one line.</summary>
+    private FrameworkElement FilesLine((bool Show, string Line, bool Takes) state) => !state.Show ? new Border { Visibility = Visibility.Collapsed }
+        : Fill(Middle(Said(state.Line, PDFont.Meta, PDColor.SecondaryInk)).Tip(state.Takes ? "Drop a file on the session to send it" : "They need a newer Agents Messager, or switched files off"),
+            left: Icon(PDGlyph.File, 14, PDColor.Accent).Margin(0, 0, 8),
+            right: new PDButton("Allowed…", () => model.Allowing = new AllowTarget(ChatId, model.Chat(ChatId)?.With ?? ""), "Ask, or allow messages and files in this session", small: true)
+                .Named("Change what is allowed in this session").Id("SessionAllowed").Margin(8));
+
+    /// <summary>File Explorer with the file selected. The file itself is never opened.</summary>
+    private void Reveal(string path)
+    {
+        if (FileText.SelectArguments(path) is not { } select || !System.IO.File.Exists(path))
+        {
+            model.Error = "The file is no longer in the folder it was saved to.";
+            return;
+        }
+        var explorer = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe");
+        try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(explorer, select) { UseShellExecute = false })?.Dispose(); }
+        catch (System.ComponentModel.Win32Exception) { model.Error = "Could not open File Explorer."; }
     }
 
     private void PreserveScroll() => Transcript.PreserveScroll();
@@ -100,7 +152,7 @@ internal sealed class SessionDetail : Grid
         var handoff = new PDButton("Send to agent", () => _ = model.CopyJoinPrompt(ChatId),
             "Copy the join prompt, to paste into the agent that should join (Ctrl+Shift+J)", PDButtonKind.Filled, small: true, glyph: PDGlyph.Clipboard)
             { IsEnabled = !closed };
-        var more = MenuButton("More", "Rename, terminate, clear, remove, block", () => sessions.SessionMenu(ChatId));
+        var more = MenuButton("More", "Send files, rename, terminate, clear, remove, block", () => sessions.SessionMenu(ChatId));
         var early = state.State switch
         {
             ChatState.Request => new PDButton("Decline", () => _ = model.Decline(ChatId), "Say no: the other person is told", small: true),

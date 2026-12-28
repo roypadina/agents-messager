@@ -214,6 +214,12 @@ public sealed class MCPServer
     private (string Text, bool IsError) CallTool(string name, JsonObject args, JsonObject? meta)
     {
         var info = CurrentSession(meta);
+        var home = new Home(Path.GetDirectoryName(Path.GetFullPath(SocketPath))!);
+        if (Ops.ByTool.GetValueOrDefault(name)?.Args.Any(a => a.Kind == OpArgKind.Paths) == true)  // this process reads the files, with what it may read; the app gets copies
+        {
+            try { args = FileStage.CopyAll(args, Cwd, home); }
+            catch (Exception e) { return ($"agents-messager: {e.Message}", true); }
+        }
         var failure = "agents-messager: the request failed.";
         // One reconnect. As in the Swift client, a send whose answer was lost could be repeated.
         for (var attempt = 0; attempt < 2; attempt++)
@@ -221,6 +227,8 @@ public sealed class MCPServer
             try
             {
                 var r = Ensure(info).Request(new JsonObject { ["op"] = "tool", ["name"] = name, ["args"] = args.DeepClone() });
+                if (SocketJson.Bool(r["ok"]) != true && attempt == 0)
+                    FileStage.Discard(args, home);  // not understood; after an answer of the op the app has tidied up
                 if (SocketJson.Bool(r["ok"]) == true)
                     return (SocketJson.String(r["text"]) ?? "", SocketJson.Bool(r["isError"]) ?? false);
                 return ("agents-messager: " + (SocketJson.String(r["message"]) ?? "request refused"), true);
@@ -228,6 +236,8 @@ public sealed class MCPServer
             catch (AgentSocketError.NotRunning)
             {
                 Drop();
+                if (attempt == 0)
+                    FileStage.Discard(args, home);  // the second time: the app may have taken them before it went
                 return (NotRunning, true);
             }
             catch (Exception e)

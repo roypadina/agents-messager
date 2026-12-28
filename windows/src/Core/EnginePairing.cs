@@ -793,6 +793,7 @@ public sealed partial class Engine
             };
             AppendCore(new Rec { T = "conn", At = NowMs, Conn = conn });
             DropRules(pr.PeerKey);  // a new pairing starts without the old one's wide approvals
+            DropFileRules(pr.PeerKey);
             DropChanges(t => ApprovalChange.About(pr.PeerKey, t));
             AppendCore(new Rec { T = "pairing-del", At = NowMs, Id = id });
             ConnectedPairings[id] = conn.Alias;

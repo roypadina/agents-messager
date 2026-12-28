@@ -9,6 +9,7 @@ public abstract record PanelNext
 
     public sealed record Update : PanelNext;
     public sealed record Approvals : PanelNext;
+    public sealed record Files : PanelNext;
     public sealed record Pairing(string Id) : PanelNext;
     public sealed record Alerts : PanelNext;
     public sealed record Chat(string Id) : PanelNext;
@@ -16,7 +17,7 @@ public abstract record PanelNext
 }
 
 /// <summary>
-/// Something only the user can do, other than a session. `Target` says what its button does: bring the approval pop-up back,
+/// Something only the user can do, other than a session. `Target` says what its button does: bring the pop-up about approvals or files back,
 /// review that pairing on Connections, or show Connections. `Step` is set on the first of them only: it says what to do and has the filled button.
 /// </summary>
 public sealed record PanelItem(PanelNext Target, string Title, Role Role, string Place, string Pill, string? Step, string Action, string Tip);
@@ -43,6 +44,7 @@ public static class StatusPanel
     {
         if (model.Compat.UpdateRequired) return new PanelNext.Update();
         if (!model.Approvals.IsEmpty) return new PanelNext.Approvals();
+        if (!model.AskedFiles.IsEmpty) return new PanelNext.Files();
         if (model.Pairings.FirstOrDefault(p => p.NeedsYou) is { } p) return new PanelNext.Pairing(p.Id);
         if (!model.Alerts.IsEmpty) return new PanelNext.Alerts();
         return Rows(model).FirstOrDefault(c => Look.Role(c.State, c.Active, c.Waiting) == Role.Turn) is { } chat
@@ -62,6 +64,13 @@ public static class StatusPanel
             var names = string.Join(", ", model.Approvals.Take(3).Select(r => $"{Shown.Plain(r.Name)} · {ApprovalText.ShortId(r.Stable)}"));
             Add(new PanelNext.Approvals(), n == 1 ? "An agent needs your approval" : $"{n} agents need your approval", Role.Turn,
                 names + (n > 3 ? $" +{n - 3} more" : ""), "Needs you", "Allow it, or deny it", "Review…", "Show the pop-up again and decide");
+        }
+        if (model.AskedFiles is { IsEmpty: false } asked)
+        {
+            var n = asked.Sum(q => q.Items.Count);
+            Add(new PanelNext.Files(), n == 1 ? "A file waits for you" : $"{n} files wait for you", Role.Turn,
+                string.Join(", ", asked.Take(3).Select(q => (q.Use == FileUse.Send ? "to " : "from ") + Shown.Plain(q.With))) + (asked.Count > 3 ? $" +{asked.Count - 3} more" : ""),
+                "Needs you", "Send or save, or say no", "Review…", "Show the pop-up again and decide");
         }
         foreach (var p in model.Pairings.Where(p => p.NeedsYou))
         {

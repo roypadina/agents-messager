@@ -78,6 +78,9 @@ internal static class CLIHelp
             ["status"] = ["status"],
             ["whoami"] = ["whoami", "--json"],
             ["name.set"] = ["name", "set", "Review bot"],
+            ["files.send"] = ["files", "send", "CHAT_ID", "report.pdf", "--text", "The numbers you asked for."],
+            ["files.list"] = ["files", "list", "CHAT_ID"],
+            ["files.cancel"] = ["files", "cancel", "SEND_ID"],
             ["invite.create"] = ["invite", "create", "--for", "Dana", "--expires", "24"],
             ["invite.list"] = ["invite", "list"],
             ["invite.revoke"] = ["invite", "revoke", "INVITE_ID"],
@@ -138,6 +141,8 @@ internal static class CLIHelp
 
     internal static string PositionalUsage(OpArg a)
     {
+        if (a.Kind == OpArgKind.Paths)
+            return "<path>...";
         var name = a.Kind == OpArgKind.Text ? a.Name + "|-" : a.Name;
         return a.Required ? $"<{name}>" : $"[{name}]";
     }

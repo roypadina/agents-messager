@@ -29,11 +29,12 @@ public sealed record Connection
     public long? Pv { get; init; }
     public string? Av { get; init; }
     public long? Mpv { get; init; }
+    public long? Fc { get; init; }  // They take files, up to this many MB. Null = not (yet).
     public string? Hello { get; init; }
     public long? Vts { get; init; }  // An older payload cannot overwrite newer version information.
 }
 
-public sealed record ChatMsg
+public sealed record ChatMsg : IJsonOnDeserialized
 {
     public override string ToString() => nameof(ChatMsg);
 
@@ -47,10 +48,17 @@ public sealed record ChatMsg
     public string? Stable { get; init; }
     public bool? Failed { get; init; }
     public bool? Rc { get; init; }
+    public ImmutableList<FileItem>? Files { get; init; }  // Its files and what became of them (EngineFiles.cs).
     public long? SeenAt { get; init; }
 
     // Derived from the inbound record's time, including for messages from older logs.
     [JsonIgnore] public long? Rts { get; init; }
+
+    void IJsonOnDeserialized.OnDeserialized()
+    {
+        if (Files?.Any(file => file is null) == true)
+            throw new JsonException();
+    }
 }
 
 public sealed record Chat : IJsonOnDeserialized
@@ -215,6 +223,8 @@ internal sealed record Rec : IJsonOnDeserialized
     public long? Seq { get; init; }
     public string? By { get; init; }
     public long? N { get; init; }
+    public FileMark? File { get; init; }  // `file`: what became of a file of a message.
+    public FileSend? Fsend { get; init; }  // `fsend` (snapshot) / `fsend-del` (id): files on their way out.
 
     void IJsonOnDeserialized.OnDeserialized()
     {
@@ -243,6 +253,8 @@ internal sealed class State
     public HashSet<string> Gone { get; } = new(StringComparer.Ordinal);
     public Dictionary<string, SessRec> Sess { get; } = new(StringComparer.Ordinal);
     public Dictionary<string, DormRec> Dorm { get; } = new(StringComparer.Ordinal);
+    public Dictionary<string, FileSend> Fsends { get; } = new(StringComparer.Ordinal);
+    public bool FsendEnded { get; private set; }  // The log may still hold lines of ended ones.
     public long Seq { get; set; }
     public const int MaxAudit = 500;
     private const long DayMs = 86_400_000;
@@ -317,6 +329,16 @@ internal sealed class State
                         Messages = target.Messages.SetItem(index, target.Messages[index] with { Failed = true })
                     };
                 break;
+            case "file" when r.ChatId is { } fileChat && r.File is { } mark:
+                Note(fileChat, mark);
+                break;
+            case "fsend" when r.Fsend is { } send:
+                Fsends[send.Id] = send;
+                break;
+            case "fsend-del" when r.Id is { } sendId:
+                Fsends.Remove(sendId);
+                FsendEnded = true;
+                break;
             case "sess" when r.Sess is { } sess:
                 Sess[sess.Info.Id] = sess;
                 break;
@@ -378,6 +400,22 @@ internal sealed class State
             Chats[chat] = ch with { Messages = Stamp(ch.Messages) };
         if (Orphans.TryGetValue(chat, out var parked))
             Orphans[chat] = Stamp(parked);
+    }
+
+    public void Note(string chat, FileMark f)
+    {
+        ImmutableList<ChatMsg> Set(ImmutableList<ChatMsg> messages)
+        {
+            var i = messages.FindIndex(m => m.Id == f.Msg && m.Mine == (f.Mine == true));
+            if (i < 0 || messages[i].Files is not { } files || files.FindIndex(x => x.Ref.Id == f.Id) is var k && k < 0)
+                return messages;
+            return messages.SetItem(i, messages[i] with { Files = files.SetItem(k, files[k] with { Mark = f }) });
+        }
+
+        if (Chats.TryGetValue(chat, out var ch))
+            Chats[chat] = ch with { Messages = Set(ch.Messages) };
+        if (Orphans.TryGetValue(chat, out var parked))
+            Orphans[chat] = Set(parked);
     }
 
     public static State Replay(IEnumerable<byte[]> lines, long now)
@@ -489,7 +527,7 @@ internal sealed class State
                     if (r.From is { } from && r.Msg is { } msg)
                         output.Add(Encode(new Rec { T = "seen", At = r.At, Id = msg.Id, From = from }));
                     break;
-                case "out" or "aseen" or "rcpt" when chats.Contains(cid):
+                case "out" or "aseen" or "rcpt" or "file" when chats.Contains(cid):
                 case "drop" or "msgfail" when noise:
                 case "act" or "hist-clear" when audit:
                 case "chat" when delete.Contains(r.Chat?.Info.Id ?? ""):
@@ -516,6 +554,11 @@ internal sealed class State
                 (r.Post?.Pid ?? r.Pid) is not { } pid || !pids.Contains(pid);
         }).ToList();
     }
+
+    /// <summary>The log without the files that are no longer on their way out.</summary>
+    public static List<byte[]> DroppingSends(IEnumerable<byte[]> lines, IReadOnlySet<string> keep) =>
+        lines.Where(line => line.AsSpan().IndexOf("fsend"u8) < 0 || Decode(line) is not { T: "fsend" or "fsend-del" } r ||
+            keep.Contains(r.Fsend?.Id ?? r.Id ?? "")).ToList();
 
     // Keep the latest snapshots, recent events, unfinished posts and bounded audit and alert histories.
     // V1 records must survive until the marker says their tokens were revoked.
@@ -551,10 +594,11 @@ internal sealed class State
                 case "pairing" or "pairing-del": last[$"pairing|{r.Pairing?.Id ?? r.Id ?? ""}"] = i; break;
                 case "alert": last[$"alert|{r.Alert?.Id ?? ""}"] = i; break;
                 case "sess" or "sess-del": last[$"sess|{r.Sess?.Info.Id ?? r.Id ?? ""}"] = i; break;
+                case "fsend" or "fsend-del": last[$"fsend|{r.Fsend?.Id ?? r.Id ?? ""}"] = i; break;
                 case "dorm" or "dorm-del": last[$"dorm|{r.Dorm?.Key ?? r.Key ?? ""}"] = i; break;
                 case "cap" when r.At > now - DayMs: keep.Add(i); break;
                 case "chat": last[$"chat|{r.Chat?.Info.Id ?? ""}"] = i; break;
-                case "in" or "out" or "seen" or "msgfail" or "aseen" or "rcpt" when r.At > now - SeenKeepMs:
+                case "in" or "out" or "seen" or "msgfail" or "aseen" or "rcpt" or "file" when r.At > now - SeenKeepMs:
                 case "rcpt0":
                     keep.Add(i);
                     break;

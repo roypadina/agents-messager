@@ -9,16 +9,16 @@ internal sealed class StatusTray : IDisposable
 {
     private readonly AppModel model;
     private readonly WindowActions actions;
-    private readonly Action reviewApprovals;
+    private readonly Action reviewApprovals, reviewFiles;
     private readonly PDTray tray;
     private Dictionary<TrayState, Icon> icons = [];
     private PDPanelWindow? panel;
 
-    internal StatusTray(AppModel model, WindowActions actions, Action reviewApprovals)
+    internal StatusTray(AppModel model, WindowActions actions, Action reviewApprovals, Action reviewFiles)
     {
         this.model = model;
         this.actions = actions;
-        this.reviewApprovals = reviewApprovals;
+        (this.reviewApprovals, this.reviewFiles) = (reviewApprovals, reviewFiles);
         icons = MakeIcons();
         // NotifyIcon, underneath PDTray, re-adds its icon on Explorer's TaskbarCreated message.
         tray = new PDTray(icons[State(model.Counts, model.NeedsYou)], Toggle, () =>
@@ -79,7 +79,7 @@ internal sealed class StatusTray : IDisposable
             Tab = tab => Run(() => actions.Tab(tab)), Add = () => Run(actions.Add),
             Settings = () => Run(actions.Settings), About = () => Run(actions.About), Quit = () => Run(actions.Quit),
         };
-        var content = StatusPanelView.Build(model, actionsInside, () => Run(reviewApprovals));
+        var content = StatusPanelView.Build(model, actionsInside, () => Run(reviewApprovals), () => Run(reviewFiles));
         var room = SystemParameters.WorkArea;
         var width = Math.Max(1, Math.Min(400, room.Width - 24));
         content.Measure(new Size(width, Math.Max(1, room.Height - 24)));

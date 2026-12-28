@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Text;
 using System.Threading.Channels;
 
@@ -8,6 +9,11 @@ public sealed class FakeRelay
 {
     private sealed record Token(int? Uses, long? Exp);
 
+    public sealed record File(string Tok, long Bytes, int Count)
+    {
+        public ImmutableDictionary<int, byte[]> Pieces { get; init; } = ImmutableDictionary<int, byte[]>.Empty;
+    }
+
     private sealed class Box(string readHash)
     {
         public string ReadHash { get; } = readHash;
@@ -15,6 +21,7 @@ public sealed class FakeRelay
         public List<RelayMessage> Messages { get; } = [];
         public long NextId { get; set; } = 1;
         public Dictionary<Transport, ChannelWriter<RelayMessage>> Sockets { get; } = [];
+        public Dictionary<string, File> Files { get; } = new(StringComparer.Ordinal);
     }
 
     private readonly Lock gate = new();
@@ -52,6 +59,52 @@ public sealed class FakeRelay
     public Transport CreateTransport(string app = AppInfo.Version, int proto = Proto.Current) => new(this, app, proto);
 
     public static string Hash(string token) => Enc.Hex(AMCrypto.Sha256.Hash(Encoding.UTF8.GetBytes(token)));
+
+    /// <summary>Files: false = a relay from before them. `FileAnswer` can stand in for the relay's answer to one call ("create", "put", "get"; piece).</summary>
+    public volatile bool TakesFiles = true;
+    public volatile Func<string, string, int, FileAnswer?>? FileAnswer;
+    private readonly List<string> fileCalls = [];
+    public string[] FileCalls { get { lock (gate) return [.. fileCalls]; } }
+
+    public ImmutableDictionary<string, File> Files(string box)
+    {
+        lock (gate)
+            return boxes.TryGetValue(box, out var b) ? b.Files.ToImmutableDictionary() : ImmutableDictionary<string, File>.Empty;
+    }
+
+    /// <summary>Someone at the relay changes a piece.</summary>
+    public void Tamper(string box, string id, int n, byte[] d)
+    {
+        lock (gate)
+        {
+            var f = boxes[box].Files[id];
+            boxes[box].Files[id] = f with { Pieces = f.Pieces.SetItem(n, d) };
+        }
+    }
+
+    private Task<FileAnswer> FileCall(string call, string? box, string id, int n, string? token, Func<Box, string?, FileAnswer> f)
+    {
+        FileAnswer Answer()
+        {
+            if (FileAnswer?.Invoke(call, id, n) is { } a)
+                return a;
+            lock (gate)
+            {
+                fileCalls.Add(call);
+                if (failPosts)
+                    return new FileAnswer.Retry("fake offline");
+                if (!TakesFiles)
+                    return new FileAnswer.No(404, "not found");
+                if (box is null || !boxes.TryGetValue(box, out var b))
+                    return new FileAnswer.No(403, "forbidden");
+                if (token is null)
+                    return f(b, null);
+                var h = Hash(token);
+                return b.Tokens.TryGetValue(h, out var t) && t.Uses is null ? f(b, h) : new FileAnswer.No(403, "forbidden");
+            }
+        }
+        return Task.FromResult(Answer());
+    }
 
     /// <summary>Waiting, unacknowledged bodies for assertions.</summary>
     public string[] Waiting(string box)
@@ -179,6 +232,49 @@ public sealed class FakeRelay
                 return Task.FromResult(relay.Post(box, token, body));
             }
         }
+
+        public Task<FileAnswer> FileCreate(Uri relayOrigin, string box, string token, string id, long bytes, int pieces) =>
+            relay.FileCall("create", box, id, 0, token, (b, h) =>
+            {
+                if (b.Files.TryGetValue(id, out var f))
+                    return f.Tok == h && f.Bytes == bytes && f.Count == pieces ? new FileAnswer.Ok([]) : new FileAnswer.No(409, "exists");
+                b.Files[id] = new File(h!, bytes, pieces);
+                return new FileAnswer.Ok([]);
+            });
+
+        public Task<FileAnswer> FilePut(Uri relayOrigin, string box, string token, string id, int n, byte[] data) =>
+            relay.FileCall("put", box, id, n, token, (b, h) =>
+            {
+                if (!b.Files.TryGetValue(id, out var f) || f.Tok != h)
+                    return new FileAnswer.No(404, "not found");
+                const int full = FileSeal.Piece + 16;
+                if (n >= f.Count || data.Length != (n < f.Count - 1 ? full : f.Bytes - (f.Count - 1) * full))
+                    return new FileAnswer.No(400, "bad-args");
+                if (!f.Pieces.ContainsKey(n))
+                    b.Files[id] = f with { Pieces = f.Pieces.Add(n, data) };
+                return new FileAnswer.Ok([]);
+            });
+
+        public Task FileTakeBack(Uri relayOrigin, string box, string token, string id) =>
+            relay.FileCall("back", box, id, 0, token, (b, h) =>
+            {
+                if (b.Files.GetValueOrDefault(id)?.Tok == h)
+                    b.Files.Remove(id);
+                return new FileAnswer.Ok([]);
+            });
+
+        private string? OwnBox { get { lock (relay.gate) return box; } }
+
+        public Task<FileAnswer> FileGet(string id, int n) =>
+            relay.FileCall("get", OwnBox, id, n, null, (b, _) => b.Files.GetValueOrDefault(id)?.Pieces.GetValueOrDefault(n) is { } d
+                ? new FileAnswer.Ok(d) : new FileAnswer.No(404, "not found"));
+
+        public Task FileDelete(string id) =>
+            relay.FileCall("delete", OwnBox, id, 0, null, (b, _) =>
+            {
+                b.Files.Remove(id);
+                return new FileAnswer.Ok([]);
+            });
 
         public void Stop()
         {

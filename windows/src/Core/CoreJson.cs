@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using System.Globalization;
 using System.Text;
 using System.Text.Encodings.Web;
@@ -24,6 +25,7 @@ namespace AgentsMessager;
 [JsonSerializable(typeof(AppSettings))]
 [JsonSerializable(typeof(SessionInfo))]
 [JsonSerializable(typeof(ApprovalFile))]
+[JsonSerializable(typeof(ImmutableList<FileRule>), TypeInfoPropertyName = "FileRules")]
 [JsonSerializable(typeof(Rec))]
 [JsonSerializable(typeof(State.Head))]
 internal partial class CoreJson : JsonSerializerContext
@@ -51,7 +53,7 @@ internal partial class CoreJson : JsonSerializerContext
         public required long V { get; init; }
     }
 
-    internal sealed record PeerVersion(long? Pv, string? Av, long? Mpv, long? Ts);
+    internal sealed record PeerVersion(long? Pv, string? Av, long? Mpv, long? Ts, long? Fc = null);
 
     internal static T? TryDecode<T>(ReadOnlySpan<byte> json, JsonTypeInfo<T> type) where T : class
     {

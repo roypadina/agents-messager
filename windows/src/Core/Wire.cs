@@ -84,13 +84,40 @@ public sealed record ChatInfo
     }
 }
 
+/// <summary>
+/// One file of a message (PROTOCOL.md section 11): where its sealed pieces lie is said by `id`, what is in them by the rest. The kind of file is
+/// not sent: the receiver looks for itself.
+/// </summary>
+public sealed record FileRef
+{
+    public override string ToString() => nameof(FileRef);
+
+    public required string Id { get; init; }  // b64u 16 bytes
+    public required string Name { get; init; }  // as the sender has it: remote text, cleaned before anything uses it
+    public required long Size { get; init; }
+    public required string Sha { get; init; }  // b64u SHA-256 of the whole file
+    public required string Key { get; init; }  // b64u 32 bytes, for this file only
+
+    public void Validate()
+    {
+        if (Enc.FromB64u(Id)?.Length != 16 || Enc.FromB64u(Sha)?.Length != 32 || Enc.FromB64u(Key)?.Length != 32 ||
+            FileSeal.Pieces(Size) == 0 || AgentsMessager.Text.Scalars(Name) is < 1 or > 255)
+            throw new AMError("file");
+    }
+
+    public bool Equals(FileRef? other) => other is not null && Id == other.Id && AgentsMessager.Text.Same(Name, other.Name) &&
+        Size == other.Size && Sha == other.Sha && AMCrypto.SameSecret(Key, other.Key);
+
+    public override int GetHashCode() => HashCode.Combine(Id, AgentsMessager.Text.Canonical(Name), Size, Sha, Key);
+}
+
 [JsonConverter(typeof(PayloadKindConverter))]
-public enum PayloadKind { Msg, Left, PairRequest, PairAccept, PairReveal, PairReject, Name, Receipt, Rename }
+public enum PayloadKind { Msg, Left, PairRequest, PairAccept, PairReveal, PairReject, Name, Receipt, Rename, File }
 
 internal sealed class PayloadKindConverter : JsonConverter<PayloadKind>
 {
     private static readonly string[] Names =
-        ["msg", "left", "pair-request", "pair-accept", "pair-reveal", "pair-reject", "name", "receipt", "rename"];
+        ["msg", "left", "pair-request", "pair-accept", "pair-reveal", "pair-reject", "name", "receipt", "rename", "file"];
 
     public override PayloadKind Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
     {
@@ -137,6 +164,10 @@ public sealed record Payload
     public long? Pv { get; init; }
     public string? Av { get; init; }
     public long? Mpv { get; init; }
+    public long? Fc { get; init; }  // the sender takes files, up to this many MB (section 11); absent = it does not, or cannot
+    public ImmutableList<FileRef>? Files { get; init; }  // msg: the files that belong to it
+    public string? File { get; init; }  // file: which file of the RECEIVER of this frame
+    public string? State { get; init; }  // file: saved | refused
     public bool? Ask { get; init; }
 
     public static Payload New(PayloadKind kind, long? ts = null) => new()
@@ -176,6 +207,13 @@ public sealed record Payload
                     throw new AMError("agent");
                 if (Text is null || AgentsMessager.Text.Count(Text) > 40000)
                     throw new AMError("text");
+                if (Files is not null)
+                {
+                    if (Files.Count is < 1 or > FileStage.MaxFiles || Files.Select(f => f.Id).Distinct(StringComparer.Ordinal).Count() != Files.Count)
+                        throw new AMError("files");
+                    foreach (var f in Files)
+                        f.Validate();
+                }
                 break;
             case PayloadKind.Left:
                 ValidateChat();
@@ -215,6 +253,13 @@ public sealed record Payload
                 if (Ids is null || Ids.Count is < 1 or > MaxReceiptIds || Ids.Any(id => Enc.FromB64u(id)?.Length != 16))
                     throw new AMError("ids");
                 break;
+            case PayloadKind.File:
+                ValidateChat();
+                if (Enc.FromB64u(File)?.Length != 16)
+                    throw new AMError("file");
+                if (State is not ("saved" or "refused"))
+                    throw new AMError("state");
+                break;
             case PayloadKind.Rename:
                 // The chat carries its original title, which stays bound to the chat id.
                 ValidateChat();
@@ -242,7 +287,8 @@ public sealed record Payload
         var payload = CoreJson.TryDecode(json, CoreJson.Wire.Payload);
         // Nullable annotations do not carry through generic collection elements.
         return payload?.Chat?.Members.Any(member => member is null) == true ||
-            payload?.Ids?.Any(id => id is null) == true ? null : payload;
+            payload?.Ids?.Any(id => id is null) == true ||
+            payload?.Files?.Any(file => file is null) == true ? null : payload;
     }
 
     public bool Equals(Payload? other) => other is not null &&
@@ -252,7 +298,8 @@ public sealed record Payload
         AgentsMessager.Text.Same(Relay, other.Relay) && AMCrypto.SameSecret(Token, other.Token) &&
         AMCrypto.SameSecret(Nonce, other.Nonce) && AMCrypto.SameSecret(K, other.K) && AMCrypto.SameSecret(T, other.T) &&
         Rc == other.Rc && Pv == other.Pv && Av == other.Av &&
-        Mpv == other.Mpv && Ask == other.Ask &&
+        Mpv == other.Mpv && Fc == other.Fc && File == other.File && State == other.State && Ask == other.Ask &&
+        (Files == other.Files || (Files is not null && other.Files is not null && Files.SequenceEqual(other.Files))) &&
         (Ids == other.Ids || (Ids is not null && other.Ids is not null &&
             Ids.SequenceEqual(other.Ids, StringComparer.Ordinal)));
 
@@ -278,6 +325,10 @@ public sealed record Payload
         hash.Add(Pv);
         hash.Add(Av);
         hash.Add(Mpv);
+        hash.Add(Fc);
+        hash.Add(Files?.Count);
+        hash.Add(File);
+        hash.Add(State);
         hash.Add(Ask);
         if (Ids is not null)
         {

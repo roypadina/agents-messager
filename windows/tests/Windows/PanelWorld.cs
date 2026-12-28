@@ -1,3 +1,4 @@
+using System.IO;
 using System.Runtime.CompilerServices;
 using AgentsMessager.App;
 
@@ -28,7 +29,7 @@ internal sealed class PanelWorld : EngineTestCase
 
     internal async Task<Person> PersonNamed(string name)
     {
-        var peer = await Peer(name, config: Config(brake: 400, cap: 250) with { ExcludedFolders = [] });
+        var peer = await Peer(name, config: Config(brake: 400, cap: 250) with { ExcludedFolders = [], FilesFolder = Path.Combine(Dirs.New("am-saved"), "saved") });
         return new Person(peer, new AppModel(peer.E, peer.Home, new Presence(), _ => { }, now: () => Now));
     }
 
