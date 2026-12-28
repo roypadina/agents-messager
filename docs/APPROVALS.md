@@ -1,7 +1,7 @@
 # What an agent can do before you approve it
 
 This applies only while approvals are on (Settings > Agent approvals, off by default). It covers every op, that is every MCP tool and
-its command ([CLI.md](CLI.md)). The commands `wait`, `hook` and `mcp` are not ops: they speak only for the agent's own session. `asks` = the call waits for your answer in the app. `free` = it works without asking, and the last column says why that is
+its command ([CLI.md](CLI.md)). The commands `wait`, `hook` and `mcp` are not ops: they tell the app which agent is calling. `asks` = the call waits for your answer in the app. `free` = it works without asking, and the last column says why that is
 fine. `only you` = no agent can ever do it, approved or not.
 
 The tests of both apps read this table: an op that is missing here, or that behaves differently, fails them. A new op starts as `asks`
