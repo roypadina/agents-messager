@@ -44,7 +44,7 @@ final class World {
         config.filesFolder = home.url.appendingPathComponent("saved")  // never the real Downloads
         config.proto = proto; config.minPeerProto = minPeer
         let engine = try Engine(home: home, name: name, transport: relay.transport(), config: config)
-        await engine.start()
+        try await engine.start()
         let defaults = UserDefaults(suiteName: "am-app-tests-\(UUID().uuidString)")!
         let gate = FakePresence()
         return Peer(engine: engine, home: home, model: AppModel(engine: engine, home: home, defaults: defaults, presence: gate, copy: { [unowned self] in copied.append($0) }),

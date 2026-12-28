@@ -75,7 +75,7 @@ class EngineTestCase: XCTestCase {
         }
         let e = try Engine(home: h, name: name, transport: tr, clock: { [clock] in clock.date }, wakeRunner: runner,
                            adapterTraits: traits, config: config ?? self.config())
-        await e.start()
+        try await e.start()
         return Peer(e: e, home: h, tr: tr)
     }
 

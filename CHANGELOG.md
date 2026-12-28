@@ -5,6 +5,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- If the history cannot be read at the start, the app now says so and stops. Before, it went on as if it were empty, and your file rules and approvals could be lost.
+
 ## [0.6.0] - 2026-12-28
 
 ### Added

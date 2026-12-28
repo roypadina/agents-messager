@@ -153,7 +153,7 @@ final class ScreenshotTests: XCTestCase {
         let home = Home(url: FileManager.default.temporaryDirectory.appendingPathComponent("am-shot-\(UUID().uuidString)"))
         defer { try? FileManager.default.removeItem(at: home.url) }
         let fresh = try Engine(home: home, transport: w.relay.transport())
-        await fresh.start()
+        try await fresh.start()
         let first = SettingsModel(engine: fresh, home: home)
         try render("first-run-name", NamePromptView(model: first, done: {}), NSSize(width: 440, height: 220))
         first.name = "Dana Levi"

@@ -144,21 +144,22 @@ public actor Engine {
 
     // MARK: Lifecycle
 
-    /// Replays the log, then connects. Call once.
-    public func start() {
+    /// Replays the log, then connects. Call once. Throws when the log is there and cannot be read: going on without it would end
+    /// every file rule and approval, and could rewrite the log as empty.
+    public func start() throws {
         chmod(home.url.path, 0o700)  // an older, wider data folder is tightened too
         let lastWrote = (try? FileManager.default.attributesOfItem(atPath: log.url.path)[.modificationDate]) as? Date ?? .distantFuture
         // a crashed rewrite leaves `.log.jsonl.<uuid>.tmp`: it can hold message text
         if let names = try? FileManager.default.contentsOfDirectory(atPath: home.url.path) {
             for n in names where n.hasPrefix(".log.jsonl.") && n.hasSuffix(".tmp") { try? FileManager.default.removeItem(at: home.url.appendingPathComponent(n)) }
         }
-        var lines = (try? log.readLines()) ?? []
+        var lines = try log.readLines()
         let size = (try? FileManager.default.attributesOfItem(atPath: log.url.path)[.size] as? Int) ?? 0
         if size > config.compactBytes {
             let keep = State.keepIndices(lines, now: nowMs)
             var i = -1
             try? log.rewrite { _ in i += 1; return keep.contains(i) }
-            lines = (try? log.readLines()) ?? lines
+            lines = try log.readLines()
         }
         s = State.replay(lines, now: nowMs)
         backfillReceipts()

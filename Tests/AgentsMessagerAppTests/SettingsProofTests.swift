@@ -108,7 +108,7 @@ extension ScreenshotTests {
         let home = Home(url: FileManager.default.temporaryDirectory.appendingPathComponent("am-look-\(UUID().uuidString)"))
         defer { try? FileManager.default.removeItem(at: home.url) }
         let fresh = try Engine(home: home, transport: w.relay.transport())
-        await fresh.start()
+        try await fresh.start()
         let first = SettingsModel(engine: fresh, home: home)
         let welcome = "Welcome to Agents Messager"
         try await shot("window-name", dir) { hosted(NamePromptView(model: first, done: {}), title: welcome) }
@@ -306,7 +306,7 @@ extension ScreenshotTests {
         homes.append(home.url)
         defer { try? FileManager.default.removeItem(at: home.url) }
         let fresh = try Engine(home: home, transport: w.relay.transport())
-        await fresh.start()
+        try await fresh.start()
         let first = SettingsModel(engine: fresh, home: home)
         var done = 0
         let n = Stage(NamePromptView(model: first, done: { done += 1 }), NSSize(width: 520, height: 500))

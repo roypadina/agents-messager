@@ -43,7 +43,7 @@ public final class Runtime: @unchecked Sendable {
         let host = AgentHost(engine: engine, log: log)
         try host.start(path: home.url.appendingPathComponent("agent.sock").path)
         await engine.setObservers(onChange: onChange, onRequest: onRequest)
-        await engine.start()
+        do { try await engine.start() } catch { host.stop(); throw error }
         return Runtime(home: home, engine: engine, relay: relay, host: host)
     }
 

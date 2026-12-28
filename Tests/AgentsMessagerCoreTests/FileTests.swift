@@ -779,6 +779,21 @@ let r = await Ops.run(op, args: args, session: host, engine: a.e, by: .cli(host)
         let a2 = try await peer("Alice", home: a.home, config: await a.e.config)
         let l = await a2.e.fileAllowances(); XCTAssertEqual(l, []); _ = id
     }
+
+    /// A log that is there and cannot be read (a full lock, wrong rights) is no empty history: nothing may be pruned from it.
+    func testAStartWithoutItsLogChangesNothing() async throws {
+        let (a, b, id) = try await setup()
+        try await a.e.allowFiles(.send, chat: id, person: b.pub)
+        await a.e.stop()
+        let rules = a.home.url.appendingPathComponent("file-rules.json"), log = a.home.url.appendingPathComponent("log.jsonl")
+        let before = try Data(contentsOf: rules), history = try Data(contentsOf: log)
+        chmod(log.path, 0o000)
+        do { _ = try await peer("Alice", home: a.home, config: await a.e.config); XCTFail("started without its history") } catch {}
+        chmod(log.path, 0o600)
+        XCTAssertEqual(try Data(contentsOf: rules), before); XCTAssertEqual(try Data(contentsOf: log), history)
+        let again = try await peer("Alice", home: a.home, config: await a.e.config)
+        let l = await again.e.fileAllowances(); XCTAssertEqual(l.count, 1)
+    }
 }
 
 private final class SlowFlag: @unchecked Sendable { private let l = NSLock(); private var v = false; var on: Bool { get { l.withLock { v } } set { l.withLock { v = newValue } } } }

@@ -318,7 +318,7 @@ final class ModelTests: XCTestCase {
     func test_firstRunNameAndRenameConnection() async throws {
         let home = Home(url: FileManager.default.temporaryDirectory.appendingPathComponent("am-app-\(UUID().uuidString)"))
         let e = try Engine(home: home, transport: w.relay.transport())
-        await e.start()
+        try await e.start()
         let s = SettingsModel(engine: e, home: home)
         XCTAssertTrue(s.needsName); XCTAssertEqual(s.name, "", "no default from the account or the Mac")
         s.name = "  "
