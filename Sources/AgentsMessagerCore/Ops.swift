@@ -539,7 +539,7 @@ public enum Ops {
     static func chatsRename(_ c: Ctx) async throws -> Out {
         guard let raw = c.args["title"] as? String else { throw OpUsage("missing or invalid argument: title") }
         let id = canon(try c.str("chat_id"))
-        try await c.engine.requireApproval(chat: id, session: c.session.id)
+        try await c.engine.requireApproval(chat: id, session: c.session.id, ended: false)
         let hadName = try await c.engine.findChat(id).topicName != nil
         let t = try await c.engine.renameChat(chat: id, to: raw, by: c.by.value, session: c.session.id)
         return (["chat_id": id, "title": t], "The shared topic of session \(id) is now \"\(t)\" on both sides (an older app on the other side keeps the old title). The other agents joined to it were told." + (hadName ? " Your user's own private name for it was removed." : ""))
@@ -593,7 +593,7 @@ public enum Ops {
 
     static func chatsTerminate(_ c: Ctx) async throws -> Out {
         let id = canon(try c.str("chat_id"))
-        try await c.engine.requireApproval(chat: id, session: c.session.id)
+        try await c.engine.requireApproval(chat: id, session: c.session.id, ended: false)
         // Terminating ends the chat for good: unread incoming messages would never be read by anyone. Say so.
         let unread = await c.engine.unreadIncoming(chat: id, session: c.session.id)
         try await c.engine.terminate(chat: id)
@@ -618,7 +618,7 @@ public enum Ops {
 
     static func chatsContinue(_ c: Ctx) async throws -> Out {
         let id = canon(try c.str("chat_id"))
-        try await c.engine.requireApproval(chat: id, session: c.session.id)
+        try await c.engine.requireApproval(chat: id, session: c.session.id, ended: false)
         guard try await c.engine.findChat(id).state == .paused else { return (["chat_id": id, "continued": false], "Chat \(id) is not paused.") }
         try await c.engine.continueChat(id)
         await c.engine.noteAct("continue chat \(id)", by: c.by.value, chat: id)
@@ -636,7 +636,7 @@ public enum Ops {
 
     static func joinPrompt(_ c: Ctx) async throws -> Out {
         let id = canon(try c.str("chat_id"))
-        try await c.engine.requireApproval(chat: id, session: c.session.id)
+        try await c.engine.requireApproval(chat: id, session: c.session.id, ended: false)
         let p = try await c.engine.joinPrompt(chat: id)
         return (["chat_id": id, "prompt": p], p)
     }

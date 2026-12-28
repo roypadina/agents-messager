@@ -175,5 +175,8 @@ public static partial class Doorbell
     internal static string Revoked(string chat) =>
         $"agents-messager: your user took back this agent's approval for session {chat}. Your next call in it waits for approval again.";
 
+    internal const string Overtaken =
+        "agents-messager: your earlier request is closed: the setting was changed meanwhile. Look at it first, and ask again only if it is still needed.";
+
     internal const string GateOff = "agents-messager: your user no longer asks to approve agents. Retry what you were doing.";
 }

@@ -167,7 +167,7 @@ extension Engine {
         excluded = folders.map(Self.canon)
         for (id, st) in sessions { sessions[id]?.excluded = isExcluded(st.info.cwd) }
         let listed = Set(folders.map { ApprovalChange.folder($0).token })
-        dropChanges { $0.hasPrefix(ApprovalChange.folders) && !listed.contains($0) }
+        dropChanges { $0.utf8.starts(with: ApprovalChange.folders.utf8) && !listed.contains($0) }
     }
 
     // MARK: Session lifecycle (socket ops hello / identify / hook-start / hook-stop / hook-wait)

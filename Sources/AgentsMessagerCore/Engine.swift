@@ -119,7 +119,7 @@ public actor Engine {
         guard name != identity.name || identity.needsName else { return }
         let changed = name != identity.name
         identity = try Identity.rename(name, home: home)
-        dropChanges { $0.hasPrefix(ApprovalChange.names) }
+        dropChanges { $0.utf8.starts(with: ApprovalChange.names.utf8) }  // bytes: an accent at the start of a name joins the bar
         if changed {
             for c in s.connections.values where c.state == .active && c.blocked != true {
                 var p = Payload(ts: nowMs, kind: .name)

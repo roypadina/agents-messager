@@ -32,6 +32,7 @@ public final class AgentHost: @unchecked Sendable {
     static func fail(_ error: String, _ message: String) -> Data { reply(["ok": false, "error": error, "message": message]) }
 
     static let notYours = fail("not-yours", "this session belongs to another agent. While your user approves agents, an agent speaks only for itself: call again without --session and AGENTS_MESSAGER_SESSION. If this is your own session, use the agents-messager tools.")
+    static let openElsewhere = fail("not-yours", "this session is open in another running agent. While your user approves agents, only one can use it: close it there first.")
 
     static func session(_ o: [String: Any]) -> SessionInfo? { (o["session"] as? [String: Any]).flatMap(SessionInfo.init(wire:)) }
 
@@ -41,8 +42,8 @@ public final class AgentHost: @unchecked Sendable {
         }
         if op == "tool" { return await tool(conn, o) }
         if op == "cli" { return await cli(conn, o) }
-        guard let info = Self.session(o) else { return Self.fail("bad-request", "missing or invalid session") }
-        if await engine.isTakeover(info) { return Self.notYours }
+        guard let named = Self.session(o) else { return Self.fail("bad-request", "missing or invalid session") }
+        guard let info = await engine.admitted(named, mcp: op == "hello" || op == "identify") else { return Self.openElsewhere }
         switch op {
         case "hello", "identify":
             let ok = await engine.hello(info)

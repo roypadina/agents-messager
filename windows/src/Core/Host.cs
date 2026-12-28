@@ -44,6 +44,8 @@ public sealed class AgentHost
 
     private static byte[] NotYours => Fail("not-yours", "this session belongs to another agent. While your user approves agents, an agent speaks only for itself: call again without --session and AGENTS_MESSAGER_SESSION. If this is your own session, use the agents-messager tools.");
 
+    private static byte[] OpenElsewhere => Fail("not-yours", "this session is open in another running agent. While your user approves agents, only one can use it: close it there first.");
+
     internal static SessionInfo? Session(JsonObject o) =>
         o["session"] is JsonObject session ? SessionInfo.FromWire(session) : null;
 
@@ -56,10 +58,10 @@ public sealed class AgentHost
             return await Tool(conn, o, cancellationToken);
         if (op == "cli")
             return await Cli(conn, o, cancellationToken);
-        if (Session(o) is not { } info)
+        if (Session(o) is not { } named)
             return Fail("bad-request", "missing or invalid session");
-        if (await Engine.IsTakeover(info))
-            return NotYours;
+        if (await Engine.Admitted(named, mcp: op is "hello" or "identify") is not { } info)
+            return OpenElsewhere;
 
         var ctx = SocketJson.Bool(o["ctx"]) == true;
         switch (op)

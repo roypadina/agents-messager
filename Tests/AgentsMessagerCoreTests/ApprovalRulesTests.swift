@@ -74,10 +74,34 @@ final class ApprovalRulesTests: EngineTestCase {
         XCTAssertNil(still)
         // Its own hooks go on, and an agent whose process ended comes back with a new one.
         let own = try await send("hook-stop", "bob1", pid: mine); XCTAssertEqual(own["ok"] as? Bool, true)
+        // A host may start hooks through a shell: still the same agent, and its own process stays on record.
+        let shell = Process(); shell.executableURL = URL(fileURLWithPath: "/bin/sleep"); shell.arguments = ["60"]
+        try shell.run(); defer { shell.terminate() }
+        let below = Int(shell.processIdentifier)
+        let viaShell = try await send("hook-stop", "bob1", pid: below); XCTAssertEqual(viaShell["ok"] as? Bool, true, "\(viaShell)")
+        let kept = await b.e.sessionMatching(pids: [mine]); XCTAssertEqual(kept?.id, "bob1")
+        // Another agent below this one is not this one.
+        await b.e.hello(agent("child", pid: below))
+        let child = try await send("hook-stop", "bob1", pid: below); XCTAssertEqual(child["ok"] as? Bool, false)
         await b.e.hello(agent("gone", pid: 99_999_998))
         let back = try await send("hello", "gone", pid: mine); XCTAssertEqual(back["ok"] as? Bool, true)
         try await b.e.setApprovalGate(false)
         let off = try await send("hook-stop", "bob1", pid: stranger); XCTAssertEqual(off["ok"] as? Bool, true, "approvals off: as before")
+    }
+
+    /// A hook started through a shell may reach the app before the agent's own server does.
+    func testAServerMayFollowItsOwnEarlierHook() async throws {
+        let (b, _) = try await world()
+        let h = AgentHost(engine: b.e), mine = Int(getpid())
+        let shell = Process(); shell.executableURL = URL(fileURLWithPath: "/bin/sleep"); shell.arguments = ["60"]
+        try shell.run(); defer { shell.terminate() }
+        for (op, pid) in [("hook-stop", Int(shell.processIdentifier)), ("hello", mine)] {
+            let s: [String: Any] = ["id": "fixed", "agent": "claude", "cwd": "/tmp/agents-messager-test", "pid": pid]
+            let reply = await h.handle(conn: 5, line: try JSONSerialization.data(withJSONObject: ["op": op, "session": s] as [String: Any]))
+            let o = try XCTUnwrap(JSONSerialization.jsonObject(with: reply) as? [String: Any])
+            XCTAssertEqual(o["ok"] as? Bool, true, "\(op): \(o)")
+        }
+        let known = await b.e.sessionMatching(pids: [mine]); XCTAssertEqual(known?.id, "fixed")
     }
 
     func testTheSessionOfAnAgentThatUsesCommandsOnlyIsItsOwnToo() async throws {
@@ -158,8 +182,8 @@ final class ApprovalRulesTests: EngineTestCase {
                 try await b.e.block(key: person, on: o.id == "connections.unblock")  // unblock has something to undo
                 let r = try await op(b, o.id, s, ["chat_id": chat, "alias": "alice", "user": "alice", "title": "T", "text": "t", "topic_name": "n", "instructions": "i", "folder": f,
                                                  "pairing_id": "none", "id": "none", "invite_link": "none", "request_id": "none", "name": "alice", "seconds": 20])
-                switch rows[o.id] {
-                case "asks": XCTAssertTrue(chat == open ? r.exit == 6 : [5, 6].contains(r.exit), "\(o.id) on the \(chat == open ? "open" : "ended") session: exit \(r.exit) \(r.text)")
+                switch rows[o.id] {  // continue on an ended session: "is not paused", exit 0, nothing changes
+                case "asks": XCTAssertTrue(chat == open ? r.exit == 6 : r.exit != 0 || o.id == "chats.continue", "\(o.id) on the \(chat == open ? "open" : "ended") session: exit \(r.exit) \(r.text)")
                 case "only you": XCTAssertEqual(r.exit, 4, o.id)
                 case "free": XCTAssertNotEqual(r.exit, 6, "\(o.id): \(r.text)")
                 default: XCTFail("\(o.id): asks, free or only you")
@@ -174,6 +198,9 @@ final class ApprovalRulesTests: EngineTestCase {
         let all = try await op(b, "chats.clear", agent("all"), ["all": true]); XCTAssertEqual(all.exit, 6)
         let left = await b.e.chats()
         XCTAssertEqual(left.count, 2); XCTAssertEqual(left.first { $0.info.id == ended }?.instructions, "PRIVATE"); XCTAssertEqual(left.first { $0.info.id == open }?.messages.count, 1)
+        for id in ["chats.rename", "chats.terminate", "chats.continue", "join-prompt"] {  // these can only fail: say so, ask nothing
+            let r = try await op(b, id, agent("all"), ["chat_id": ended, "title": "T"]); XCTAssertNotEqual(r.exit, 6, id)
+        }
         try await b.e.setApprovalGate(false)
         let off = try await op(b, "chats.remove", agent("all"), ["chat_id": ended]); XCTAssertEqual(off.exit, 0, "approvals off: as before")
     }
@@ -260,6 +287,14 @@ final class ApprovalRulesTests: EngineTestCase {
         let name = await b.e.identity.name; XCTAssertEqual(name, "Rob")
         try await b.e.setMyName("Bob")  // the user, in Settings
         let again = try await set("Rob", "y"); XCTAssertEqual(again.exit, 6, "one approval, one change")
+        // Whatever the first character is, one yes is one change. The user makes the change himself: the agent hears that its request is over.
+        for sid in ["u", "v"] { await b.e.hello(agent(sid)); _ = try await set("\u{301}Eva", sid) }
+        q = await asked(b, "u"); try await b.e.decideApproval(id: q[0].id, .once)
+        let eva = try await set("\u{301}Eva", "u"); XCTAssertEqual(eva.exit, 0, eva.text)
+        let over = await asked(b, "v"); XCTAssertTrue(over.isEmpty)
+        let told = await b.e.hookStop(agent("v")); XCTAssertTrue((told.reason ?? "").contains("changed meanwhile"), told.reason ?? "nothing")
+        try await b.e.setMyName("Bob")
+        let eva2 = try await set("\u{301}Eva", "u"); XCTAssertEqual(eva2.exit, 6)
         try await b.e.setApprovalGate(false)
         let off = try await set("Rob"); XCTAssertEqual(off.exit, 0, "approvals off: as before")
     }
@@ -287,6 +322,18 @@ final class ApprovalRulesTests: EngineTestCase {
         let z = await asked(b, "z"); XCTAssertEqual(z.map(\.change), [.unblock(key: key, name: "Dana (own name: Alice)")])
         try await b.e.setApprovalGate(false)
         let off = try await op(b, "connections.unblock", agent("x"), ["alias": "Dana"]); XCTAssertEqual(off.exit, 0, "approvals off: as before")
+    }
+
+    /// Any agent may rename a connection, so a request must also show the name the person uses.
+    func testARequestShowsWhoItReallyIs() async throws {
+        let (b, chat) = try await world(), people = await b.e.connections(), key = try XCTUnwrap(people.first).key
+        try await b.e.renameConnection(key: key, to: "Dana")
+        do { _ = try await b.e.join(chat: chat, session: "x") } catch is ApprovalWait {}
+        await b.e.hello(agent("y"))
+        _ = try await op(b, "chats.create", agent("y"), ["user": "Dana", "title": "Budget"])
+        for sid in ["x", "y"] { let q = await asked(b, sid); XCTAssertEqual(q.first?.with, "Dana (own name: Alice)", sid) }
+        let q = await asked(b, "y"); try await b.e.decideApproval(id: q[0].id, .once)
+        let made = try await op(b, "chats.create", agent("y"), ["user": "Dana", "title": "Budget"]); XCTAssertEqual(made.exit, 0, made.text)
     }
 
     // MARK: Damaged file, queued instructions, names

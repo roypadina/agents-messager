@@ -326,7 +326,7 @@ public sealed class Review2Tests : EngineTestCase
     [Fact] public void ResolvingACraftedFolderIsBounded()
     {
         var d = Dirs.New("am-l"); var real = Directory.CreateDirectory(Path.Combine(d, "r")).FullName;
-        const int n = 16;
+        const int n = 18;  // unbounded: 262,144 links to follow, many seconds
         File.CreateSymbolicLink(Path.Combine(d, "a" + n), real); File.CreateSymbolicLink(Path.Combine(real, "l" + n), real);
         for (var i = n - 1; i >= 0; i--)
         {
@@ -334,7 +334,7 @@ public sealed class Review2Tests : EngineTestCase
             File.CreateSymbolicLink(Path.Combine(real, "l" + i), Path.Combine(d, "a" + (i + 1), "l" + (i + 1)));
         }
         var sw = Stopwatch.StartNew(); Engine.Canon(Path.Combine(d, "a0")); var t = sw.ElapsedMilliseconds;
-        Assert.True(t < 200, $"{n} links: {t} ms; doubles with every link, up to 40");
+        Assert.True(t < 2000, $"{n} links: {t} ms; doubles with every link, up to 40");
     }
 
     [Fact] public async Task QueuedLinesOfAWaitingConnectionAreBounded()

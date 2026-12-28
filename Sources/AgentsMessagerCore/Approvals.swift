@@ -125,6 +125,7 @@ extension Doorbell {
     static func revoked(chat: String) -> String { "agents-messager: your user took back this agent's approval for session \(chat). Your next call in it waits for approval again." }
     static func approved(_ c: ApprovalChange) -> String { "agents-messager: your user approved \(c.words.what). Call \(c.words.again)." }
     static func denied(_ c: ApprovalChange) -> String { "agents-messager: your user said no: \(c.words.kept). Do not retry or work around it; tell your user." }
+    static let overtaken = "agents-messager: your earlier request is closed: the setting was changed meanwhile. Look at it first, and ask again only if it is still needed."
     static let gateOff = "agents-messager: your user no longer asks to approve agents. Retry what you were doing."
 }
 
@@ -164,16 +165,16 @@ extension Engine {
         guard approvalOn else { return }
         guard let st = sessions[sid] else { throw AMError("unknown session") }  // it can end between an op's first check and this one: nobody approved it
         guard !isAllowed(st, chat) else { return }
-        let alias = s.chats[chat].flatMap { s.connections[$0.with] }.map { $0.alias.isEmpty ? $0.name : $0.alias } ?? "removed"
+        let alias = s.chats[chat].flatMap { s.connections[$0.with] }.map(Self.who) ?? "removed"
         try hold(st, token: chat, chat: chat, topic: s.chats[chat].map { $0.topicName ?? $0.title } ?? "", with: alias, subject: "session \(chat)")
     }
 
     /// `create_chat`: the agent starts a new session. The approved request leaves a permit the retry spends (one create per approval).
-    func spendCreatePermit(_ sid: String, alias: String, title: String) throws -> ApprovalChoice? {
+    func spendCreatePermit(_ sid: String, alias: String, with c: Connection, title: String) throws -> ApprovalChoice? {
         guard approvalOn, let st = sessions[sid] else { return nil }
         let token = "\(Self.newPrefix)\(alias.lowercased())|\(title)"
         if let p = sessions[sid]?.permits.removeValue(forKey: token) { return p }
-        try hold(st, token: token, topic: title, with: alias, subject: "starting the new session \"\(Self.promptText(title, max: 60))\" with \(Self.promptText(alias, max: 40))")
+        try hold(st, token: token, topic: title, with: Self.who(c), subject: "starting the new session \"\(Self.promptText(title, max: 60))\" with \(Self.promptText(alias, max: 40))")
         return nil
     }
 
@@ -198,19 +199,25 @@ extension Engine {
         if !name.isEmpty, name != identity.name || identity.needsName { try requireApproval(.myName(name), session: sid) }
     }
 
-    /// `connections unblock`: it undoes what the user did. An agent may rename a connection, so their own name is shown too.
+    /// Who a request is about. Any agent may rename a connection, so the name the person uses is shown too when it differs.
+    static func who(_ c: Connection) -> String { c.alias.isEmpty ? c.name : follows(c) ? c.alias : "\(c.alias) (own name: \(c.name))" }
+
+    /// `connections unblock`: it undoes what the user did.
     public func requireApprovalToUnblock(key: String, session sid: String) throws {
         guard let c = s.connections[key], c.blocked == true else { return }
-        let own = c.alias.isEmpty || Self.follows(c) ? "" : " (own name: \(c.name))"
-        try requireApproval(.unblock(key: key, name: (c.alias.isEmpty ? c.name : c.alias) + own), session: sid)
+        try requireApproval(.unblock(key: key, name: Self.who(c)), session: sid)
     }
 
     /// Nothing is left to ask or to allow about these changes: an unused approval must not work later.
     func dropChanges(where gone: (String) -> Bool) {
         for (sid, st) in sessions { sessions[sid]?.permits = st.permits.filter { !gone($0.key) } }
-        let before = requests.count
-        requests = requests.filter { !gone($0.value.token) }
-        if requests.count != before { onChange?() }
+        let over = requests.values.filter { gone($0.token) }
+        for r in over {
+            requests[r.id] = nil
+            sessions[r.sessionId]?.notices.append(Doorbell.overtaken)  // it was told to wait
+            deliver(r.sessionId)
+        }
+        if !over.isEmpty { onChange?() }
     }
 
     /// Of the requests that are not about one existing session, the first stays: a new title must not add a pop-up or change the one the user is reading.
@@ -244,7 +251,7 @@ extension Engine {
         guard approvalOn, let st = sessions[sid], !st.excluded else { return }
         for chat in st.joined.keys.sorted() where !isAllowed(st, chat) && !st.denied.contains(chat) {
             guard let ch = s.chats[chat], ch.state != .closed else { continue }
-            let alias = s.connections[ch.with].map { $0.alias.isEmpty ? $0.name : $0.alias } ?? "removed"
+            let alias = s.connections[ch.with].map(Self.who) ?? "removed"
             request(st, token: chat, chat: chat, topic: ch.topicName ?? ch.title, with: alias)
         }
     }
@@ -261,9 +268,9 @@ extension Engine {
     }
 
     /// Ops that name a chat without joining it (set topic / instructions, terminate, continue, clear, remove, join prompt): a held agent may not use
-    /// them, on an ended session either. docs/APPROVALS.md lists every op.
-    public func requireApproval(chat: String, session sid: String) throws {
-        guard approvalOn, let ch = try? findChat(chat) else { return }
+    /// them, on an ended session either, except ops that can only fail there (`ended: false`). docs/APPROVALS.md lists every op.
+    public func requireApproval(chat: String, session sid: String, ended: Bool = true) throws {
+        guard approvalOn, let ch = try? findChat(chat), ended || ch.state != .closed else { return }
         try requireApproved(sid, chat: ch.info.id)
     }
     /// `chats clear --all`: the agent must be approved for every session first.
@@ -285,11 +292,21 @@ extension Engine {
         return !st.isTransient || st.info.pid != nil
     }
 
-    /// A hook or MCP server that names the session of an agent whose process still runs, from another process: it would make its own process
-    /// that session's, and with it get the agent's approvals. A restarted agent passes (the old process is gone), so does a call without a pid.
-    func isTakeover(_ i: SessionInfo) -> Bool {
-        guard approvalOn, let p = i.pid, let old = sessions[i.id]?.info.pid else { return false }
-        return p != old && !Self.pidDead(old)
+    /// Who a hook or MCP server speaks for. nil: it names the session of another agent whose process still runs. Taking it in would make the
+    /// caller's process that session's, and give it the agent's approvals. A restarted agent passes (the old process is gone), so does a call without a pid.
+    /// A host may start hooks through a shell: a process below the agent, with no other agent in between, is the agent, and the agent's own process stays on record.
+    func admitted(_ i: SessionInfo, mcp: Bool) -> SessionInfo? {
+        guard approvalOn, let p = i.pid, let st = sessions[i.id], let old = st.info.pid, p != old, !Self.pidDead(old) else { return i }
+        /// `from` runs below `to`, and none of the processes before `to` is another agent's.
+        func below(_ from: Int, _ to: Int) -> Bool {
+            let way = [from] + CLISession.processChain(from: from).map(\.pid)
+            guard let n = way.firstIndex(of: to) else { return false }
+            return !way[..<n].contains { q in sessions.values.contains { $0.info.id != i.id && $0.info.pid == q } }
+        }
+        if below(p, old) { var own = i; own.pid = old; return own }
+        // The hook came first, through a shell; now the agent's own server connects.
+        let taken = sessions.values.contains { $0.info.id != i.id && $0.info.pid == p }
+        return mcp && !st.mcp && !taken && below(old, p) ? i : nil
     }
 
     // MARK: The app's side

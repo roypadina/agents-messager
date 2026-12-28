@@ -19,6 +19,10 @@ public sealed partial class Engine
     private string PeerLabel(Chat? ch) =>
         ch is not null && S.Connections.TryGetValue(ch.With, out var c) ? c.Alias.Length == 0 ? c.Name : c.Alias : "removed";
 
+    /// <summary>Who a request is about. Any agent may rename a connection, so the name the person uses is shown too when it differs.</summary>
+    private static string Who(Connection c) => c.Alias.Length == 0 ? c.Name : Follows(c) ? c.Alias : $"{c.Alias} (own name: {c.Name})";
+    private string Who(Chat? ch) => ch is not null && S.Connections.TryGetValue(ch.With, out var c) ? Who(c) : "removed";
+
     private static bool InForce(ApprovalGrant g, long now) => g.Until is not { } until || until > now;
 
     /// <summary>The agent's own session id; a grant saved before it was kept shows it from its key.</summary>
@@ -67,11 +71,11 @@ public sealed partial class Engine
         if (IsAllowed(st, chat))
             return;
         var ch = S.Chats.GetValueOrDefault(chat);
-        Hold(st, token: chat, chat, topic: ch is null ? "" : ch.TopicName ?? ch.Title, with: PeerLabel(ch), subject: $"session {chat}");
+        Hold(st, token: chat, chat, topic: ch is null ? "" : ch.TopicName ?? ch.Title, with: Who(ch), subject: $"session {chat}");
     }
 
     /// <summary>`create_chat`: the agent starts a new session. The approved request leaves a permit the retry spends (one create per approval).</summary>
-    internal ApprovalChoice? SpendCreatePermit(string sid, string alias, string title)
+    internal ApprovalChoice? SpendCreatePermit(string sid, string alias, Connection c, string title)
     {
         if (!ApprovalOn || !Sessions.TryGetValue(sid, out var st))
             return null;
@@ -82,7 +86,7 @@ public sealed partial class Engine
             Sessions[sid] = st with { Permits = st.Permits.Remove(token) };
             return permit;
         }
-        Hold(st, token, chat: null, topic: title, with: alias,
+        Hold(st, token, chat: null, topic: title, with: Who(c),
             subject: $"starting the new session \"{PromptText(title, max: 60)}\" with {PromptText(alias, max: 40)}");
         return null;
     }
@@ -104,13 +108,12 @@ public sealed partial class Engine
             "You will be told here when it is decided: do not poll or retry in a loop, and never try to approve it yourself.", denied: false);
     }
 
-    /// <summary>`connections unblock`: it undoes what the user did. An agent may rename a connection, so their own name is shown too.</summary>
+    /// <summary>`connections unblock`: it undoes what the user did.</summary>
     public Task RequireApprovalToUnblock(string key, string session) => On(() =>
     {
         if (S.Connections.GetValueOrDefault(key) is not { Blocked: true } c)
             return;
-        var own = c.Alias.Length == 0 || Follows(c) ? "" : $" (own name: {c.Name})";
-        RequireApproval(ApprovalChange.Unblock(key, (c.Alias.Length == 0 ? c.Name : c.Alias) + own), session);
+        RequireApproval(ApprovalChange.Unblock(key, Who(c)), session);
     });
 
     /// <summary>Nothing is left to ask or to allow about these changes: an unused approval must not work later.</summary>
@@ -120,7 +123,11 @@ public sealed partial class Engine
             Sessions[sid] = st with { Permits = st.Permits.RemoveRange(st.Permits.Keys.Where(gone)) };
         var ended = Requests.Values.Where(r => gone(r.Token)).ToArray();
         foreach (var r in ended)
+        {
             Requests.Remove(r.Id);
+            ChangeHeld(r.SessionId, st => st with { Notices = st.Notices.Add(Doorbell.Overtaken) });  // it was told to wait
+            Deliver(r.SessionId);
+        }
         if (ended.Length != 0)
             OnChange?.Invoke();
     }
@@ -167,7 +174,7 @@ public sealed partial class Engine
         {
             if (IsAllowed(st, chat) || st.Denied.Contains(chat) || S.Chats.GetValueOrDefault(chat) is not { } ch || ch.State == ChatState.Closed)
                 continue;
-            Request(st, token: chat, chat, topic: ch.TopicName ?? ch.Title, with: PeerLabel(ch));
+            Request(st, token: chat, chat, topic: ch.TopicName ?? ch.Title, with: Who(ch));
         }
     }
 
@@ -185,15 +192,16 @@ public sealed partial class Engine
     }
 
     /// <summary>Ops that name a chat without joining it (set topic / instructions, terminate, continue, clear, remove, join prompt): a held agent may not use
-    /// them, on an ended session either. docs/APPROVALS.md lists every op.</summary>
-    public Task RequireApproval(string chat, string session) => On(() =>
+    /// them, on an ended session either, except ops that can only fail there (`ended: false`). docs/APPROVALS.md lists every op.</summary>
+    public Task RequireApproval(string chat, string session, bool ended = true) => On(() =>
     {
         if (!ApprovalOn)
             return;
         Chat ch;
         try { ch = FindChatCore(chat); }
         catch (AMError) { return; }
-        RequireApproved(session, ch.Info.Id);
+        if (ended || ch.State != ChatState.Closed)
+            RequireApproved(session, ch.Info.Id);
     });
 
     /// <summary>`chats clear --all`: the agent must be approved for every session first.</summary>
@@ -220,11 +228,29 @@ public sealed partial class Engine
         ApprovalOn && Sessions.TryGetValue(sid, out var st) && (!st.IsTransient || st.Info.Pid is not null));
 
     /// <summary>
-    /// A hook or MCP server that names the session of an agent whose process still runs, from another process: it would make its own process
-    /// that session's, and with it get the agent's approvals. A restarted agent passes (the old process is gone), so does a call without a pid.
+    /// Who a hook or MCP server speaks for. Null: it names the session of another agent whose process still runs. Taking it in would make the
+    /// caller's process that session's, and give it the agent's approvals. A restarted agent passes (the old process is gone), so does a call without a pid.
+    /// A host may start hooks through a shell: a process below the agent, with no other agent in between, is the agent, and the agent's own process stays on record.
     /// </summary>
-    internal Task<bool> IsTakeover(SessionInfo i) => On(() =>
-        ApprovalOn && i.Pid is { } pid && Sessions.TryGetValue(i.Id, out var st) && st.Info.Pid is { } old && pid != old && !PidDead(st));
+    internal Task<SessionInfo?> Admitted(SessionInfo i, bool mcp) => On<SessionInfo?>(() =>
+    {
+        if (!ApprovalOn || i.Pid is not { } p || !Sessions.TryGetValue(i.Id, out var st) || st.Info.Pid is not { } old || p == old || PidDead(st))
+            return i;
+        bool Others(long pid) => Sessions.Values.Any(o => o.Info.Id != i.Id && o.Info.Pid == pid);
+        // `from` runs below `to`, and none of the processes before `to` is another agent's.
+        bool Below(long from, long to)
+        {
+            if (from is < 1 or > int.MaxValue)
+                return false;
+            long[] way = [from, .. ProcessFacts.Current.ProcessChain((int)from).Select(q => (long)q.Pid)];
+            var n = Array.IndexOf(way, to);
+            return n >= 0 && !way[..n].Any(Others);
+        }
+        if (Below(p, old))
+            return i with { Pid = old };
+        // The hook came first, through a shell; now the agent's own server connects.
+        return mcp && !st.Mcp && !Others(p) && Below(old, p) ? i : null;
+    });
 
     // MARK: The app's side
 

@@ -200,7 +200,7 @@ public sealed partial class Engine
         // Code points, not characters: the peer's Unicode table may count more characters than ours, and would refuse the chat.
         if (Text.Scalars(title) is < 1 or > 200)
             throw new AMError("the title must be 1 to 200 characters");
-        var permit = SpendCreatePermit(session, alias, title);
+        var permit = SpendCreatePermit(session, alias, c, title);
         var info = ChatInfo.Make(MyPubRaw, Enc.FromB64u(c.Key) ?? [], title);
         PrepareCore(Payload.New(PayloadKind.Msg, NowMs) with { Chat = info, Agent = agent, Text = text ?? "" }, c);  // size and limits before the chat exists
         AppendCore(new Rec

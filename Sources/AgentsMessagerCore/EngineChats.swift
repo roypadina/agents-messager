@@ -163,7 +163,7 @@ extension Engine {
         try requireSendable(c)
         let title = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard (1...200).contains(title.count) else { throw AMError("the title must be 1 to 200 characters") }
-        let permit = try spendCreatePermit(sid, alias: alias, title: title)
+        let permit = try spendCreatePermit(sid, alias: alias, with: c, title: title)
         let info = ChatInfo.make(keyA: myPubRaw, keyB: Enc.fromB64u(c.key) ?? Data(), title: title)
         var check = Payload(ts: nowMs, kind: .msg)
         check.chat = info; check.agent = agent; check.text = text ?? ""

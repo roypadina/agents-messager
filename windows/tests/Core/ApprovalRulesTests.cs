@@ -73,10 +73,48 @@ public sealed class ApprovalRulesTests : EngineTestCase
         Assert.Null(await b.E.SessionMatching([stranger]));
         // Its own hooks go on, and an agent whose process ended comes back with a new one.
         Assert.True(await Send("hook-stop", "bob1", mine));
+        // A host may start hooks through a shell: still the same agent, and its own process stays on record.
+        using var shell = Below();
+        try
+        {
+            Assert.True(await Send("hook-stop", "bob1", shell.Id));
+            Assert.Equal("bob1", (await b.E.SessionMatching([mine]))?.Id);
+            // Another agent below this one is not this one.
+            await b.E.Hello(Agent("child", shell.Id));
+            Assert.False(await Send("hook-stop", "bob1", shell.Id));
+        }
+        finally { shell.Kill(); }
         await b.E.Hello(Agent("gone", 2_000_000_000));
         Assert.True(await Send("hello", "gone", mine));
         await b.E.SetApprovalGate(false);
         Assert.True(await Send("hook-stop", "bob1", stranger));  // approvals off: as before
+    }
+
+    /// <summary>A process below this one that stays for a while.</summary>
+    private static System.Diagnostics.Process Below() => OperatingSystem.IsWindows()
+        ? System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo("ping", "-n 60 127.0.0.1") { RedirectStandardOutput = true, UseShellExecute = false })!
+        : System.Diagnostics.Process.Start("sleep", "60");
+
+    /// <summary>A hook started through a shell may reach the app before the agent's own server does.</summary>
+    [Fact] public async Task AServerMayFollowItsOwnEarlierHook()
+    {
+        var (b, _) = await World();
+        var h = new AgentHost(b.E);
+        var mine = Environment.ProcessId;
+        using var shell = Below();
+        try
+        {
+            foreach (var (op, pid) in new[] { ("hook-stop", shell.Id), ("hello", mine) })
+            {
+                var o = JsonNode.Parse(await h.Handle(5, Encoding.UTF8.GetBytes(new JsonObject
+                {
+                    ["op"] = op, ["session"] = new JsonObject { ["id"] = "fixed", ["agent"] = "claude", ["cwd"] = Session.Cwd, ["pid"] = pid },
+                }.ToJsonString())))!;
+                Assert.True((bool)o["ok"]!, $"{op}: {o.ToJsonString()}");
+            }
+            Assert.Equal("fixed", (await b.E.SessionMatching([mine]))?.Id);
+        }
+        finally { shell.Kill(); }
     }
 
     [Fact] public async Task TheSessionOfAnAgentThatUsesCommandsOnlyIsItsOwnToo()
@@ -146,7 +184,7 @@ public sealed class ApprovalRulesTests : EngineTestCase
                 var about = $"{o.Id} on the {(chat == open ? "open" : "ended")} session: exit {r.Exit} {r.Text}";
                 Assert.True(rows[o.Id] switch
                 {
-                    "asks" => r.Exit == 6 || (chat == ended && r.Exit == 5),
+                    "asks" => chat == open ? r.Exit == 6 : r.Exit != 0 || o.Id == "chats.continue",  // continue: "is not paused", exit 0, nothing changes
                     "only you" => r.Exit == 4,
                     "free" => r.Exit != 6,
                     _ => false,
@@ -162,6 +200,8 @@ public sealed class ApprovalRulesTests : EngineTestCase
         Assert.Equal(2, left.Count);
         Assert.Equal("PRIVATE", left.Single(c => c.Info.Id == ended).Instructions);
         Assert.Single(left.Single(c => c.Info.Id == open).Messages);
+        foreach (var id in new[] { "chats.rename", "chats.terminate", "chats.continue", "join-prompt" })  // these can only fail: say so, ask nothing
+            Assert.NotEqual((id, 6), (id, (await Op(b, id, Agent("all"), new JsonObject { ["chat_id"] = ended, ["title"] = "T" })).Exit));
         await b.E.SetApprovalGate(false);
         Assert.Equal(0, (await Op(b, "chats.remove", Agent("all"), new JsonObject { ["chat_id"] = ended })).Exit);  // approvals off: as before
     }
@@ -189,8 +229,35 @@ public sealed class ApprovalRulesTests : EngineTestCase
         Assert.Equal("Rob", b.E.Identity.Name);
         await b.E.SetMyName("Bob");  // the user, in Settings
         Assert.Equal(6, (await Set("Rob", "y")).Exit);  // one approval, one change
+        // Whatever the first character is, one yes is one change. Someone else makes the change: the agent hears that its request is over.
+        foreach (var sid in new[] { "u", "v" })
+        {
+            await b.E.Hello(Agent(sid));
+            await Set("\u0301Eva", sid);
+        }
+        await b.E.DecideApproval((await Asked(b, "u")).Single().Id, ApprovalChoice.Once);
+        Assert.Equal(0, (await Set("\u0301Eva", "u")).Exit);
+        Assert.Empty(await Asked(b, "v"));
+        Assert.Contains("changed meanwhile", (await b.E.HookStop(Agent("v"))).Reason);
+        await b.E.SetMyName("Bob");
+        Assert.Equal(6, (await Set("\u0301Eva", "u")).Exit);
         await b.E.SetApprovalGate(false);
         Assert.Equal(0, (await Set("Rob")).Exit);  // approvals off: as before
+    }
+
+    /// <summary>Any agent may rename a connection, so a request must also show the name the person uses.</summary>
+    [Fact] public async Task ARequestShowsWhoItReallyIs()
+    {
+        var (b, chat) = await World();
+        await b.E.RenameConnection((await b.E.Connections()).Single().Key, "Dana");
+        await Assert.ThrowsAsync<ApprovalWait>(() => b.E.Join(chat, "x"));
+        await b.E.Hello(Agent("y"));
+        Task<OpResult> Create() => Op(b, "chats.create", Agent("y"), new JsonObject { ["user"] = "Dana", ["title"] = "Budget" });
+        await Create();
+        foreach (var sid in new[] { "x", "y" })
+            Assert.Equal((sid, "Dana (own name: Alice)"), (sid, (await Asked(b, sid)).Single().With));
+        await b.E.DecideApproval((await Asked(b, "y")).Single().Id, ApprovalChoice.Once);
+        Assert.Equal(0, (await Create()).Exit);
     }
 
     [Fact] public async Task UnblockingAConnectionNeedsApproval()

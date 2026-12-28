@@ -720,7 +720,7 @@ public static class Ops
     {
         var raw = SocketJson.String(c.Args["title"]) ?? throw new OpUsage("missing or invalid argument: title");
         var id = Canon(c.Str("chat_id"));
-        await c.Engine.RequireApproval(id, c.Session.Id);
+        await c.Engine.RequireApproval(id, c.Session.Id, ended: false);
         var hadName = (await c.Engine.FindChat(id)).TopicName is not null;
         var t = await c.Engine.RenameChat(id, raw, c.By.Value, c.Session.Id);
         return (new JsonObject { ["chat_id"] = id, ["title"] = t },
@@ -791,7 +791,7 @@ public static class Ops
     internal static async Task<Out> ChatsTerminate(Ctx c)
     {
         var id = Canon(c.Str("chat_id"));
-        await c.Engine.RequireApproval(id, c.Session.Id);
+        await c.Engine.RequireApproval(id, c.Session.Id, ended: false);
         // Warn when ending the chat leaves incoming messages nobody ever read.
         var unread = await c.Engine.UnreadIncoming(id, c.Session.Id);
         await c.Engine.Terminate(id);
@@ -819,7 +819,7 @@ public static class Ops
     internal static async Task<Out> ChatsContinue(Ctx c)
     {
         var id = Canon(c.Str("chat_id"));
-        await c.Engine.RequireApproval(id, c.Session.Id);
+        await c.Engine.RequireApproval(id, c.Session.Id, ended: false);
         if ((await c.Engine.FindChat(id)).State != ChatState.Paused)
             return (new JsonObject { ["chat_id"] = id, ["continued"] = false }, $"Chat {id} is not paused.");
 
@@ -846,7 +846,7 @@ public static class Ops
     internal static async Task<Out> JoinPrompt(Ctx c)
     {
         var id = Canon(c.Str("chat_id"));
-        await c.Engine.RequireApproval(id, c.Session.Id);
+        await c.Engine.RequireApproval(id, c.Session.Id, ended: false);
         var p = await c.Engine.JoinPrompt(id);
         return (new JsonObject { ["chat_id"] = id, ["prompt"] = p }, p);
     }
