@@ -253,7 +253,7 @@ final class EngineChatTests: EngineTestCase {
             await eventually("drop \(why)") { self.drops(b).count > before }
             let got = drops(b).last ?? ""
             XCTAssertTrue(exact ? got == why : got.hasPrefix(why), "got \(got), wanted \(why)")
-            XCTAssertTrue(relay.waiting(box: b.box).isEmpty, "a dropped frame must be acked")
+            await eventually("a dropped frame is acked") { self.relay.waiting(box: b.box).isEmpty }  // right after the log line
         }
         let good = info(a, b, title: "good")
         // unknown key
