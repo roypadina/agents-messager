@@ -29,6 +29,7 @@ extension Engine {
 
     public func block(key: String, on: Bool) throws {
         guard var c = s.connections[key], c.state != .pending else { throw AMError("no such connection") }
+        guard (c.blocked == true) != on else { return }
         c.blocked = on ? true : nil
         try append(Rec(t: "conn", at: nowMs, conn: c))
         dropChanges(where: ApprovalChange.connection(key).contains)

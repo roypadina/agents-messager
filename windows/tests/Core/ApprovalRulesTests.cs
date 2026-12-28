@@ -632,6 +632,9 @@ public sealed class ApprovalRulesTests : EngineTestCase
         Assert.Equal(0, (await Unblock("x")).Exit);  // not blocked: nothing to ask
         await b.E.Block(key, on: true);
         await b.E.Hello(Agent("y"));
+        await Unblock("x");
+        Assert.Equal(0, (await Op(b, "connections.block", Agent("y"), new JsonObject { ["alias"] = "alice" })).Exit);
+        Assert.Single(await Asked(b, "x"));  // blocking what is blocked changes nothing, also not what x waits for
         foreach (var sid in new[] { "x", "y" })
         {
             Assert.Equal(6, (await Unblock(sid)).Exit);

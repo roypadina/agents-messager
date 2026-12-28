@@ -225,11 +225,18 @@ public static partial class CLI
     internal static async Task<int> Wait(CLIGlobals g, IReadOnlyDictionary<string, string> env, string cwd, CLIIO io)
     {
         var (info, ancestors) = CLISession.Resolve((g.Session, g.Agent), env, cwd, io.Ancestors());
-        var who = new JsonObject { ["op"] = "cli", ["name"] = "whoami", ["session"] = info.Wire, ["ancestors"] = AncestorArray(ancestors) };
         var gone = new Flag();
         try
         {
             var path = SocketPath(env, io);
+            Task<JsonObject> WhoAmI(JsonObject s, ImmutableList<int> above)
+            {
+                var who = new JsonObject { ["op"] = "cli", ["name"] = "whoami", ["session"] = s.DeepClone(), ["ancestors"] = AncestorArray(above) };
+                return Offload(() => AgentSocketClient.Call(path, who));
+            }
+            string? spoke = null;  // the session that spoke for this caller: after an app restart the app knows it only from the agent's next call
+            var asked = false;
+            JsonObject? refusal = null;
             var wasUp = false;
             var delay = io.ReconnectMs;
             var maxDelay = Math.Max(delay, 30_000);
@@ -239,13 +246,29 @@ public static partial class CLI
                 try
                 {
                     // Every time: after a restart the name may belong to an agent this caller does not run under.
-                    var reply = await Offload(() => AgentSocketClient.Call(path, who));
+                    var reply = await WhoAmI(info.Wire, ancestors);
+                    var session = info.Wire;
+                    var guess = SocketJson.Bool(reply["ok"]) == true && spoke is not null && (SocketJson.String(reply["session"]) ?? info.Id) == info.Id;
+                    if (guess)
+                    {
+                        if (asked)
+                            return FinishWait(g, io, null);  // a newer waiter, not the agent, replaced this one
+                        session["id"] = spoke;
+                        session.Remove("pid");
+                        // Without the parents: with them the app answers for this caller's own `cli-` session. Refused when the name is another agent's now.
+                        reply = refusal ?? await WhoAmI(session, []);
+                        if (refusal is null && SocketJson.Bool(reply["ok"]) != true)
+                        {
+                            refusal = reply;
+                            continue;  // or the agent itself called just now: ask once more
+                        }
+                    }
                     if (SocketJson.Bool(reply["ok"]) != true)
                         return Refused(reply, g, io);
-                    var session = info.Wire;
                     if (SocketJson.String(reply["session"]) is { } sid && sid != info.Id)
                     {
                         // Another session speaks. Keep its own pid on the host.
+                        spoke = sid;
                         session["id"] = sid;
                         session.Remove("pid");
                     }
@@ -260,10 +283,14 @@ public static partial class CLI
                         gone.Set();
                         return true;
                     }, io.PollMs));
+                    asked = guess && SocketJson.Bool(waited["replaced"]) == true;
+                    if (asked)
+                        continue;  // the agent called: ask again who speaks
                     break;
                 }
                 catch when (wasUp && !gone.Value && !io.ParentGone())
                 {
+                    (asked, refusal) = (false, null);
                     // Reconnect the same waiter after an app restart, backing off while it is away.
                     await Task.Delay(TimeSpan.FromMilliseconds(delay));
                     delay = Math.Min(delay * 2, maxDelay);

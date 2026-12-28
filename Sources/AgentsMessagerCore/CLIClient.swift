@@ -144,26 +144,44 @@ extension CLI {
     static func wait(_ g: CLIGlobals, env: [String: String], cwd: String, io: CLIIO) async -> Int32 {
         let (info, anc) = CLISession.resolve(args: (g.session, g.agent), env: env, cwd: cwd, ancestors: io.ancestors())
         let path = socketPath(env, io)
-        let who: [String: Any] = ["op": "cli", "name": "whoami", "session": info.wire, "ancestors": anc]
+        func whoami(_ s: [String: Any], _ above: [Int]) async throws -> [String: Any] {
+            let who: [String: Any] = ["op": "cli", "name": "whoami", "session": s, "ancestors": above]
+            return try await offload { try AgentSocketClient.call(path: path, who) }
+        }
         let gone = Flag(), parentGone = io.parentGone
         do {
             var w: [String: Any]
+            var spoke: String?  // the session that spoke for this caller: after an app restart the app knows it only from the agent's next call
+            var asked = false, refusal: [String: Any]?
             var up = false  // an app restart ends the connection: wait for it to come back, same session, same waiter
             var delay = io.reconnectMs  // doubles up to 30 s while the app stays away
             while true {
                 do {
                     // Every time: after a restart the name may belong to an agent this caller does not run under.
-                    let r = try await offload { try AgentSocketClient.call(path: path, who) }
-                    guard r["ok"] as? Bool == true else { return fail("agents-messager: " + String((r["message"] as? String ?? "request refused").prefix(300)), 1, json: g.json, io: io) }
+                    var r = try await whoami(info.wire, anc)
                     var s = info.wire
-                    if let sid = r["session"] as? String, sid != info.id { s["id"] = sid; s["pid"] = nil }  // another session speaks: keep its own pid
+                    let guess = r["ok"] as? Bool == true && spoke != nil && (r["session"] as? String ?? info.id) == info.id
+                    if guess {
+                        if asked { return finishWait(g, io, ring: nil) }  // a newer waiter, not the agent, replaced this one
+                        s["id"] = spoke; s["pid"] = nil
+                        // Without the parents: with them the app answers for this caller's own `cli-` session. Refused when the name is another agent's now.
+                        if let refusal { r = refusal } else {
+                            r = try await whoami(s, [])
+                            if r["ok"] as? Bool != true { refusal = r; continue }  // or the agent itself called just now: ask once more
+                        }
+                    }
+                    guard r["ok"] as? Bool == true else { return fail("agents-messager: " + String((r["message"] as? String ?? "request refused").prefix(300)), 1, json: g.json, io: io) }
+                    if let sid = r["session"] as? String, sid != info.id { spoke = sid; s["id"] = sid; s["pid"] = nil }  // another session speaks: keep its own pid
                     let c = try AgentSocketClient.connect(path: path)
                     up = true
                     delay = io.reconnectMs
                     w = try await offload { try c.request(["op": "hook-wait", "session": s], giveUp: { if parentGone() { gone.set(); return true }; return false }, pollMs: io.pollMs) }
+                    asked = guess && w["replaced"] as? Bool == true
+                    if asked { continue }  // the agent called: ask again who speaks
                     break
                 } catch {
                     guard up, !gone.value, !parentGone() else { throw error }
+                    (asked, refusal) = (false, nil)
                     try await Task.sleep(nanoseconds: delay * 1_000_000)
                     delay = min(delay * 2, max(io.reconnectMs, 30_000))
                 }

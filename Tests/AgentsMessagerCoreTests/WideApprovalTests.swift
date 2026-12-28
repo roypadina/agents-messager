@@ -126,10 +126,15 @@ final class WideApprovalTests: EngineTestCase {
             switch how {
             case "block": try await b.e.block(key: a.pub, on: true); try await b.e.block(key: a.pub, on: false)
             case "remove": try await b.e.remove(key: a.pub); try await pair(a, b)
-            case "pair again": try await pair(a, b); await eventually("done") { await b.e.pairings().isEmpty }
+            case "pair again":
+                _ = try await op(b, "connections.remove", "x", ["alias": "alice"])
+                let q = await b.e.approvalRequests(); try await b.e.decideApproval(id: try XCTUnwrap(q.first).id, .once)
+                try await pair(a, b); await eventually("done") { await b.e.pairings().isEmpty }
+                let r = try await op(b, "connections.remove", "x", ["alias": "alice"]); XCTAssertEqual(r.exit, 6, "the yes was about the old connection")
+                let again = await b.e.approvalRequests(); try await b.e.decideApproval(id: try XCTUnwrap(again.first).id, .deny)
             default:
                 try await a.e.remove(key: b.pub)
-                do { _ = try await b.e.send(chat: one, text: "?", agent: "claude", session: "x") } catch {}
+                do { _ = try await start(b, "Another", "x") } catch is AMError {}  // only a refused message tells b, and a send in `one` may not leave: their goodbye can be here already. A refusal here: b knows
                 await eventually("b sees it") { await b.e.connections().first?.state != .active }
             }
             let left = await b.e.wideApprovals(); XCTAssertEqual(left, [], how)

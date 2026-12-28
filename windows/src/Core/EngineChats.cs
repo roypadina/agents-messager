@@ -31,6 +31,8 @@ public sealed partial class Engine
     {
         if (S.Connections.GetValueOrDefault(key) is not { State: not ConnState.Pending } c)
             throw new AMError("no such connection");
+        if (c.Blocked == true == on)
+            return;
         AppendCore(new Rec { T = "conn", At = NowMs, Conn = c with { Blocked = on ? true : null } });
         DropChanges(t => ApprovalChange.About(key, t));
     });

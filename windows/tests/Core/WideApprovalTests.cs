@@ -160,12 +160,19 @@ public sealed class WideApprovalTests : EngineTestCase
         {
             case "block": await b.E.Block(a.Pub, true); await b.E.Block(a.Pub, false); break;
             case "remove": await b.E.Remove(a.Pub); await Pair(a, b); break;
-            case "pair again": await Pair(a, b); await Eventually("done", async () => (await b.E.Pairings()).Count == 0); break;
+            case "pair again":
+                Task<OpResult> Cut() => Op(b, "connections.remove", "x", new() { ["alias"] = "alice" });
+                await Cut();
+                await b.E.DecideApproval((await b.E.ApprovalRequests()).Single().Id, ApprovalChoice.Once);
+                await Pair(a, b);
+                await Eventually("done", async () => (await b.E.Pairings()).Count == 0);
+                Assert.Equal(6, (await Cut()).Exit);  // the yes was about the old connection
+                break;
             case "topic removed": await b.E.RemoveChat(one, "app"); break;
             default:
                 await a.E.Remove(b.Pub);
-                try { await b.E.Send(one, "?", "claude", "x"); }
-                catch (Exception) { }  // which refusal it gets depends on what arrived first
+                try { await Start(b, "Another", "x"); }
+                catch (AMError) { }  // only a refused message tells b, and a send in `one` may not leave: their goodbye can be here already. A refusal here: b knows
                 await Eventually("b sees it", async () => (await b.E.Connections()).Single().State != ConnState.Active);
                 break;
         }

@@ -8,7 +8,7 @@ namespace AgentsMessager.Tests;
 
 public abstract class CLITestCase : EngineTestCase
 {
-    private readonly List<AgentHost> hosts = [];
+    protected readonly List<AgentHost> hosts = [];
     protected readonly List<AgentSocketServer> servers = [];
 
     protected string NoSocket { get; }
@@ -555,6 +555,90 @@ public sealed class CLITests : CLITestCase
         Assert.Equal(1, r.Code);
         Assert.Contains("belongs to another agent", r.Err);
         Assert.Equal(["cli"], second);  // it never waits as that agent
+    }
+
+    /// <summary>After an app restart the app knows the agent only from its next call: `wait` stays with the session that spoke for it, unless that is another agent's now.</summary>
+    [Theory]
+    [InlineData("called", 2, "cli-9", "mcp-7", "mcp-7", "cli-9", "mcp-7")]
+    [InlineData("other waiter", 0, "cli-9", "mcp-7", "mcp-7", "cli-9")]
+    [InlineData("taken", 1, "cli-9", "mcp-7", "cli-9")]
+    public async Task WaitKeepsItsSessionUntilTheAgentCallsAgain(string end, int code, params string[] want)
+    {
+        ConcurrentQueue<string> first = [], second = [];
+        static JsonObject Read(byte[] line) => (JsonObject)SocketJson.Parse(line)!;
+        static byte[] Who(string id) => AgentHost.Reply(new JsonObject { ["ok"] = true, ["text"] = "", ["data"] = new JsonObject(), ["isError"] = false, ["exit"] = 0, ["session"] = id });
+        var never = new TaskCompletionSource<byte[]>();
+        var path = Path.Combine(Dirs.New(), "agent.sock");
+        var old = new AgentSocketServer(path, (_, line) =>
+        {
+            var op = (string)Read(line)["op"]!;
+            first.Enqueue(op);
+            return op == "hook-wait" ? never.Task : Task.FromResult(Who("mcp-7"));
+        });
+        var w = Run(path, ["wait"], ancestors: [new(9), new(1, Login: true)], parentGone: () => false, pollMs: 50);
+        await Eventually("it waits", () => first.LastOrDefault() == "hook-wait");
+        old.Stop();
+        never.TrySetResult([]);
+        var waits = 0;
+        servers.Add(new AgentSocketServer(path, (_, line) =>
+        {
+            var o = Read(line);
+            var id = (string)o["session"]!["id"]!;
+            second.Enqueue(id);
+            if ((string)o["op"]! == "hook-wait")
+                return Task.FromResult(AgentHost.Reply(++waits == 1 ? new JsonObject { ["ok"] = true, ["replaced"] = true } : new JsonObject { ["ok"] = true, ["ring"] = "news" }));
+            if (id == "mcp-7" && end == "taken")
+                return Task.FromResult(AgentHost.Reply(new JsonObject { ["ok"] = false, ["error"] = "not-yours", ["message"] = "this session belongs to another agent" }));
+            return Task.FromResult(Who(waits > 0 && end == "called" ? "mcp-7" : id));
+        }));
+        var r = await w.WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
+        Assert.Equal(want, second);
+        Assert.True(r.Code == code, r.Err);
+    }
+
+    /// <summary>The same with the real app, approvals on: the name is the agent's own again, or it belongs to another agent now.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task WaitAfterARestartOfTheRealApp(bool taken)
+    {
+        int mine = Environment.ProcessId, other = ProcessFacts.Current.ProcessChain(mine).First(p => p.Pid != mine).Pid;
+        SessionInfo Shared(int pid) => new() { Id = "shared", Agent = "claude", Cwd = Session.Cwd, Pid = pid };
+        Peer before = await Peer("Alice"), after = await Peer("Bob");
+        foreach (var x in new[] { before, after })
+            await x.E.SetApprovalGate(true);
+        var path = Path.Combine(Dirs.New(), "agent.sock");
+        var first = new AgentHost(before.E);
+        first.Start(path);
+        await before.E.Hello(Shared(mine));
+        var gone = new Recorder();
+        var w = Run(path, ["wait"], ancestors: [new(mine), new(1, Login: true)], parentGone: () => gone.All.Length > 0, pollMs: 50);
+        try
+        {
+            await Eventually("it waits", () => HasWaiter(before.E, "shared"));
+            if (taken)
+                await after.E.Hello(Shared(other));
+            first.Stop();
+            var second = new AgentHost(after.E);
+            second.Start(path);
+            hosts.Add(second);
+            if (!taken)
+            {
+                await Eventually("it waits again", () => HasWaiter(after.E, "shared"));
+                await after.E.Hello(Shared(mine));
+                await Eventually("it waits as the agent", () => after.E.Read(e => e.Sessions.GetValueOrDefault("shared") is { Mcp: true, HookWaiter: not null }));
+            }
+        }
+        finally
+        {
+            if (!taken)
+                gone.Add("x");
+        }
+        var r = await w.WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
+        Assert.Equal(taken ? 1 : 0, r.Code);
+        if (taken)
+            Assert.Contains("belongs to another agent", r.Err);
+        Assert.False(taken && await HasWaiter(after.E, "shared"));
     }
 
     [Fact]

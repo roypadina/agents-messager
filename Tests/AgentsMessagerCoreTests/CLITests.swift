@@ -451,6 +451,61 @@ final class CLITests: CLITestCase {
         XCTAssertEqual(second.lines.map { $0["op"] as? String }, ["cli"], "it never waits as that agent")
     }
 
+    /// After an app restart the app knows the agent only from its next call: `wait` stays with the session that spoke for it, unless that is another agent's now.
+    func testWaitKeepsItsSessionUntilTheAgentCallsAgain() async throws {
+        for (end, want) in [("called", ["cli-9", "mcp-7", "mcp-7", "cli-9", "mcp-7"]), ("other waiter", ["cli-9", "mcp-7", "mcp-7", "cli-9"]), ("taken", ["cli-9", "mcp-7", "cli-9"])] {
+            let first = WireLog(), second = WireLog(), p = try shortDir() + "/agent.sock"
+            func who(_ sid: String) -> Data { Data(#"{"ok":true,"text":"","data":{},"isError":false,"exit":0,"session":"\#(sid)"}"#.utf8) }
+            let old = try AgentSocketServer(path: p, handler: { _, line in
+                first.add(line)
+                if String(decoding: line, as: UTF8.self).contains("hook-wait") { try? await Task.sleep(nanoseconds: 60_000_000_000) }
+                return who("mcp-7")
+            })
+            let w = Task { await self.run(p, ["wait"], ancestors: [.init(pid: 9), .init(pid: 1, login: true)], parentGone: { false }, pollMs: 50) }
+            await eventually("it waits") { first.lines.last?["op"] as? String == "hook-wait" }
+            old.stop()
+            servers.append(try AgentSocketServer(path: p, handler: { _, line in
+                second.add(line)
+                let o = second.lines.last ?? [:], sid = (o["session"] as? [String: Any])?["id"] as? String ?? ""
+                let waits = second.lines.filter { $0["op"] as? String == "hook-wait" }.count
+                if o["op"] as? String == "hook-wait" { return Data((waits == 1 ? #"{"ok":true,"replaced":true}"# : #"{"ok":true,"ring":"news"}"#).utf8) }
+                if sid == "mcp-7", end == "taken" { return Data(#"{"ok":false,"error":"not-yours","message":"this session belongs to another agent"}"#.utf8) }
+                return who(waits > 0 && end == "called" ? "mcp-7" : sid)
+            }))
+            let r = await w.value
+            XCTAssertEqual(second.lines.map { ($0["session"] as? [String: Any])?["id"] as? String }, want, end)
+            XCTAssertEqual(r.code, end == "called" ? 2 : end == "taken" ? 1 : 0, "\(end): \(r.err)")
+        }
+    }
+
+    /// The same with the real app, approvals on: the name is the agent's own again, or it belongs to another agent now.
+    func testWaitAfterARestartOfTheRealApp() async throws {
+        let mine = Int(ProcessInfo.processInfo.processIdentifier), other = Int(getppid())
+        for taken in [false, true] {
+            let before = try await peer("Alice"), after = try await peer("Bob"), p = try serve(before.e)
+            for x in [before, after] { try await x.e.setApprovalGate(true) }
+            await before.e.hello(SessionInfo(id: "shared", agent: "claude", cwd: "/tmp/agents-messager-test", pid: mine))
+            let gone = Flag2(), done = Flag2()
+            let w = Task { let r = await self.run(p, ["wait"], ancestors: [.init(pid: mine), .init(pid: 1, login: true)], parentGone: { gone.value }, pollMs: 50); done.set(); return r }
+            await eventually("it waits") { await before.e.sessions["shared"]?.hookWaiter != nil }
+            if taken { await after.e.hello(SessionInfo(id: "shared", agent: "claude", cwd: "/tmp/agents-messager-test", pid: other)) }
+            hosts.removeLast().stop()
+            let h = AgentHost(engine: after.e); try h.start(path: p); hosts.append(h)
+            if taken {
+                await eventually("it ends") { done.value }
+                gone.set()
+                let r = await w.value, waits = await after.e.sessions["shared"]?.hookWaiter != nil
+                XCTAssertEqual(r.code, 1, r.out); XCTAssertTrue(r.err.contains("belongs to another agent"), r.err); XCTAssertFalse(waits)
+            } else {
+                await eventually("it waits again") { await after.e.sessions["shared"]?.hookWaiter != nil }
+                await after.e.hello(SessionInfo(id: "shared", agent: "claude", cwd: "/tmp/agents-messager-test", pid: mine))
+                await eventually("it waits as the agent") { let s = await after.e.sessions["shared"]; return s?.mcp == true && s?.hookWaiter != nil }
+                gone.set()
+                let r = await w.value; XCTAssertEqual(r.code, 0, r.err)
+            }
+        }
+    }
+
     /// With no explicit id, `wait` waits as the session the host matches by the parent chain (the agent's own MCP session).
     func testWaitWaitsAsTheMatchedSession() async throws {
         let a = try await peer("Alice")

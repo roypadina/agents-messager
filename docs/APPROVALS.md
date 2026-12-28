@@ -25,11 +25,14 @@ What approvals do not stop:
 - **Several agents in one process** (threads of one host). One of them can start `agents-messager mcp` with the ID of another, and the app
   cannot tell the two apart. Their commands share one session with its own approval.
 - **A session name that only commands use** (`--session`). It belongs to whoever gives it.
-- **A program made to get around them.** Everything runs as your user, so it can speak to the app's local socket as someone else, or change the
-  app's files.
-
 - **An excluded folder that an agent leaves.** The app goes by the folder the agent's hook or MCP server gives. An agent that starts its own
   server in another folder is not excluded there. It is asked like any other agent, or let in when every agent is allowed.
+- **A `wait` that started while approvals were off.** With approvals off an agent can wait under the name of another. Such a wait can still
+  get one notice after you switch approvals on, then it ends.
+- **A `wait` in the moment the app starts again.** If the agent of that name connects just between the two requests of the other one's `wait`,
+  that `wait` can get one notice.
+- **A program made to get around them.** Everything runs as your user, so it can speak to the app's local socket as someone else, or change the
+  app's files.
 
 A no lasts until the agent disconnects or ends, also when it goes on with another session of its own.
 

@@ -301,6 +301,9 @@ final class ApprovalRulesTests: EngineTestCase {
         let free = try await unblock(); XCTAssertEqual(free.exit, 0, "not blocked: nothing to ask")
         try await b.e.block(key: key, on: true)
         await b.e.hello(agent("y"))
+        _ = try await unblock()
+        let same = try await op(b, "connections.block", agent("y"), ["alias": "alice"]); XCTAssertEqual(same.exit, 0, same.text)
+        let still = await asked(b); XCTAssertEqual(still.count, 1, "blocking what is blocked changes nothing, also not what x waits for")
         for sid in ["x", "y"] {
             let r = try await unblock(sid); XCTAssertEqual(r.exit, 6, r.text)
             let q = await asked(b, sid); XCTAssertEqual(q.map(\.change), [.unblock(key: key, name: "alice")])
