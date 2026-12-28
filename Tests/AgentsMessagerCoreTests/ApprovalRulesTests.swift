@@ -66,12 +66,12 @@ final class ApprovalRulesTests: EngineTestCase {
         do { _ = try await b.e.join(chat: chat, session: "bob1") } catch is ApprovalWait {}
         let q = await asked(b, "bob1")
         try await b.e.decideApproval(id: try XCTUnwrap(q.first).id, .once)
-        for op in ["hello", "identify", "hook-start", "hook-stop", "hook-wait"] {
-            let o = try await send(op, "bob1", pid: stranger)
-            XCTAssertEqual(o["ok"] as? Bool, false, "\(op): \(o)")
+        // The stranger is somebody else with the same ID: known under a name of its own, never as bob1. Then both are asked (`hasTwin`).
+        for op in ["hello", "identify", "hook-start", "hook-stop"] {
+            let o = try await send(op, "bob1", pid: stranger); XCTAssertEqual(o["ok"] as? Bool, true, "\(op): \(o)")
+            let who = await b.e.sessionMatching(pids: [stranger]); XCTAssertEqual(who?.id, "\(stranger)@bob1", op)
+            let me = await b.e.sessionMatching(pids: [mine]); XCTAssertEqual(me?.id, "bob1", op)
         }
-        let still = await b.e.sessionMatching(pids: [stranger])
-        XCTAssertNil(still)
         // Its own hooks go on, and an agent whose process ended comes back with a new one.
         let own = try await send("hook-stop", "bob1", pid: mine); XCTAssertEqual(own["ok"] as? Bool, true)
         // A host may start hooks through a shell: still the same agent, and its own process stays on record.
@@ -82,7 +82,8 @@ final class ApprovalRulesTests: EngineTestCase {
         let kept = await b.e.sessionMatching(pids: [mine]); XCTAssertEqual(kept?.id, "bob1")
         // Another agent below this one is not this one.
         await b.e.hello(agent("child", pid: below))
-        let child = try await send("hook-stop", "bob1", pid: below); XCTAssertEqual(child["ok"] as? Bool, false)
+        _ = try await send("hook-stop", "bob1", pid: below)
+        let child = await b.e.sessionOverview(session: "\(below)@bob1"); XCTAssertNotNil(child)
         await b.e.hello(agent("gone", pid: 99_999_998))
         let back = try await send("hello", "gone", pid: mine); XCTAssertEqual(back["ok"] as? Bool, true)
         try await b.e.setApprovalGate(false)
@@ -93,7 +94,7 @@ final class ApprovalRulesTests: EngineTestCase {
     func testASessionRecordedWithProcessOneLetsNobodyIn() async throws {
         let (b, _) = try await world()
         await b.e.hello(agent("orphan", pid: 1))
-        let got = await b.e.admitted(agent("orphan", pid: Int(getpid()))); XCTAssertNil(got)
+        let got = await b.e.admitted(agent("orphan", pid: Int(getpid()))); XCTAssertEqual(got.id, "\(getpid())@orphan")
     }
 
     func testTheSessionOfAnAgentThatUsesCommandsOnlyIsItsOwnToo() async throws {
@@ -452,7 +453,7 @@ final class ApprovalRulesTests: EngineTestCase {
         }
         // By name: a server below that terminal may not become the agent's session either.
         var thief = same("a", nil); thief.pid = Int(getppid())
-        let got = await b.e.admitted(thief); XCTAssertNil(got)
+        let got = await b.e.admitted(thief); XCTAssertEqual(got.id, "\(getppid())@a")
     }
 
     /// Several agents in one process (threads): the app cannot say which one calls.
@@ -468,6 +469,79 @@ final class ApprovalRulesTests: EngineTestCase {
         var fake = one; fake.id = "fake"
         _ = await b.e.hookStop(fake)
         for sid in ["fake", "t1"] { let m = try await mayUse(b, chat, sid); XCTAssertFalse(m, sid) }
+    }
+
+    /// One request over an agent's own connection, as its MCP server sends it.
+    func ask(_ h: AgentHost, _ conn: Int, _ o: [String: Any]) async throws -> [String: Any] {
+        let reply = await h.handle(conn: conn, line: try JSONSerialization.data(withJSONObject: o))
+        return try XCTUnwrap(JSONSerialization.jsonObject(with: reply) as? [String: Any])
+    }
+    func open(_ h: AgentHost, _ conn: Int, _ sid: String, _ p: Process, agent: String = "claude") async throws {
+        let s: [String: Any] = ["id": sid, "agent": agent, "cwd": "/tmp/agents-messager-test", "pid": Int(p.processIdentifier), "stable": "one-id"]
+        let o = try await ask(h, conn, ["op": "hello", "session": s]); XCTAssertEqual(o["ok"] as? Bool, true, "\(o)")
+    }
+    func reads(_ h: AgentHost, _ conn: Int, _ chat: String) async throws -> Bool {
+        let o = try await ask(h, conn, ["op": "tool", "name": "read_chat", "args": ["chat_id": chat]])
+        return o["ok"] as? Bool == true && o["isError"] as? Bool == false
+    }
+
+    /// The other agent was there first, under this one's name: it does not go on with that name, and it locks nobody out.
+    func testAConnectionSpeaksForAnAgentOnlyWhileItIsThatAgent() async throws {
+        for shellEnds in [true, false] {
+            let (b, chat) = try await world(), h = AgentHost(engine: b.e), before = try process(), other = try process(), real = try process()
+            try await approved(b, chat, same("T1", before))
+            before.terminate(); before.waitUntilExit()  // the agent is closed for now
+            try await open(h, 1, "T1", other)
+            if shellEnds { other.terminate(); other.waitUntilExit() }
+            try await open(h, 2, "T1", real)
+            let taken = try await reads(h, 1, chat); XCTAssertFalse(taken, "\(shellEnds)")
+            let mine = try await reads(h, 2, chat); XCTAssertEqual(mine, shellEnds, "asked while the other one runs")
+            if !shellEnds {
+                other.terminate(); other.waitUntilExit()
+                let again = try await reads(h, 2, chat); XCTAssertTrue(again)
+            }
+            await b.e.stop()
+        }
+    }
+
+    /// A command may name any session. That says nothing about the agent that comes later under that name.
+    func testACommandCannotSetWhatAnAgentIsCalled() async throws {
+        let (b, chat) = try await world(), h = AgentHost(engine: b.e), before = try process(), real = try process()
+        try await approved(b, chat, same("T1", before))
+        before.terminate(); before.waitUntilExit(); await b.e.disconnect("T1")
+        let s: [String: Any] = ["id": "T1", "agent": "foo", "cwd": "/tmp/agents-messager-test", "transient": true, "stable": "one-id"]
+        let first = try await ask(h, 9, ["op": "cli", "name": "name.set", "session": s, "args": ["name": "shop"]]); XCTAssertEqual(first["isError"] as? Bool, false, "\(first)")
+        try await open(h, 2, "T1", real)
+        let mine = try await reads(h, 2, chat); XCTAssertTrue(mine, "its approval is for claude, and it is claude")
+        let name = await b.e.sessionOverview(session: "T1")?.name; XCTAssertNotEqual(name, "shop")
+        try await open(h, 1, "made-up", try process())
+        let other = try await reads(h, 1, chat); XCTAssertFalse(other, "it sees the agent that has the ID already")
+    }
+
+    /// Several agents in one process: their commands are one session of that process, and an answer for it counts.
+    func testTheCommandsOfASharedProcessKeepTheirSession() async throws {
+        let (b, chat) = try await world(), h = AgentHost(engine: b.e), mine = Int(getpid())
+        for n in 1...2 { var t = same("t\(n)", nil); t.pid = mine; t.stable = "id-\(n)"; await b.e.hello(t) }
+        func read() async throws -> Int? {
+            let s: [String: Any] = ["id": "cli-\(mine)", "agent": "agent", "cwd": "/tmp/agents-messager-test", "transient": true, "pid": mine]
+            return try await ask(h, 9, ["op": "cli", "name": "read", "session": s, "ancestors": [mine], "args": ["chat_id": chat]])["exit"] as? Int
+        }
+        for _ in 0..<2 { let e = try await read(); XCTAssertEqual(e, 6, "asked, not refused") }
+        let q = await asked(b, "cli-\(mine)"); try await b.e.decideApproval(id: try XCTUnwrap(q.first).id, .always)
+        let e = try await read(); XCTAssertEqual(e, 0)
+    }
+
+    /// "Until this agent disconnects": a new process under the same name is not that agent.
+    func testAllowOnceEndsWithTheProcess() async throws {
+        let (b, chat) = try await world(), one = try process(), two = try process()
+        func fixed(_ p: Process) -> SessionInfo { SessionInfo(id: "fixed", agent: "claude", cwd: "/tmp/agents-messager-test", pid: Int(p.processIdentifier)) }
+        _ = await b.e.hookStop(fixed(one))
+        let before = try await mayUse(b, chat, "fixed"); XCTAssertFalse(before)
+        let q = await asked(b, "fixed"); try await b.e.decideApproval(id: try XCTUnwrap(q.first).id, .once)
+        _ = await b.e.hookStop(fixed(one)); let same = try await mayUse(b, chat, "fixed"); XCTAssertTrue(same)
+        one.terminate(); one.waitUntilExit()
+        _ = await b.e.hookStop(fixed(two))
+        let after = try await mayUse(b, chat, "fixed"); XCTAssertFalse(after)
     }
 
     func testANoLastsWhenTheOtherAgentEnds() async throws {

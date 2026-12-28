@@ -44,7 +44,6 @@ public sealed class AgentHost
 
     private static byte[] NotYours => Fail("not-yours", "this session belongs to another agent. While your user approves agents, an agent speaks only for itself: call again without --session and AGENTS_MESSAGER_SESSION. If this is your own session, use the agents-messager tools.");
 
-    private static byte[] OpenElsewhere => Fail("not-yours", "this session is open in another running agent. While your user approves agents, only one can use it: close it there first.");
 
     internal static SessionInfo? Session(JsonObject o) =>
         o["session"] is JsonObject session ? SessionInfo.FromWire(session) : null;
@@ -60,8 +59,7 @@ public sealed class AgentHost
             return await Cli(conn, o, cancellationToken);
         if (Session(o) is not { } named)
             return Fail("bad-request", "missing or invalid session");
-        if (await Engine.Admitted(named) is not { } info)
-            return OpenElsewhere;
+        var info = await Engine.Admitted(named);
 
         var ctx = SocketJson.Bool(o["ctx"]) == true;
         switch (op)
@@ -112,6 +110,13 @@ public sealed class AgentHost
             info = Conns.GetValueOrDefault(conn)?.Info;
         if (info is null)
             return Fail("no-session", "send hello first");
+        var now = await Engine.Admitted(info);  // the agent of this name may have come after this connection
+        if (now.Id != info.Id)
+        {
+            await Engine.Hello(now);
+            Bind(conn, now);
+            info = now;
+        }
 
         var r = await Tools.Run(name, o["args"] as JsonObject ?? new JsonObject(), info, Engine, cancellationToken);
         lock (Gate)
@@ -130,7 +135,7 @@ public sealed class AgentHost
         var pids = Ancestors(o["ancestors"]);
         if (pids is not null && await Engine.SessionMatching(pids) is { } known)
             info = known;
-        else if (await Engine.IsAnotherAgents(info.Id))
+        else if (await Engine.IsAnotherAgents(info))
             return NotYours;
         else
             await Engine.CliSession(info);

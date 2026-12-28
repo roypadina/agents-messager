@@ -344,21 +344,24 @@ extension Engine {
 
     /// A command that names a session (`--session`) of an agent it does not run under. The host already looked for the caller's own processes.
     /// With approvals off a name is enough, as before. A name only commands ever used belongs to whoever uses it: nothing tells them apart.
-    func isAnotherAgents(_ sid: String) -> Bool {
-        guard approvalOn, let st = sessions[sid] else { return false }
+    /// The commands of one process share a session (`cli-<number>`), so the same number is the caller itself.
+    func isAnotherAgents(_ i: SessionInfo) -> Bool {
+        guard approvalOn, let st = sessions[i.id] else { return false }
+        if st.isTransient, let p = i.pid, p > 1, p == st.info.pid { return false }
         return !st.isTransient || st.info.pid != nil
     }
 
-    /// Who a hook or MCP server speaks for. nil: it names the session of another agent whose process still runs. Taking it in would make the
-    /// caller's process that session's, and give it the agent's approvals. A restarted agent passes (the old process is gone), so does a call without a pid.
+    /// Who a hook or MCP server speaks for. When it names the session of another agent whose process still runs, it gets a name of its own
+    /// ("<number>@<name>"): the app then knows two agents with one id and asks for both (`hasTwin`), whichever came first.
+    /// A restarted agent passes (the old process is gone), so does a call without a pid.
     /// A host may start hooks through a shell: a process below the agent, with no other agent in between, is the agent, and the agent's own process stays on record.
-    func admitted(_ i: SessionInfo) -> SessionInfo? {
+    func admitted(_ i: SessionInfo) -> SessionInfo {
         guard approvalOn, let p = i.pid, let st = sessions[i.id], let old = st.info.pid, p != old, !Self.gone(st) else { return i }
         let way = [p] + CLISession.processChain(from: p).map(\.pid)
-        guard old > 1, let n = way.firstIndex(of: old),  // everything runs below process 1
-              !way[..<n].contains(where: { q in sessions.values.contains { $0.info.id != i.id && $0.info.pid == q } }) else { return nil }
-        var own = i; own.pid = old
-        return own
+        var me = i
+        if old > 1, let n = way.firstIndex(of: old),  // everything runs below process 1
+           !way[..<n].contains(where: { q in sessions.values.contains { $0.info.id != i.id && $0.info.pid == q } }) { me.pid = old } else { me.id = "\(p)@\(i.id)" }
+        return me
     }
 
     // MARK: The app's side

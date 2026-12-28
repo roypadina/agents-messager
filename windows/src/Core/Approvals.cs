@@ -311,22 +311,26 @@ public sealed partial class Engine
     /// <summary>
     /// A command that names a session (`--session`) of an agent it does not run under. The host already looked for the caller's own processes.
     /// With approvals off a name is enough, as before. A name only commands ever used belongs to whoever uses it: nothing tells them apart.
+    /// The commands of one process share a session (`cli-number`), so the same number is the caller itself.
     /// </summary>
-    internal Task<bool> IsAnotherAgents(string sid) => On(() =>
-        ApprovalOn && Sessions.TryGetValue(sid, out var st) && (!st.IsTransient || st.Info.Pid is not null));
+    internal Task<bool> IsAnotherAgents(SessionInfo i) => On(() =>
+        ApprovalOn && Sessions.TryGetValue(i.Id, out var st) && (!st.IsTransient || st.Info.Pid is not null) &&
+        !(st.IsTransient && i.Pid is > 1 && i.Pid == st.Info.Pid));
 
     /// <summary>
-    /// Who a hook or MCP server speaks for. Null: it names the session of another agent whose process still runs. Taking it in would make the
-    /// caller's process that session's, and give it the agent's approvals. A restarted agent passes (the old process is gone), so does a call without a pid.
+    /// Who a hook or MCP server speaks for. When it names the session of another agent whose process still runs, it gets a name of its own
+    /// ("number@name"): the app then knows two agents with one id and asks for both (`HasTwin`), whichever came first.
+    /// A restarted agent passes (the old process is gone), so does a call without a pid.
     /// A host may start hooks through a shell: a process below the agent, with no other agent in between, is the agent, and the agent's own process stays on record.
     /// </summary>
-    internal Task<SessionInfo?> Admitted(SessionInfo i) => On<SessionInfo?>(() =>
+    internal Task<SessionInfo> Admitted(SessionInfo i) => On(() =>
     {
         if (!ApprovalOn || i.Pid is not { } p || !Sessions.TryGetValue(i.Id, out var st) || st.Info.Pid is not { } old || p == old || PidDead(st))
             return i;
         long[] way = p is < 1 or > int.MaxValue ? [] : [p, .. ProcessFacts.Current.ProcessChain((int)p).Select(q => (long)q.Pid)];
-        var n = Array.IndexOf(way, old);
-        return n >= 0 && !way[..n].Any(q => Sessions.Values.Any(o => o.Info.Id != i.Id && o.Info.Pid == q)) ? i with { Pid = old } : null;
+        var n = old > 1 ? Array.IndexOf(way, old) : -1;  // everything runs below process 1
+        return n >= 0 && !way[..n].Any(q => Sessions.Values.Any(o => o.Info.Id != i.Id && o.Info.Pid == q)) ? i with { Pid = old }
+            : i with { Id = FormattableString.Invariant($"{p}@{i.Id}") };
     });
 
     // MARK: The app's side

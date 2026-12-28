@@ -14,9 +14,14 @@ What approvals do not stop:
 - **An agent that is not running.** Another agent can give its ID and gets its saved approvals. The same goes for an agent that has not called
   the app since the app started.
 - **A program the app does not know, started by an approved agent.** It counts as the agent that started it. That is also so for an agent
-  whose own Agents Messager server ended.
+  whose own Agents Messager server ended, and for one that has not called the app since the app started.
+- **Several agents in one process** (threads of one host). One of them can start `agents-messager mcp` with the ID of another, and the app
+  cannot tell the two apart. Their commands share one session with its own approval.
+- **A session name that only commands use** (`--session`). It belongs to whoever gives it.
 - **A program made to get around them.** Everything runs as your user, so it can speak to the app's local socket as someone else, or change the
   app's files.
+
+A no lasts as long as the agent runs, also when it goes on with another session of its own.
 
 Two cases ask although nothing is wrong: the same session open in two windows, and another agent host that an agent started and that passes
 on the first one's session ID.

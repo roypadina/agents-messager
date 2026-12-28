@@ -32,7 +32,6 @@ public final class AgentHost: @unchecked Sendable {
     static func fail(_ error: String, _ message: String) -> Data { reply(["ok": false, "error": error, "message": message]) }
 
     static let notYours = fail("not-yours", "this session belongs to another agent. While your user approves agents, an agent speaks only for itself: call again without --session and AGENTS_MESSAGER_SESSION. If this is your own session, use the agents-messager tools.")
-    static let openElsewhere = fail("not-yours", "this session is open in another running agent. While your user approves agents, only one can use it: close it there first.")
 
     static func session(_ o: [String: Any]) -> SessionInfo? { (o["session"] as? [String: Any]).flatMap(SessionInfo.init(wire:)) }
 
@@ -43,7 +42,7 @@ public final class AgentHost: @unchecked Sendable {
         if op == "tool" { return await tool(conn, o) }
         if op == "cli" { return await cli(conn, o) }
         guard let named = Self.session(o) else { return Self.fail("bad-request", "missing or invalid session") }
-        guard let info = await engine.admitted(named) else { return Self.openElsewhere }
+        let info = await engine.admitted(named)
         switch op {
         case "hello", "identify":
             let ok = await engine.hello(info)
@@ -70,7 +69,9 @@ public final class AgentHost: @unchecked Sendable {
 
     private func tool(_ conn: Int, _ o: [String: Any]) async -> Data {
         guard let name = o["name"] as? String else { return Self.fail("bad-request", "missing tool name") }
-        guard let info = lock.withLock({ conns[conn]?.info }) else { return Self.fail("no-session", "send hello first") }
+        guard var info = lock.withLock({ conns[conn]?.info }) else { return Self.fail("no-session", "send hello first") }
+        let now = await engine.admitted(info)  // the agent of this name may have come after this connection
+        if now.id != info.id { _ = await engine.hello(now); bind(conn, now); info = now }
         let r = await Tools.run(name, args: o["args"] as? [String: Any] ?? [:], session: info, engine: engine)
         lock.withLock { replying[conn] = info.id }
         return Self.reply(["ok": true, "text": r.text, "isError": r.isError])
@@ -83,7 +84,7 @@ public final class AgentHost: @unchecked Sendable {
         guard let id = o["name"] as? String, let def = Ops.byId[id] else { return Self.fail("bad-request", "unknown op") }
         guard var info = Self.session(o) else { return Self.fail("bad-request", "missing or invalid session") }
         if let pids = (o["ancestors"] as? [NSNumber])?.map(\.intValue), let known = await engine.sessionMatching(pids: pids) { info = known }
-        else if await engine.isAnotherAgents(info.id) {
+        else if await engine.isAnotherAgents(info) {
             return Self.notYours
         } else { await engine.cliSession(info) }
         let r = await Ops.run(def, args: o["args"] as? [String: Any] ?? [:], session: info, engine: engine, by: .cli(info))

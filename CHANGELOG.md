@@ -9,11 +9,12 @@ All notable changes to this project are documented here. The format follows
 
 - With approvals on, an agent also needs your approval to block or remove a connection that has open sessions, to look at, change or delete an ended session, to unblock a connection, to change your name, and to take a folder off the excluded list.
 - With approvals on, an agent you have not approved no longer sees your own private names for topics, only the shared topic.
-- With approvals on, an agent can no longer use another agent's approval by giving that agent's session name.
+- With approvals on, an agent can no longer use another running agent's approval by giving that agent's session name, also not by taking the name before that agent starts.
 - When two running agents have the same session ID, "Always" and timed approvals do not count for either of them, and you are asked again. The approval stays saved and counts again when only one of them runs.
 
 ### Fixed
 
+- "Allow once" ends when the agent's process ends, also when a new agent starts under the same session name.
 - The second click of a double click no longer answers the next approval pop-up. A new pop-up ignores clicks for the first 0.7 seconds.
 - An agent can no longer open one approval pop-up after another with new session titles. It waits until you answered the first.
 - If the file with your approvals is damaged, approvals are on and agents ask again, until you switch them off. Before, approvals were off without a word.

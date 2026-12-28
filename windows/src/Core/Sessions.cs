@@ -155,9 +155,14 @@ public sealed partial class Engine
             prior.Info.Pid == i.Pid && sessionProcesses.TryGetValue(i.Id, out var process) &&
             process.StartedAt is not null && PidDead(prior))
             DropSession(prior);
+        // Only commands used this name so far, and anyone can give a name: nothing they set (label, own name, joins) is this agent's.
+        if (ApprovalOn && (mcp || hooked) && Sessions.TryGetValue(i.Id, out var named) && named.IsTransient && named.Info.Pid is null)
+            DropSession(named);
 
         if (Sessions.TryGetValue(i.Id, out var st))
         {
+            if (i.Pid is not null && i.Pid != st.Info.Pid && PidDead(st))  // a new agent under this name
+                st = st with { AllowedOnce = [], Denied = [], Permits = ImmutableDictionary<string, ApprovalChoice>.Empty };
             var info = st.Info with { Cwd = i.Cwd, Pid = i.Pid ?? st.Info.Pid, Name = i.Name ?? st.Info.Name,
                 Title = i.Title ?? st.Info.Title };
             var lastSeen = Clock();

@@ -68,9 +68,13 @@ public sealed class ApprovalRulesTests : EngineTestCase
         await b.E.Hello(Agent("bob1", mine));
         await Assert.ThrowsAsync<ApprovalWait>(() => b.E.Join(chat, "bob1"));
         await b.E.DecideApproval((await Asked(b, "bob1")).Single().Id, ApprovalChoice.Once);
-        foreach (var op in new[] { "hello", "identify", "hook-start", "hook-stop", "hook-wait" })
-            Assert.False(await Send(op, "bob1", stranger).WaitAsync(TimeSpan.FromSeconds(5)), op);
-        Assert.Null(await b.E.SessionMatching([stranger]));
+        // The stranger is somebody else with the same ID: known under a name of its own, never as bob1. Then both are asked (`HasTwin`).
+        foreach (var op in new[] { "hello", "identify", "hook-start", "hook-stop" })
+        {
+            Assert.True(await Send(op, "bob1", stranger), op);
+            Assert.Equal($"{stranger}@bob1", (await b.E.SessionMatching([stranger]))?.Id);
+            Assert.Equal("bob1", (await b.E.SessionMatching([mine]))?.Id);
+        }
         // Its own hooks go on, and an agent whose process ended comes back with a new one.
         Assert.True(await Send("hook-stop", "bob1", mine));
         // A host may start hooks through a shell: still the same agent, and its own process stays on record.
@@ -81,13 +85,25 @@ public sealed class ApprovalRulesTests : EngineTestCase
             Assert.Equal("bob1", (await b.E.SessionMatching([mine]))?.Id);
             // Another agent below this one is not this one.
             await b.E.Hello(Agent("child", shell.Id));
-            Assert.False(await Send("hook-stop", "bob1", shell.Id));
+            Assert.True(await Send("hook-stop", "bob1", shell.Id));
+            Assert.NotNull(await b.E.SessionOverview($"{shell.Id}@bob1"));
         }
         finally { shell.Kill(); }
         await b.E.Hello(Agent("gone", 2_000_000_000));
         Assert.True(await Send("hello", "gone", mine));
         await b.E.SetApprovalGate(false);
         Assert.True(await Send("hook-stop", "bob1", stranger));  // approvals off: as before
+    }
+
+    /// <summary>Every process runs below process 1, so an agent recorded with it (its server's parent had ended) must not make everyone that agent.</summary>
+    [Fact] public async Task ASessionRecordedWithProcessOneLetsNobodyIn()
+    {
+        var (b, _) = await World();
+        foreach (var none in new[] { 0, 1 })
+        {
+            await b.E.Hello(Agent("orphan" + none, none));
+            Assert.Equal($"{Environment.ProcessId}@orphan{none}", (await b.E.Admitted(Agent("orphan" + none, Environment.ProcessId))).Id);
+        }
     }
 
     /// <summary>A process below this one that stays for a while.</summary>
@@ -100,9 +116,10 @@ public sealed class ApprovalRulesTests : EngineTestCase
         var (b, _) = await World();
         var s = new SessionInfo { Id = "cli-" + Environment.ProcessId, Agent = "agent", Cwd = Session.Cwd, Pid = Environment.ProcessId, Transient = true };
         await b.E.CliSession(s);
-        Assert.True(await b.E.IsAnotherAgents(s.Id));
+        Assert.True(await b.E.IsAnotherAgents(s with { Pid = 1 }));
+        Assert.False(await b.E.IsAnotherAgents(s));
         await b.E.CliSession(new SessionInfo { Id = "my-name", Agent = "agent", Cwd = Session.Cwd, Transient = true });
-        Assert.False(await b.E.IsAnotherAgents("my-name"));
+        Assert.False(await b.E.IsAnotherAgents(new SessionInfo { Id = "my-name", Agent = "agent", Cwd = Session.Cwd, Transient = true }));
     }
 
     [Fact] public async Task AFolderApprovalEndsWhenTheFolderIsOffTheList()
@@ -368,9 +385,104 @@ public sealed class ApprovalRulesTests : EngineTestCase
                 Assert.True(await MayUse(b, chat, "a"), other.Id);
             }
             // By name: a server below that terminal may not become the agent's session either.
-            Assert.Null(await b.E.Admitted(Same("a", null) with { Pid = above }));
+            Assert.Equal($"{above}@a", (await b.E.Admitted(Same("a", null) with { Pid = above })).Id);
         }
         finally { End(below); End(child); }
+    }
+
+    /// <summary>One request over an agent's own connection, as its MCP server sends it.</summary>
+    private static async Task<JsonObject> Ask(AgentHost h, int conn, JsonObject o) => (JsonObject)JsonNode.Parse(await h.Handle(conn, Encoding.UTF8.GetBytes(o.ToJsonString())))!;
+
+    private async Task Open(AgentHost h, int conn, string sid, System.Diagnostics.Process p) =>
+        Assert.True((bool)(await Ask(h, conn, new() { ["op"] = "hello", ["session"] = new JsonObject { ["id"] = sid, ["agent"] = "claude", ["cwd"] = Session.Cwd, ["pid"] = p.Id, ["stable"] = "one-id" } }))["ok"]!);
+
+    private static async Task<bool> Reads(AgentHost h, int conn, string chat) =>
+        await Ask(h, conn, new() { ["op"] = "tool", ["name"] = "read_chat", ["args"] = new JsonObject { ["chat_id"] = chat } }) is var o && (bool)o["ok"]! && !(bool)o["isError"]!;
+
+    /// <summary>The other agent was there first, under this one's name: it does not go on with that name, and it locks nobody out.</summary>
+    [Theory] [InlineData(true)] [InlineData(false)] public async Task AConnectionSpeaksForAnAgentOnlyWhileItIsThatAgent(bool shellEnds)
+    {
+        var (b, chat) = await World();
+        var h = new AgentHost(b.E);
+        System.Diagnostics.Process before = Below(), other = Below(), real = Below();
+        try
+        {
+            await Approved(b, chat, Same("T1", before), ApprovalChoice.Always);
+            End(before);  // the agent is closed for now
+            await Open(h, 1, "T1", other);
+            if (shellEnds) End(other);
+            await Open(h, 2, "T1", real);
+            Assert.False(await Reads(h, 1, chat));
+            Assert.Equal(shellEnds, await Reads(h, 2, chat));  // asked while the other one runs
+            End(other);
+            Assert.True(await Reads(h, 2, chat));
+        }
+        finally { End(before); End(other); End(real); }
+    }
+
+    /// <summary>A command may name any session. That says nothing about the agent that comes later under that name.</summary>
+    [Fact] public async Task ACommandCannotSetWhatAnAgentIsCalled()
+    {
+        var (b, chat) = await World();
+        var h = new AgentHost(b.E);
+        System.Diagnostics.Process before = Below(), real = Below(), other = Below();
+        try
+        {
+            await Approved(b, chat, Same("T1", before), ApprovalChoice.Always);
+            End(before);
+            await b.E.Disconnect("T1");
+            var first = await Ask(h, 9, new()
+            {
+                ["op"] = "cli", ["name"] = "name.set", ["args"] = new JsonObject { ["name"] = "shop" },
+                ["session"] = new JsonObject { ["id"] = "T1", ["agent"] = "foo", ["cwd"] = Session.Cwd, ["transient"] = true, ["stable"] = "one-id" },
+            });
+            Assert.False((bool)first["isError"]!, first.ToJsonString());
+            await Open(h, 2, "T1", real);
+            Assert.True(await Reads(h, 2, chat), "its approval is for claude, and it is claude");
+            Assert.NotEqual("shop", (await b.E.SessionOverview("T1"))?.Name);
+            await Open(h, 1, "made-up", other);
+            Assert.False(await Reads(h, 1, chat), "it sees the agent that has the ID already");
+        }
+        finally { End(before); End(real); End(other); }
+    }
+
+    /// <summary>Several agents in one process: their commands are one session of that process, and an answer for it counts.</summary>
+    [Fact] public async Task TheCommandsOfASharedProcessKeepTheirSession()
+    {
+        var (b, chat) = await World();
+        var h = new AgentHost(b.E);
+        var mine = Environment.ProcessId;
+        foreach (var n in new[] { 1, 2 })
+            await b.E.Hello(Same("t" + n, null) with { Pid = mine, Stable = "id-" + n });
+        async Task<int> Read() => (int)(await Ask(h, 9, new()
+        {
+            ["op"] = "cli", ["name"] = "read", ["ancestors"] = new JsonArray(mine), ["args"] = new JsonObject { ["chat_id"] = chat },
+            ["session"] = new JsonObject { ["id"] = "cli-" + mine, ["agent"] = "agent", ["cwd"] = Session.Cwd, ["transient"] = true, ["pid"] = mine },
+        }))["exit"]!;
+        for (var i = 0; i < 2; i++)
+            Assert.Equal(6, await Read());  // asked, not refused
+        await b.E.DecideApproval((await Asked(b, "cli-" + mine)).Single().Id, ApprovalChoice.Always);
+        Assert.Equal(0, await Read());
+    }
+
+    /// <summary>"Until this agent disconnects": a new process under the same name is not that agent.</summary>
+    [Fact] public async Task AllowOnceEndsWithTheProcess()
+    {
+        var (b, chat) = await World();
+        System.Diagnostics.Process one = Below(), two = Below();
+        try
+        {
+            SessionInfo Fixed(System.Diagnostics.Process p) => new() { Id = "fixed", Agent = "claude", Cwd = Session.Cwd, Pid = p.Id };
+            await b.E.HookStop(Fixed(one));
+            Assert.False(await MayUse(b, chat, "fixed"));
+            await b.E.DecideApproval((await Asked(b, "fixed")).Single().Id, ApprovalChoice.Once);
+            await b.E.HookStop(Fixed(one));
+            Assert.True(await MayUse(b, chat, "fixed"));
+            End(one);
+            await b.E.HookStop(Fixed(two));
+            Assert.False(await MayUse(b, chat, "fixed"));
+        }
+        finally { End(one); End(two); }
     }
 
     /// <summary>Several agents in one process (threads): the app cannot say which one calls.</summary>

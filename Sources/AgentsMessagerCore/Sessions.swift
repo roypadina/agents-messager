@@ -241,7 +241,10 @@ extension Engine {
     func upsert(_ i: SessionInfo, mcp: Bool = false, hooked: Bool = false) -> Bool {
         let reused = sessions[i.id].map { $0.info.pid == i.pid && Self.gone($0) } ?? false  // a new agent that got the number of an old one
         dropDeadHookSessions(except: reused ? nil : i.id)
+        // Only commands used this name so far, and anyone can give a name: nothing they set (label, own name, joins) is this agent's.
+        if approvalOn, mcp || hooked, let st = sessions[i.id], st.isTransient, st.info.pid == nil { sessions[i.id] = nil; release(st); forget(i.id) }
         if var st = sessions[i.id] {
+            if let p = i.pid, p != st.info.pid, Self.gone(st) { (st.allowedOnce, st.denied, st.permits) = ([], [], [:]) }  // a new agent under this name
             st.info.cwd = i.cwd
             st.info.pid = i.pid ?? st.info.pid
             st.started = Self.process(st.info.pid)?.started
