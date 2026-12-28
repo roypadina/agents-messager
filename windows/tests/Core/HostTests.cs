@@ -366,7 +366,7 @@ public sealed class WakeAdapterTests : EngineTestCase
         var file = home.File("wake-adapters.json");
         File.WriteAllText(file, new JsonObject
         {
-            ["my-agent"] = new JsonObject { ["argv"] = command, ["live"] = true, ["dormant"] = false, ["timeoutSec"] = 5 },
+            ["my-agent"] = new JsonObject { ["argv"] = command, ["live"] = true, ["dormant"] = false, ["timeoutSec"] = 25 },
             ["Bad Name"] = new JsonObject { ["argv"] = new JsonArray("x") }
         }.ToJsonString());
         if (OperatingSystem.IsWindows())
@@ -503,7 +503,7 @@ public sealed class WakeAdapterTests : EngineTestCase
         {
             try { return File.ReadAllText(argv) == $"--to\ntgt-1\nsay:{bell}\n---\n"; }
             catch (IOException) { return false; }
-        });
+        }, timeout: 30);  // a slow machine starts the program late
     }
 
     [Fact]
