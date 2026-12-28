@@ -608,7 +608,7 @@ public static class Ops
         if (what == "unblock")
             await c.Engine.RequireApprovalToUnblock(x.Key, c.Session.Id);
         else
-            await c.Engine.RequireApprovalForConnection(x.Key, c.Session.Id);
+            await c.Engine.RequireApprovalToCut(x.Key, remove: what == "remove", c.Session.Id);
         string done;
         switch (what)
         {

@@ -11,14 +11,14 @@ is the same agent. When the app cannot tell, it asks.
 
 **Every agent.** You can also allow every agent on this computer, also ones you start later: for one session, or for every session with one
 person (later ones too, and starting new ones), for a time or always. Each agent may then do in those sessions what an agent you approved
-may do, so it can end them too. It may not block or remove the connection: while such an approval counts, only you can, in the app. Excluded
+may do: also change their instructions, end them and delete them. Blocking or removing the connection is a question of its own. Excluded
 folders stay excluded. Such an approval ends when you take it back, when the connection is blocked, removed by either side or paired again, and
 when the session is removed. It is kept for the person's key, not for a name. The log says, once per agent and session, through which approval
 an agent is in.
 
 What approvals do not stop:
 
-- **An agent that is not running.** Another agent can give its ID and gets its saved approvals. The same goes for an agent that has not called
+- **An agent that is not running, or an ID it left** (after `/clear`). Another agent can give that ID and gets its saved approvals. The same goes for an agent that has not called
   the app since the app started.
 - **A program the app does not know, started by an approved agent.** It counts as the agent that started it. That is also so for an agent
   whose own Agents Messager server ended, and for one that has not called the app since the app started.
@@ -28,9 +28,13 @@ What approvals do not stop:
 - **A program made to get around them.** Everything runs as your user, so it can speak to the app's local socket as someone else, or change the
   app's files.
 
-A no lasts as long as the agent runs, also when it goes on with another session of its own.
+- **An excluded folder that an agent leaves.** The app goes by the folder the agent's hook or MCP server gives. An agent that starts its own
+  server in another folder is not excluded there. It is asked like any other agent, or let in when every agent is allowed.
 
-Two cases ask although nothing is wrong: the same session open in two windows, and another agent host that an agent started and that passes
+A no lasts until the agent disconnects or ends, also when it goes on with another session of its own.
+
+Three cases ask although nothing is wrong: the same session open in two windows, on a Mac an MCP server that a shell starts and stays
+above (the plugin starts it directly), and another agent host that an agent started and that passes
 on the first one's session ID.
 
 The tests of both apps read this table: an op that is missing here, or that behaves differently, fails them. A new op starts as `asks`
@@ -57,11 +61,11 @@ unless there is a good line for the last column.
 | `pair.confirm` | only you | You compare the code and confirm in the app. |
 | `approve` | only you | No agent can approve itself or another agent. |
 | `connections.list` | free | Names and states. No messages. |
-| `connections.block` | asks | It silences every open session with that person. Only you, while every agent is allowed there. |
+| `connections.block` | asks | It silences every open session with that person. Once per connection, also when no session is open. |
 | `connections.unblock` | asks | It undoes a block you set. |
 | `connections.rename` | free | Only your local name for them. An approval pop-up shows their own name next to it, and your answer counts for that person, not for the name. Logged. |
 | `connections.reset-name` | free | Back to their own name. Logged. |
-| `connections.remove` | asks | It ends every open session with that person. Only you, while every agent is allowed there. |
+| `connections.remove` | asks | It ends every open session with that person. Once per connection, also when no session is open. |
 | `chats.list` | free | Session IDs, shared topics and counts. Not your private names, instructions or messages. |
 | `chats.create` | asks | It starts a session in your name. |
 | `chats.join` | asks | It gives the messages and your instructions. |

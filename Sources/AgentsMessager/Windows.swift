@@ -213,7 +213,7 @@ final class ApprovalPanel {
     func update() {
         guard let r = model.approvalCard else { window?.close(); (window, shown, wide) = (nil, nil, nil); return }
         if wide?.request != r.id { wide = nil }
-        let signature = r.id + "/\(model.approvals.count)/\(wide.map { "\($0.scope)" } ?? "")"
+        let signature = r.id + "/\(model.approvals.count)/\(r.twin)/\(wide.map { "\($0.scope)" } ?? "")"
         if window != nil, shown == signature { return }
         shown = signature
         let card = ApprovalCardView(request: r, more: model.approvals.count - 1, wide: wide?.scope,

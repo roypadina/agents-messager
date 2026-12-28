@@ -457,7 +457,7 @@ public enum Ops {
             throw AMError("no connection named \(a.prefix(40))")
         }
         if what == "unblock" { try await c.engine.requireApprovalToUnblock(key: x.key, session: c.session.id) }
-        else { try await c.engine.requireApprovalForConnection(key: x.key, session: c.session.id) }
+        else { try await c.engine.requireApprovalToCut(key: x.key, remove: what == "remove", session: c.session.id) }
         switch what {
         case "block": try await c.engine.block(key: x.key, on: true)
         case "unblock": try await c.engine.block(key: x.key, on: false)

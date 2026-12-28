@@ -230,18 +230,6 @@ public static partial class CLI
         try
         {
             var path = SocketPath(env, io);
-            var reply = await Offload(() => AgentSocketClient.Call(path, who));
-            if (SocketJson.Bool(reply["ok"]) != true)
-                return Refused(reply, g, io);
-
-            var session = info.Wire;
-            if (SocketJson.String(reply["session"]) is { } sid && sid != info.Id)
-            {
-                // Another session speaks. Keep its own pid on the host.
-                session["id"] = sid;
-                session.Remove("pid");
-            }
-            var request = new JsonObject { ["op"] = "hook-wait", ["session"] = session };
             var wasUp = false;
             var delay = io.ReconnectMs;
             var maxDelay = Math.Max(delay, 30_000);
@@ -250,6 +238,18 @@ public static partial class CLI
             {
                 try
                 {
+                    // Every time: after a restart the name may belong to an agent this caller does not run under.
+                    var reply = await Offload(() => AgentSocketClient.Call(path, who));
+                    if (SocketJson.Bool(reply["ok"]) != true)
+                        return Refused(reply, g, io);
+                    var session = info.Wire;
+                    if (SocketJson.String(reply["session"]) is { } sid && sid != info.Id)
+                    {
+                        // Another session speaks. Keep its own pid on the host.
+                        session["id"] = sid;
+                        session.Remove("pid");
+                    }
+                    var request = new JsonObject { ["op"] = "hook-wait", ["session"] = session };
                     using var client = AgentSocketClient.Connect(path);
                     wasUp = true;
                     delay = io.ReconnectMs;

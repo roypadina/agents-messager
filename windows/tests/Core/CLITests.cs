@@ -9,7 +9,7 @@ namespace AgentsMessager.Tests;
 public abstract class CLITestCase : EngineTestCase
 {
     private readonly List<AgentHost> hosts = [];
-    private readonly List<AgentSocketServer> servers = [];
+    protected readonly List<AgentSocketServer> servers = [];
 
     protected string NoSocket { get; }
 
@@ -527,6 +527,34 @@ public sealed class CLITests : CLITestCase
             Assert.Equal(0, r3.Json?["exit"]?.GetValue<int>());
         }
         finally { gone.Add("x"); }
+    }
+
+    /// <summary>After an app restart the name may belong to an agent this caller does not run under: `wait` asks again who it is.</summary>
+    [Fact]
+    public async Task WaitAsksAgainWhoItIsAfterARestart()
+    {
+        ConcurrentQueue<string> first = [], second = [];
+        static string Op(byte[] line) => (string)((JsonObject)SocketJson.Parse(line)!)["op"]!;
+        var never = new TaskCompletionSource<byte[]>();
+        var path = Path.Combine(Dirs.New(), "agent.sock");
+        var old = new AgentSocketServer(path, (_, line) =>
+        {
+            first.Enqueue(Op(line));
+            return Op(line) == "hook-wait" ? never.Task : Task.FromResult(AgentHost.Reply(new JsonObject { ["ok"] = true, ["text"] = "", ["data"] = new JsonObject(), ["isError"] = false, ["exit"] = 0, ["session"] = "w1" }));
+        });
+        var w = Run(path, ["wait", "--session", "w1"], parentGone: () => false, pollMs: 50);
+        await Eventually("it waits", () => first.LastOrDefault() == "hook-wait");
+        old.Stop();
+        never.TrySetResult([]);
+        servers.Add(new AgentSocketServer(path, (_, line) =>
+        {
+            second.Enqueue(Op(line));
+            return Task.FromResult(AgentHost.Reply(new JsonObject { ["ok"] = false, ["error"] = "not-yours", ["message"] = "this session belongs to another agent" }));
+        }));
+        var r = await w.WaitAsync(TimeSpan.FromSeconds(20), TestContext.Current.CancellationToken);
+        Assert.Equal(1, r.Code);
+        Assert.Contains("belongs to another agent", r.Err);
+        Assert.Equal(["cli"], second);  // it never waits as that agent
     }
 
     [Fact]

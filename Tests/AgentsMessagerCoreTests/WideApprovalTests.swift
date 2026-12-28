@@ -133,6 +133,7 @@ final class WideApprovalTests: EngineTestCase {
                 await eventually("b sees it") { await b.e.connections().first?.state != .active }
             }
             let left = await b.e.wideApprovals(); XCTAssertEqual(left, [], how)
+            let asks = await b.e.approvalRequests(); XCTAssertEqual(asks.filter { $0.change != nil }, [], how)
             XCTAssertNil(ApprovalFile.load(home: b.home).rules, how)
             if how != "they removed" { check(try await start(b, "After", "x"), false, how) }
             await a.e.stop(); await b.e.stop()
@@ -152,20 +153,18 @@ final class WideApprovalTests: EngineTestCase {
         do { _ = try await b.e.create(alias: "alice", title: "t", text: "", session: "out"); XCTFail("excluded") } catch let e as AMError { XCTAssertEqual(e.description, Engine.excludedText) }
     }
 
-    /// Using a session includes ending it. Throwing the person out does not follow from that, and no agent can decide any of this.
+    /// Using a session includes ending and deleting it. Throwing the person out does not follow from that, and no agent can decide any of this.
     func testWhatNoAgentCanDo() async throws {
         let (a, b, one, two) = try await world()
         for wide in [ApprovalScope.session(one), .person(a.pub)] {
             try await b.e.allowEveryAgent(wide)
-            for id in ["connections.block", "connections.remove"] {
-                let r = try await op(b, id, "x", ["alias": "alice"])
-                XCTAssertNotEqual(r.exit, 0, id); XCTAssertTrue(r.text.contains("ask your user"), r.text)
-            }
+            let r1 = try await op(b, "connections.block", "x", ["alias": "alice"]), r2 = try await op(b, "connections.remove", "y", ["alias": "alice"])
+            XCTAssertEqual([r1.exit, r2.exit], [6, 6])
             let r = try await op(b, "approve", "x", [:]); XCTAssertNotEqual(r.exit, 0)
         }
-        for chat in [one, two] { let r = try await op(b, "chats.terminate", "x", ["chat_id": chat]); XCTAssertEqual(r.exit, 0, r.text) }
-        let r = try await op(b, "connections.remove", "x", ["alias": "alice"])
-        XCTAssertNotEqual(r.exit, 0, "not by ending every session first either")
+        for (id, chat) in [("chats.terminate", one), ("chats.remove", two)] { let r = try await op(b, id, "x", ["chat_id": chat]); XCTAssertEqual(r.exit, 0, r.text) }
+        await b.e.hello(agent("z"))
+        for sid in ["x", "z"] { let r = try await op(b, "connections.block", sid, ["alias": "alice"]); XCTAssertEqual(r.exit, 6, "not by ending or deleting every session first either") }
         let c = await b.e.connections(); XCTAssertEqual(c.count, 1); XCTAssertNil(c[0].blocked)
     }
 
@@ -183,8 +182,8 @@ final class WideApprovalTests: EngineTestCase {
         let log = await b.e.auditTrail().filter { $0.kind == "act" }.reversed().map { "\($0.by) \($0.chat == one ? "1" : $0.chat == two ? "2" : "-") \($0.what ?? "")" }
         XCTAssertEqual(log, ["app 1 allowed every agent on this computer: this session, always",
                              "app - allowed every agent on this computer: every session with this person, for a time",
-                             "claude 1 in the session: every agent is allowed in this session", "claude 2 in the session: every agent is allowed in every session with this person",
-                             "claude 1 in the session: always allowed", "claude 2 in the session: every agent is allowed in every session with this person"])
+                             "mcp:claude 1 in the session: every agent is allowed in this session", "mcp:claude 2 in the session: every agent is allowed in every session with this person",
+                             "mcp:claude 1 in the session: always allowed", "mcp:claude 2 in the session: every agent is allowed in every session with this person"])
     }
 
     func testItSurvivesARestartAndOldFilesStillLoad() async throws {
@@ -218,6 +217,37 @@ final class WideApprovalTests: EngineTestCase {
         do { try await b.e.allowEveryAgent(.session(one)); XCTFail("the user must see it") } catch {}
         do { try await b.e.revokeEveryAgent(id: before[0].id); XCTFail("the user must see it") } catch {}
         let after = await b.e.wideApprovals(); XCTAssertEqual(after, before)
+    }
+
+    /// It ended while the file could not be written: it must not be back after a restart.
+    func testOneThatEndedWhileTheFileCouldNotBeSavedStaysEnded() async throws {
+        let (a, b, one, _) = try await world(), file = approvalFile(b)
+        try await b.e.allowEveryAgent(.person(a.pub))
+        let kept = try Data(contentsOf: file)
+        try FileManager.default.removeItem(at: file); try FileManager.default.createDirectory(at: file.appendingPathComponent("x"), withIntermediateDirectories: true)  // a save fails now, the log still works
+        try await b.e.block(key: a.pub, on: true)
+        try FileManager.default.removeItem(at: file); try kept.write(to: file)
+        try await b.e.block(key: a.pub, on: false)
+        await b.e.stop()
+        let c = try await peer("Bob", home: b.home)
+        let back = await c.e.wideApprovals(); XCTAssertEqual(back, [])
+        await c.e.hello(agent("x")); check(try await may(c, one, "x"), false, "asked again")
+    }
+
+    /// Taking back an agent's own approval changes nothing for it while every agent is allowed: it is not told otherwise.
+    func testTheOwnApprovalTakenBackUnderAWideOne() async throws {
+        let (_, b, one, _) = try await world()
+        check(try await may(b, one, "y"), false, "y")
+        let q = await b.e.approvalRequests(); try await b.e.decideApproval(id: q[0].id, .always)
+        try await b.e.allowEveryAgent(.session(one)); check(try await may(b, one, "y"), true, "y")
+        _ = await b.e.takeNotices("y")
+        // A second agent with its id: the own approval counts for neither, the list says what does.
+        var twin = agent("twin"); twin.stable = "own-y"; await b.e.hello(twin); check(try await may(b, one, "twin"), true, "twin")
+        let kinds = await b.e.allowedAgents().filter { $0.stable == "own-y" }.map(\.kind); XCTAssertEqual(kinds, [.wide(.session(one))])
+        await b.e.disconnect("twin")
+        let saved = await b.e.savedApprovals(); try await b.e.revokeApproval(id: saved[0].id)
+        let told = await b.e.takeNotices("y"); XCTAssertEqual(told, [])
+        check(try await may(b, one, "y"), true, "still in")
     }
 
     func testOnlyForAnOpenSessionAndAWorkingConnectionWhileApprovalsAreOn() async throws {

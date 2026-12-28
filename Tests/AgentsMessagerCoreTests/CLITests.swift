@@ -433,6 +433,24 @@ final class CLITests: CLITestCase {
         XCTAssertEqual(r3.code, 0, r3.err); XCTAssertEqual(r3.json?["ok"] as? Bool, true); XCTAssertEqual(r3.json?["exit"] as? Int, 0)
     }
 
+    /// After an app restart the name may belong to an agent this caller does not run under: `wait` asks again who it is.
+    func testWaitAsksAgainWhoItIsAfterARestart() async throws {
+        let first = WireLog(), second = WireLog(), p = try shortDir() + "/agent.sock"
+        let me = Data(#"{"ok":true,"text":"","data":{},"isError":false,"exit":0,"session":"w1"}"#.utf8), no = Data(#"{"ok":false,"error":"not-yours","message":"this session belongs to another agent"}"#.utf8)
+        let old = try AgentSocketServer(path: p, handler: { _, line in
+            first.add(line)
+            if String(decoding: line, as: UTF8.self).contains("hook-wait") { try? await Task.sleep(nanoseconds: 60_000_000_000) }
+            return me
+        })
+        let w = Task { await self.run(p, ["wait", "--session", "w1"], parentGone: { false }, pollMs: 50) }
+        await eventually("it waits") { first.lines.last?["op"] as? String == "hook-wait" }
+        old.stop()
+        servers.append(try AgentSocketServer(path: p, handler: { _, line in second.add(line); return no }))
+        let r = await w.value
+        XCTAssertEqual(r.code, 1); XCTAssertTrue(r.err.contains("belongs to another agent"), r.err)
+        XCTAssertEqual(second.lines.map { $0["op"] as? String }, ["cli"], "it never waits as that agent")
+    }
+
     /// With no explicit id, `wait` waits as the session the host matches by the parent chain (the agent's own MCP session).
     func testWaitWaitsAsTheMatchedSession() async throws {
         let a = try await peer("Alice")

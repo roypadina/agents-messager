@@ -36,13 +36,18 @@ public enum ApprovalChange: Equatable, Sendable {
     case folder(String)  // take it off the excluded list
     case myName(String)
     case unblock(key: String, name: String)  // `name`: what the pop-up shows
+    case block(key: String, name: String)
+    case remove(key: String, name: String)
 
     static let folders = "folder|", names = "name|", unblocks = "unblock|"
+    static func connection(_ key: String) -> Set<String> { [unblocks + key, "block|" + key, "remove|" + key] }
     var token: String {
         switch self {
         case .folder(let f): return Self.folders + f
         case .myName(let n): return Self.names + n
         case .unblock(let key, _): return Self.unblocks + key
+        case .block(let key, _): return "block|" + key
+        case .remove(let key, _): return "remove|" + key
         }
     }
     /// For the agent: what the user has to allow, how to go on after a yes, what stays after a no.
@@ -51,6 +56,8 @@ public enum ApprovalChange: Equatable, Sendable {
         case .folder: return ("taking this folder off the excluded list", "include_folder again with the same folder", "the folder stays on the excluded list")
         case .myName: return ("changing your user's name", "set_my_name again with the same name", "your user's name stays as it is")
         case .unblock: return ("unblocking this connection", "unblock_connection again", "the connection stays blocked")
+        case .block: return ("blocking this connection", "block_connection again", "the connection stays as it is")
+        case .remove: return ("removing this connection", "remove_connection again", "the connection stays as it is")
         }
     }
 }
@@ -106,7 +113,7 @@ public struct ApprovalWait: Error, Equatable, CustomStringConvertible {
 
 struct ApprovalGrant: Codable, Equatable {
     var id: String
-    var key: String  // "<agent label>|<the agent's own session id>"; "|pid:N" or "|sid:ID" when it has none (never saved to disk)
+    var key: String  // "<agent label>|<the agent's own session id>"; "|<label>|pid:N" or "|<label>|sid:ID" when it has none (never saved to disk)
     var chat: String
     var agent: String
     var name: String
@@ -182,10 +189,11 @@ extension Engine {
     // MARK: Identity and the check
 
     /// The agent's identity for saved approvals: its own session id (a resume or restart keeps it), else the process.
+    /// The bar in front keeps a process apart from an agent whose session id reads "pid:N": a label is never empty and has no bar.
     static func agentKey(_ i: SessionInfo) -> (key: String, ephemeral: Bool) {
         if let t = i.stable, !t.isEmpty { return ("\(i.wireLabel)|\(t)", false) }
-        if let p = i.pid, p > 1 { return ("\(i.wireLabel)|pid:\(p)", true) }
-        return ("\(i.wireLabel)|sid:\(i.id)", true)
+        if let p = i.pid, p > 1 { return ("|\(i.wireLabel)|pid:\(p)", true) }
+        return ("|\(i.wireLabel)|sid:\(i.id)", true)
     }
 
     /// Through which approval an agent may use a session.
@@ -279,7 +287,7 @@ extension Engine {
     }
 
     /// Who a request is about. Any agent may rename a connection, so the name the person uses is shown too when it differs.
-    static func who(_ c: Connection) -> String { c.alias.isEmpty ? c.name : follows(c) ? c.alias : "\(c.alias) (own name: \(c.name))" }
+    public static func who(_ c: Connection) -> String { c.alias.isEmpty ? c.name : follows(c) ? c.alias : "\(c.alias) (own name: \(c.name))" }
 
     /// `connections unblock`: it undoes what the user did.
     public func requireApprovalToUnblock(key: String, session sid: String) throws {
@@ -396,14 +404,10 @@ extension Engine {
         for ch in s.chats.values.sorted(by: { $0.info.id < $1.info.id }) { try requireApproved(sid, chat: ch.info.id) }
     }
 
-    /// Blocking or removing a connection silences or ends every session with that person: the agent must be approved for each open one.
-    public func requireApprovalForConnection(key: String, session sid: String) throws {
-        guard approvalOn else { return }
-        // Every agent may use the sessions, which includes ending them: without this, any agent could then throw the person out too.
-        if rules.contains(where: { $0.person == key && $0.until.map { $0 > nowMs } ?? true }) {
-            throw AMError("your user allowed every agent on this computer to use sessions with this person, not to block or remove the connection: ask your user to do that in the Agents Messager app")
-        }
-        for ch in s.chats.values.sorted(by: { $0.info.id < $1.info.id }) where ch.with == key && ch.state != .closed { try requireApproved(sid, chat: ch.info.id) }
+    /// `connections block` and `remove`: a question of its own, also without an open session. An approval for the sessions says nothing about the person.
+    public func requireApprovalToCut(key: String, remove: Bool, session sid: String) throws {
+        guard let c = s.connections[key], remove || c.blocked != true else { return }
+        try requireApproval(remove ? .remove(key: key, name: Self.who(c)) : .block(key: key, name: Self.who(c)), session: sid)
     }
 
     /// A command that names a session (`--session`) of an agent it does not run under. The host already looked for the caller's own processes.
@@ -508,8 +512,9 @@ extension Engine {
             try? FileManager.default.removeItem(at: aside)
             try? FileManager.default.copyItem(at: old, to: aside)
         }
+        rulesUnsaved = true  // until the next line worked
         try writeAtomic(try JSONEncoder().encode(file), to: ApprovalFile.url(home))
-        approvalsDamaged = false
+        (approvalsDamaged, rulesUnsaved) = (false, false)
     }
 
     /// Timed and "always" approvals still in force, newest first, for sessions that still exist.
@@ -531,7 +536,7 @@ extension Engine {
         do { try saveApprovals() } catch { grants = before; throw error }
         for sid in Array(sessions.keys) where Self.agentKey(sessions[sid]!.info).key == g.key {
             sessions[sid]?.allowedOnce.remove(g.chat)  // a one-time approval of the same agent would keep the door open
-            tellRevoked(sid, chat: g.chat)
+            if !allowed(sid, g.chat) { tellRevoked(sid, chat: g.chat) }  // every agent may be allowed there
         }
         onChange?()
     }
@@ -551,6 +556,7 @@ extension Engine {
         for g in grants.sorted(by: { $0.at > $1.at }) {
             guard g.until.map({ $0 > now }) ?? true, let ch = s.chats[g.chat], ch.state != .closed else { continue }
             let running = sessions.values.first { Self.agentKey($0.info).key == g.key }
+            if let r = running, hasTwin(r) { continue }  // it counts for neither now; Settings still lists it
             covered.insert("\(g.key)|\(g.chat)")
             out.append(AllowedAgent(id: g.id, chatId: g.chat, agent: g.agent, name: running.map(displayName) ?? g.name, stable: g.ownId,
                                     cwd: running?.info.cwd ?? g.cwd, kind: g.until.map { .until(Date(timeIntervalSince1970: Double($0) / 1000)) } ?? .always,
@@ -583,7 +589,7 @@ extension Engine {
         let key = Self.agentKey(st.info).key  // the row stands for the agent: a twin session of it (resume, same own id) would keep the door open
         for sid in Array(sessions.keys) where Self.agentKey(sessions[sid]!.info).key == key {
             sessions[sid]?.allowedOnce.remove(chat)
-            tellRevoked(sid, chat: chat)
+            if !allowed(sid, chat) { tellRevoked(sid, chat: chat) }
         }
         onChange?()
     }
@@ -631,7 +637,7 @@ extension Engine {
             guard let target = r.target, rule(chat: r.chat, person: r.person) != nil, r.covers(chat: r.chat, person: r.person, now: nowMs), let c = s.connections[r.person] else { return nil }
             let ch = r.chat.flatMap { s.chats[$0] }
             if r.chat != nil, ch == nil { return nil }
-            return WideApproval(id: r.id, scope: target, topic: ch.map { $0.topicName ?? $0.title } ?? "", with: c.alias.isEmpty ? c.name : c.alias,
+            return WideApproval(id: r.id, scope: target, topic: ch.map { $0.topicName ?? $0.title } ?? "", with: Self.who(c),
                                 until: r.until.map { Date(timeIntervalSince1970: Double($0) / 1000) })
         }
     }
@@ -654,7 +660,10 @@ extension Engine {
 
     private func endRules(evenUnsaved: Bool = false, _ over: (ApprovalRule) -> Bool) throws {
         let before = rules, ended = Set(rules.filter(over).map(\.id))
-        guard !ended.isEmpty else { return }
+        guard !ended.isEmpty else {
+            if evenUnsaved, rulesUnsaved { try saveApprovals() }  // what ended while the file could not be written must not come back
+            return
+        }
         let inside = sessions.values.filter { !$0.excluded }.flatMap { st in
             st.joined.keys.sorted().filter { if case .wide(let r)? = way(st, $0) { return ended.contains(r.id) }; return false }.map { (st.info.id, $0) }
         }
@@ -674,6 +683,6 @@ extension Engine {
         case .saved(let always): what = always ? "always allowed" : "allowed for a time"
         case .wide(let r): what = "every agent is allowed in \(Self.words(r))"
         }
-        noteAct("in the session: \(what)", by: Self.agentLabel(st.info), chat: chat)
+        noteAct("in the session: \(what)", by: "\(st.source.rawValue):\(Self.agentLabel(st.info))", chat: chat)
     }
 }

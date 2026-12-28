@@ -390,10 +390,10 @@ struct EveryAgentSheet: View {
         switch scope {
         case .session(let id):
             let c = model.chat(id)
-            return ApprovalText.everyAgent(scope, topic: c.map { $0.topicName ?? $0.title } ?? "", with: c.map(model.who) ?? "")
+            return ApprovalText.everyAgent(scope, topic: c.map { $0.topicName ?? $0.title } ?? "", with: c.flatMap(model.connection(for:)).map(Engine.who) ?? "")
         case .person(let key):
             let c = model.connections.first { $0.key == key }
-            return ApprovalText.everyAgent(scope, topic: "", with: c.map { $0.alias.isEmpty ? $0.name : $0.alias } ?? "")
+            return ApprovalText.everyAgent(scope, topic: "", with: c.map(Engine.who) ?? "")
         }
     }
 

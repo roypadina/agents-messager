@@ -31,7 +31,7 @@ public sealed record ApprovalRequest(string Id, string SessionId, string Token, 
 /// <summary>A change to the user's own settings that needs a yes, once per change.</summary>
 public sealed record ApprovalChange
 {
-    public enum ChangeKind { Folder, MyName, Unblock }
+    public enum ChangeKind { Folder, MyName, Unblock, Block, Remove }
 
     internal const string Folders = "folder|", Names = "name|", Unblocks = "unblock|";
 
@@ -47,11 +47,18 @@ public sealed record ApprovalChange
     public static ApprovalChange MyName(string name) => new(ChangeKind.MyName, name, Names + name);
     public static ApprovalChange Unblock(string key, string name) => new(ChangeKind.Unblock, name, Unblocks + key);
 
+    public static ApprovalChange Block(string key, string name) => new(ChangeKind.Block, name, "block|" + key);
+    public static ApprovalChange Remove(string key, string name) => new(ChangeKind.Remove, name, "remove|" + key);
+    /// <summary>Everything that can be asked about one connection.</summary>
+    internal static bool About(string key, string token) => token == Unblock(key, "").Token || token == Block(key, "").Token || token == Remove(key, "").Token;
+
     /// <summary>For the agent: what the user has to allow, how to go on after a yes, what stays after a no.</summary>
     internal (string What, string Again, string Kept) Words => Kind switch
     {
         ChangeKind.Folder => ("taking this folder off the excluded list", "include_folder again with the same folder", "the folder stays on the excluded list"),
         ChangeKind.MyName => ("changing your user's name", "set_my_name again with the same name", "your user's name stays as it is"),
+        ChangeKind.Block => ("blocking this connection", "block_connection again", "the connection stays as it is"),
+        ChangeKind.Remove => ("removing this connection", "remove_connection again", "the connection stays as it is"),
         _ => ("unblocking this connection", "unblock_connection again", "the connection stays blocked"),
     };
 }

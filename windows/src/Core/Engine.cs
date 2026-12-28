@@ -74,6 +74,7 @@ public sealed partial class Engine : Actor
     internal Dictionary<string, SessionState> Sessions = [];
     internal bool ApprovalOn = false;  // Approvals.cs: the user approves every agent's access to a session; set by the app, never by an agent
     internal ImmutableList<ApprovalGrant> Grants = [];  // timed and "always" approvals; `approvals.json`
+    internal bool RulesUnsaved = false;  // the last save failed: the file may still have a rule that ended
     internal ImmutableList<ApprovalRule> Rules = [];  // the same for every agent on this computer; `approvals.json`
     internal bool ApprovalsFailed = false;  // `approvals.json` was there but could not be read: the next save keeps it aside
     internal Dictionary<string, ApprovalRequest> Requests = [];  // waiting for the user; memory only

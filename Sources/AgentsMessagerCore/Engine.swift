@@ -67,6 +67,7 @@ public actor Engine {
     var watchingTwins = false
     var approvalsDamaged = false  // `approvals.json` could not be read: approvals are on, nobody is approved
     var grants: [ApprovalGrant] = []  // timed and "always" approvals; `approvals.json`
+    var rulesUnsaved = false  // the last save failed: the file may still have a rule that ended
     var rules: [ApprovalRule] = []  // the same for every agent on this computer; `approvals.json`
     var requests: [String: ApprovalRequest] = [:]  // waiting for the user; memory only
     var dormant: [String: Dormant] = [:]  // "adapter|target" -> joins of a session whose process died (item 8); persisted as `dorm` records

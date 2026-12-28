@@ -69,6 +69,8 @@ public sealed class ApprovalTests : World
         Assert.Equal(Path.Combine("~", "Private"), ApprovalText.Title(folder));
         string[] Words(ApprovalChange c) { var o = folder with { Change = c }; return [ApprovalText.Headline(o), ApprovalText.Title(o), ApprovalText.Lasts(o)]; }
         Assert.Equal(["invoices-agent wants to change your name", "\u201CDana\u201D", "Your connections see the new name if you allow it."], Words(ApprovalChange.MyName("Dana")));
+        Assert.Equal(["invoices-agent wants to block a connection", "Noam", "This person can no longer send you messages if you allow it."], Words(ApprovalChange.Block("k", "Noam")));
+        Assert.Equal(["invoices-agent wants to remove a connection", "Noam", "Your sessions with this person end for both sides if you allow it. To talk again you have to pair again."], Words(ApprovalChange.Remove("k", "Noam")));
         Assert.Equal(["invoices-agent wants to unblock a connection", "Noam", "This person can send you messages again if you allow it."], Words(ApprovalChange.Unblock("k", "Noam")));
         var cut = ApprovalText.Path("/tmp/Clients and partners/2026/Confidential negotiations with the northern region/Contracts and drafts/Private");
         Assert.StartsWith("/tmp/Clients", cut);

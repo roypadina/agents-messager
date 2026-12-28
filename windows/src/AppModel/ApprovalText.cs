@@ -37,7 +37,7 @@ public static class ApprovalText
 
     /// <summary>The one sentence before it is saved.</summary>
     public static string EveryAgent(ApprovalScope s, string topic, string with) => "Every agent on this PC, also ones you start later, can " +
-        (s.Chat is not null ? $"join, read, write in and end the session {Target(s, topic, with)}." : $"use and end {Target(s, topic, with)}, also later ones, and start new ones.");
+        (s.Chat is not null ? $"read, write in, change, end and delete the session {Target(s, topic, with)}." : $"read, write in, change, end and delete {Target(s, topic, with)}, also later ones, and start new ones.");
 
     /// <summary>In a list of approvals.</summary>
     public static string Row(WideApproval w) => $"Every agent in {Target(w.Scope, w.Topic, w.With)}";
@@ -54,6 +54,8 @@ public static class ApprovalText
     {
         ApprovalChange.ChangeKind.Folder => ("take a folder off your excluded list", Path(c.Value), "Agents in this folder can use Agents Messager again if you allow it."),
         ApprovalChange.ChangeKind.MyName => ("change your name", $"\u201C{Shown.Plain(c.Value)}\u201D", "Your connections see the new name if you allow it."),
+        ApprovalChange.ChangeKind.Block => ("block a connection", Shown.Plain(c.Value), "This person can no longer send you messages if you allow it."),
+        ApprovalChange.ChangeKind.Remove => ("remove a connection", Shown.Plain(c.Value), "Your sessions with this person end for both sides if you allow it. To talk again you have to pair again."),
         _ => ("unblock a connection", Shown.Plain(c.Value), "This person can send you messages again if you allow it."),
     };
     /// <summary>A folder the user decides about: a long path loses its middle, never its end.</summary>

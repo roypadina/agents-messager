@@ -65,22 +65,6 @@ public sealed class Review2Tests : EngineTestCase
         Assert.False(r.Text.Contains("PRIVATEINSTR") || r.Text.Contains("SENTSECRET"), $"exit {r.Exit}: {r.Text}");
     }
 
-    [Theory, InlineData("connections.remove"), InlineData("connections.block")]
-    public async Task HeldAgentCannotEndOrSilenceSessionsThroughTheConnection(string op)
-    {
-        var (a, _, chat) = await Chat();
-        await a.E.SetApprovalGate(true);
-        await a.E.Hello(S("s2", "st2"));
-        var args = new JsonObject { ["alias"] = "bob" };
-        var r = await Op(a, op, S("s2", "st2"), args);
-        Assert.Equal(6, r.Exit);
-        Assert.NotEqual(ChatState.Closed, (await a.E.Chats()).Single().State);
-        Assert.NotEqual(true, (await a.E.Connections()).Single().Blocked);
-        await a.E.DecideApproval((await a.E.ApprovalRequests()).Single(q => q.SessionId == "s2" && q.ChatId == chat).Id, ApprovalChoice.Once);
-        Assert.Equal(0, (await Op(a, op, S("s2", "st2"), args)).Exit);
-    }
-
-
     [Fact] public async Task OneUnansweredCreateRequestPerAgent()
     {
         var (a, _, _) = await Chat();

@@ -64,8 +64,8 @@ final class PopupGuardTests: XCTestCase {
             XCTAssertNil(n.primary); XCTAssertFalse(n.actions.contains(where: \.prominent))
             XCTAssertEqual(n.headline, "Allow every agent on this Mac?"); XCTAssertEqual(n.actions.map(\.title), ["Back", "Allow every agent for…", "Always allow every agent", "Later"])
         }
-        XCTAssertEqual(one.quote, "Every agent on this Mac, also ones you start later, can join, read, write in and end the session \u{201C}Seeds\u{201D} with Noam.")
-        XCTAssertEqual(all.quote, "Every agent on this Mac, also ones you start later, can use and end all sessions with Noam, also later ones, and start new ones.")
+        XCTAssertEqual(one.quote, "Every agent on this Mac, also ones you start later, can read, write in, change, end and delete the session \u{201C}Seeds\u{201D} with Noam.")
+        XCTAssertEqual(all.quote, "Every agent on this Mac, also ones you start later, can read, write in, change, end and delete all sessions with Noam, also later ones, and start new ones.")
         one.actions[0].run?(); all.actions[2].run?()
         XCTAssertEqual(asked, [nil]); XCTAssertEqual(allowed, ["\(ApprovalScope.person("KEY")) 0.0"]); XCTAssertEqual(decided, 0)
     }
@@ -80,6 +80,8 @@ final class PopupGuardTests: XCTestCase {
         func words(_ c: ApprovalChange) -> [String?] { var o = r; o.change = c; let n = ApprovalCardView(request: o, decide: { _ in }, later: {}).notice; return [n.headline, n.title, n.quote] }
         XCTAssertEqual(words(.myName("Dana")), ["shop wants to change your name", "\u{201C}Dana\u{201D}", "Your connections see the new name if you allow it."])
         XCTAssertEqual(words(.unblock(key: "k", name: "Noam")), ["shop wants to unblock a connection", "Noam", "This person can send you messages again if you allow it."])
+        XCTAssertEqual(words(.block(key: "k", name: "Noam")), ["shop wants to block a connection", "Noam", "This person can no longer send you messages if you allow it."])
+        XCTAssertEqual(words(.remove(key: "k", name: "Noam")), ["shop wants to remove a connection", "Noam", "Your sessions with this person end for both sides if you allow it. To talk again you have to pair again."])
         let long = "/tmp/Clients and partners/2026/Confidential negotiations with the northern region/Contracts and drafts/Private"
         let cut = ApprovalText.path(long)
         XCTAssertTrue(cut.hasPrefix("/tmp/Clients")); XCTAssertTrue(cut.hasSuffix("Contracts and drafts/Private"), "the end names the folder"); XCTAssertEqual(cut.count, 72)

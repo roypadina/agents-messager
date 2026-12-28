@@ -32,7 +32,7 @@ public sealed partial class Engine
         if (S.Connections.GetValueOrDefault(key) is not { State: not ConnState.Pending } c)
             throw new AMError("no such connection");
         AppendCore(new Rec { T = "conn", At = NowMs, Conn = c with { Blocked = on ? true : null } });
-        DropChanges(t => t == ApprovalChange.Unblock(key, "").Token);
+        DropChanges(t => ApprovalChange.About(key, t));
     });
 
     /// <summary>
@@ -56,7 +56,7 @@ public sealed partial class Engine
         foreach (var pr in S.Pairings.Values.Where(pr => pr.PeerKey == key).ToArray())
             Teardown(pr, null);
         AppendCore(new Rec { T = "conn-del", At = NowMs, Key = key });
-        DropChanges(t => t == ApprovalChange.Unblock(key, "").Token);
+        DropChanges(t => ApprovalChange.About(key, t));
     });
 
     // MARK: Chats (app verbs)

@@ -20,7 +20,7 @@ public sealed partial class Engine
         ch is not null && S.Connections.TryGetValue(ch.With, out var c) ? c.Alias.Length == 0 ? c.Name : c.Alias : "removed";
 
     /// <summary>Who a request is about. Any agent may rename a connection, so the name the person uses is shown too when it differs.</summary>
-    private static string Who(Connection c) => c.Alias.Length == 0 ? c.Name : Follows(c) ? c.Alias : $"{c.Alias} (own name: {c.Name})";
+    public static string Who(Connection c) => c.Alias.Length == 0 ? c.Name : Follows(c) ? c.Alias : $"{c.Alias} (own name: {c.Name})";
     private string Who(Chat? ch) => ch is not null && S.Connections.TryGetValue(ch.With, out var c) ? Who(c) : "removed";
 
     private static bool InForce(ApprovalGrant g, long now) => g.Until is not { } until || until > now;
@@ -30,11 +30,14 @@ public sealed partial class Engine
 
     // MARK: Identity and the check
 
-    /// <summary>The agent's identity for saved approvals: its own session id (a resume or restart keeps it), else the process.</summary>
+    /// <summary>
+    /// The agent's identity for saved approvals: its own session id (a resume or restart keeps it), else the process.
+    /// The bar in front keeps a process apart from an agent whose session id reads "pid:N": a label is never empty and has no bar.
+    /// </summary>
     internal static (string Key, bool Ephemeral) AgentKey(SessionInfo i) =>
         !string.IsNullOrEmpty(i.Stable) ? ($"{i.WireLabel}|{i.Stable}", false)
-        : i.Pid is > 1 and var pid ? (FormattableString.Invariant($"{i.WireLabel}|pid:{pid}"), true)
-        : ($"{i.WireLabel}|sid:{i.Id}", true);
+        : i.Pid is > 1 and var pid ? (FormattableString.Invariant($"|{i.WireLabel}|pid:{pid}"), true)
+        : ($"|{i.WireLabel}|sid:{i.Id}", true);
 
     /// <summary>Through which approval an agent may use a session: once, a saved one of its own, or a wide one.</summary>
     internal sealed record Way(ApprovalGrant? Saved = null, ApprovalRule? Wide = null)
@@ -331,14 +334,12 @@ public sealed partial class Engine
             RequireApproved(session, ch.Info.Id);
     });
 
-    /// <summary>`connections block` and `remove` stop or end every open session with that person: the agent must be approved for each first.</summary>
-    public Task RequireApprovalForConnection(string key, string session) => On(() =>
+    /// <summary>`connections block` and `remove`: a question of its own, also without an open session. An approval for the sessions says nothing about the person.</summary>
+    public Task RequireApprovalToCut(string key, bool remove, string session) => On(() =>
     {
-        // Every agent may use the sessions, which includes ending them: without this, any agent could then throw the person out too.
-        if (ApprovalOn && Rules.Any(r => r.Person == key && !(r.Until <= NowMs)))
-            throw new AMError("your user allowed every agent on this computer to use sessions with this person, not to block or remove the connection: ask your user to do that in the Agents Messager app");
-        foreach (var ch in S.Chats.Values.Where(ch => ch.With == key && ch.State != ChatState.Closed).OrderBy(ch => ch.Info.Id, StringComparer.Ordinal))
-            RequireApproved(session, ch.Info.Id);
+        if (S.Connections.GetValueOrDefault(key) is not { } c || !remove && c.Blocked == true)
+            return;
+        RequireApproval(remove ? ApprovalChange.Remove(key, Who(c)) : ApprovalChange.Block(key, Who(c)), session);
     });
 
     /// <summary>
@@ -477,8 +478,9 @@ public sealed partial class Engine
         Grants = Grants.RemoveAll(g => !InForce(g, now));
         Rules = Rules.RemoveAll(r => r.Until <= now);
         var file = new ApprovalFile { Enabled = ApprovalOn ? true : null, Grants = Grants.RemoveAll(g => g.Ephemeral == true), Rules = Rules.IsEmpty ? null : Rules };
+        RulesUnsaved = true;  // until the next line worked
         file.Save(Home, keepOld: ApprovalsFailed);
-        ApprovalsFailed = false;
+        ApprovalsFailed = RulesUnsaved = false;
     }
 
     /// <summary>Timed and "always" approvals still in force, newest first, for sessions that still exist.</summary>
@@ -520,7 +522,8 @@ public sealed partial class Engine
             if (!Sessions.TryGetValue(sid, out var st) || AgentKey(st.Info).Key != key)
                 continue;
             Sessions[sid] = st with { AllowedOnce = st.AllowedOnce.Remove(chat) };
-            TellRevoked(sid, chat);
+            if (!Allowed(sid, chat))  // every agent may be allowed there
+                TellRevoked(sid, chat);
         }
     }
 
@@ -551,6 +554,8 @@ public sealed partial class Engine
             if (!InForce(g, now) || !Open(g.Chat))
                 continue;
             var running = Sessions.Values.FirstOrDefault(st => AgentKey(st.Info).Key == g.Key);
+            if (running is not null && HasTwin(running))
+                continue;  // it counts for neither now; Settings still lists it
             covered.Add((g.Key, g.Chat));
             rows.Add(new AllowedAgent(g.Id, g.Chat, g.Agent, running is null ? g.Name : DisplayName(running), StableOf(g), running?.Info.Cwd ?? g.Cwd,
                 g.Until is { } until ? AllowedAgent.ApprovalKind.Until(DateTimeOffset.FromUnixTimeMilliseconds(until)) : AllowedAgent.ApprovalKind.Always,
@@ -652,7 +657,7 @@ public sealed partial class Engine
             if (r.Target is not { } scope || !Working(r.Person) || !r.Covers(r.Chat, r.Person, now) || r.Chat is not null && ch is null)
                 continue;
             var c = S.Connections[r.Person];
-            list.Add(new WideApproval(r.Id, scope, ch is null ? "" : ch.TopicName ?? ch.Title, c.Alias.Length == 0 ? c.Name : c.Alias,
+            list.Add(new WideApproval(r.Id, scope, ch is null ? "" : ch.TopicName ?? ch.Title, Who(c),
                 r.Until is { } until ? DateTimeOffset.FromUnixTimeMilliseconds(until) : null));
         }
         return list.ToImmutable();
@@ -676,7 +681,11 @@ public sealed partial class Engine
         var before = Rules;
         var ended = Rules.Where(over).ToHashSet();
         if (ended.Count == 0)
+        {
+            if (evenUnsaved && RulesUnsaved)
+                Quietly(SaveApprovals);  // what ended while the file could not be written must not come back
             return;
+        }
         var inside = Sessions.Values.Where(st => !st.Excluded).SelectMany(st => st.Joined.Keys.Order(StringComparer.Ordinal)
             .Where(chat => WayOf(st, chat)?.Wide is { } wide && ended.Contains(wide)).Select(chat => (Sid: st.Info.Id, Chat: chat))).ToArray();
         Rules = Rules.RemoveAll(ended.Contains);
@@ -703,6 +712,6 @@ public sealed partial class Engine
         if (st.Ways.GetValueOrDefault(chat) == mark)
             return;
         Sessions[sid] = st with { Ways = st.Ways.SetItem(chat, mark) };
-        NoteActCore("in the session: " + what, by: AgentLabel(st.Info), chat: chat);
+        NoteActCore("in the session: " + what, by: $"{st.Source.ToString().ToLowerInvariant()}:{AgentLabel(st.Info)}", chat: chat);
     }
 }

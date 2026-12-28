@@ -103,7 +103,7 @@ internal static class MainSheets
     public static FrameworkElement EveryAgent(AppModel model, ApprovalScope scope, Action close, Action? error = null)
     {
         var chat = scope.Chat is { } id ? model.Chat(id) : null;
-        var with = chat is not null ? model.Who(chat) : model.Connections.FirstOrDefault(c => c.Key == scope.Person) is { } c ? c.Alias.Length == 0 ? c.Name : c.Alias : "";
+        var with = model.Connections.FirstOrDefault(c => c.Key == (chat?.With ?? scope.Person)) is { } person ? Engine.Who(person) : "";
         double seconds = ApprovalText.Durations[0].Seconds;  // the shortest; 0 = always
         var time = new PDPicker<double>("How long", ApprovalText.Durations.Select(d => (d.Seconds, d.Label)).Append((0, "Always")), seconds, s => seconds = s);
         var allow = Submit("Allow every agent", "You can turn it off again at any time", async () =>

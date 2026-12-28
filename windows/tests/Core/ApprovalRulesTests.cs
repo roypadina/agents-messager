@@ -485,6 +485,43 @@ public sealed class ApprovalRulesTests : EngineTestCase
         finally { End(one); End(two); }
     }
 
+    /// <summary>Its own question, whatever the agent may do in the sessions, and also when none is open.</summary>
+    [Theory] [InlineData(false, false)] [InlineData(true, false)] [InlineData(false, true)] [InlineData(true, true)]
+    public async Task BlockingOrRemovingAConnectionNeedsApproval(bool remove, bool ended)
+    {
+        var (b, chat) = await World();
+        var key = (await b.E.Connections()).Single().Key;
+        if (ended)
+            await b.E.RemoveChat(chat, "app");
+        Task<OpResult> Cut() => Op(b, remove ? "connections.remove" : "connections.block", Agent("x"), new JsonObject { ["alias"] = "alice" });
+        Assert.Equal(6, (await Cut()).Exit);
+        Assert.NotEqual(true, (await b.E.Connections()).Single().Blocked);
+        Assert.NotEqual(ChatState.Closed, (await b.E.Chats()).FirstOrDefault()?.State);
+        var q = Assert.Single(await Asked(b));
+        Assert.Equal(remove ? ApprovalChange.Remove(key, "alice") : ApprovalChange.Block(key, "alice"), q.Change);
+        await b.E.DecideApproval(q.Id, ApprovalChoice.Once);
+        Assert.Equal(0, (await Cut()).Exit);
+    }
+
+    /// <summary>An approval tied to a process, for an agent without an id, never passes to an agent that gives "pid:number" as its id.</summary>
+    [Fact] public async Task AnIdThatReadsLikeAProcessIsNotThatProcess()
+    {
+        var (b, chat) = await World();
+        System.Diagnostics.Process one = Below(), two = Below();
+        try
+        {
+            await Approved(b, chat, Same("plain", one) with { Stable = null }, ApprovalChoice.Always);
+            await b.E.Hello(Same("fake", two) with { Stable = "pid:" + one.Id });
+            Assert.False(await MayUse(b, chat, "fake"));
+            Assert.True(await MayUse(b, chat, "plain"), "nobody shares its identity");
+            End(one);
+            await b.E.Disconnect("plain");
+            Assert.False(await MayUse(b, chat, "fake"));
+            Assert.Empty(await b.E.SavedApprovals());  // it ended with the process
+        }
+        finally { End(one); End(two); }
+    }
+
     /// <summary>Several agents in one process (threads): the app cannot say which one calls.</summary>
     [Fact] public async Task AgentsInOneProcessDoNotShareAnApproval()
     {

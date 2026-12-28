@@ -31,7 +31,7 @@ extension Engine {
         guard var c = s.connections[key], c.state != .pending else { throw AMError("no such connection") }
         c.blocked = on ? true : nil
         try append(Rec(t: "conn", at: nowMs, conn: c))
-        dropChanges { $0 == ApprovalChange.unblocks + key }
+        dropChanges(where: ApprovalChange.connection(key).contains)
     }
 
     /// Revokes their token on my relay box first (throws when that fails: the token must not stay valid), then tells them
@@ -47,7 +47,7 @@ extension Engine {
         pendingFrames[key] = nil
         for pr in s.pairings.values where pr.peerKey == key { teardown(pr, reason: nil) }
         try append(Rec(t: "conn-del", at: nowMs, key: key))
-        dropChanges { $0 == ApprovalChange.unblocks + key }
+        dropChanges(where: ApprovalChange.connection(key).contains)
     }
 
     // MARK: Chats (app verbs)

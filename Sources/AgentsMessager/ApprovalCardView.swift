@@ -32,8 +32,8 @@ enum ApprovalText {
     /// The one sentence before it is saved.
     static func everyAgent(_ s: ApprovalScope, topic: String, with: String) -> String {
         let who = "Every agent on this Mac, also ones you start later, can "
-        if case .session = s { return who + "join, read, write in and end the session \(target(s, topic: topic, with: with))." }
-        return who + "use and end \(target(s, topic: topic, with: with)), also later ones, and start new ones."
+        if case .session = s { return who + "read, write in, change, end and delete the session \(target(s, topic: topic, with: with))." }
+        return who + "read, write in, change, end and delete \(target(s, topic: topic, with: with)), also later ones, and start new ones."
     }
     /// In a list of approvals.
     static func row(_ w: WideApproval) -> String { "Every agent in \(target(w.scope, topic: w.topic, with: w.with))" }
@@ -104,6 +104,8 @@ struct ApprovalCardView: View {
         case .folder(let f): return ("take a folder off your excluded list", ApprovalText.path(f), "Agents in this folder can use Agents Messager again if you allow it.")
         case .myName(let n): return ("change your name", "\u{201C}\(plain(n))\u{201D}", "Your connections see the new name if you allow it.")
         case .unblock(_, let n): return ("unblock a connection", plain(n), "This person can send you messages again if you allow it.")
+        case .block(_, let n): return ("block a connection", plain(n), "This person can no longer send you messages if you allow it.")
+        case .remove(_, let n): return ("remove a connection", plain(n), "Your sessions with this person end for both sides if you allow it. To talk again you have to pair again.")
         }
     }
 

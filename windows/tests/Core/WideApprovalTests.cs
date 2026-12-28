@@ -186,24 +186,22 @@ public sealed class WideApprovalTests : EngineTestCase
         Assert.Equal(Engine.ExcludedText, (await Assert.ThrowsAsync<AMError>(() => b.E.Create("alice", "t", "", "out"))).Message);
     }
 
-    /// <summary>Using a session includes ending it. Throwing the person out does not follow from that, and no agent can decide any of this.</summary>
+    /// <summary>Using a session includes ending and deleting it. Throwing the person out does not follow from that, and no agent can decide any of this.</summary>
     [Fact] public async Task WhatNoAgentCanDo()
     {
         var (a, b, one, two) = await World();
         foreach (var wide in new[] { ApprovalScope.Session(one), ApprovalScope.EverySession(a.Pub) })
         {
             await b.E.AllowEveryAgent(wide);
-            foreach (var id in new[] { "connections.block", "connections.remove" })
-            {
-                var r = await Op(b, id, "x", new() { ["alias"] = "alice" });
-                Assert.NotEqual(0, r.Exit);
-                Assert.Contains("ask your user", r.Text);
-            }
+            Assert.Equal(6, (await Op(b, "connections.block", "x", new() { ["alias"] = "alice" })).Exit);
+            Assert.Equal(6, (await Op(b, "connections.remove", "y", new() { ["alias"] = "alice" })).Exit);
             Assert.NotEqual(0, (await Op(b, "approve", "x", [])).Exit);
         }
-        foreach (var chat in new[] { one, two })
-            Assert.Equal(0, (await Op(b, "chats.terminate", "x", new() { ["chat_id"] = chat })).Exit);
-        Assert.NotEqual(0, (await Op(b, "connections.remove", "x", new() { ["alias"] = "alice" })).Exit);  // not by ending every session first either
+        Assert.Equal(0, (await Op(b, "chats.terminate", "x", new() { ["chat_id"] = one })).Exit);
+        Assert.Equal(0, (await Op(b, "chats.remove", "x", new() { ["chat_id"] = two })).Exit);
+        await b.E.Hello(Agent("z"));
+        foreach (var sid in new[] { "x", "z" })  // not by ending or deleting every session first either
+            Assert.Equal(6, (await Op(b, "connections.block", sid, new() { ["alias"] = "alice" })).Exit);
         Assert.Null(Assert.Single(await b.E.Connections()).Blocked);
     }
 
@@ -229,8 +227,8 @@ public sealed class WideApprovalTests : EngineTestCase
         Assert.Equal([
             "app 1 allowed every agent on this computer: this session, always",
             "app - allowed every agent on this computer: every session with this person, for a time",
-            "claude 1 in the session: every agent is allowed in this session", "claude 2 in the session: every agent is allowed in every session with this person",
-            "claude 1 in the session: always allowed", "claude 2 in the session: every agent is allowed in every session with this person"], log);
+            "mcp:claude 1 in the session: every agent is allowed in this session", "mcp:claude 2 in the session: every agent is allowed in every session with this person",
+            "mcp:claude 1 in the session: always allowed", "mcp:claude 2 in the session: every agent is allowed in every session with this person"], log);
     }
 
     [Fact] public async Task ItSurvivesARestartAndOldFilesStillLoad()
@@ -260,6 +258,45 @@ public sealed class WideApprovalTests : EngineTestCase
             await b3.E.Hello(Agent(id));
         Assert.False(await May(b3, one, "z"), "the older version dropped it");
         Assert.True(await May(b3, two, "y"), "the older file loads");
+    }
+
+    /// <summary>It ended while the file could not be written: it must not be back after a restart.</summary>
+    [Fact] public async Task OneThatEndedWhileTheFileCouldNotBeSavedStaysEnded()
+    {
+        var (a, b, one, _) = await World();
+        await b.E.AllowEveryAgent(ApprovalScope.EverySession(a.Pub));
+        var path = ApprovalFile.Path(b.Home);
+        var kept = File.ReadAllBytes(path);
+        File.Delete(path);
+        Directory.CreateDirectory(path);  // a save fails now, the log still works
+        await b.E.Block(a.Pub, true);
+        Directory.Delete(path);
+        File.WriteAllBytes(path, kept);
+        await b.E.Block(a.Pub, false);
+        await b.E.Stop();
+        var c = await Peer("Bob", home: b.Home);
+        Assert.Empty(await c.E.WideApprovals());
+        await c.E.Hello(Agent("x"));
+        Assert.False(await May(c, one, "x"), "asked again");
+    }
+
+    /// <summary>Taking back an agent's own approval changes nothing for it while every agent is allowed: it is not told otherwise.</summary>
+    [Fact] public async Task TheOwnApprovalTakenBackUnderAWideOne()
+    {
+        var (_, b, one, _) = await World();
+        Assert.False(await May(b, one, "y"));
+        await b.E.DecideApproval((await b.E.ApprovalRequests()).Single().Id, ApprovalChoice.Always);
+        await b.E.AllowEveryAgent(ApprovalScope.Session(one));
+        Assert.True(await May(b, one, "y"));
+        await TakeNotices(b, "y");
+        // A second agent with its id: the own approval counts for neither, the list says what does.
+        await b.E.Hello(Agent("twin") with { Stable = "own-y" });
+        Assert.True(await May(b, one, "twin"));
+        Assert.Equal([AllowedAgent.ApprovalKind.Wide(ApprovalScope.Session(one))], (await b.E.AllowedAgents()).Where(r => r.Stable == "own-y").Select(r => r.Kind));
+        await b.E.Disconnect("twin");
+        await b.E.RevokeApproval((await b.E.SavedApprovals()).Single().Id);
+        Assert.Empty(await TakeNotices(b, "y"));
+        Assert.True(await May(b, one, "y"), "still in");
     }
 
     [Fact] public async Task OnlyForAnOpenSessionAndAWorkingConnectionWhileApprovalsAreOn()

@@ -147,15 +147,16 @@ extension CLI {
         let who: [String: Any] = ["op": "cli", "name": "whoami", "session": info.wire, "ancestors": anc]
         let gone = Flag(), parentGone = io.parentGone
         do {
-            let r = try await offload { try AgentSocketClient.call(path: path, who) }
-            guard r["ok"] as? Bool == true else { return fail("agents-messager: " + String((r["message"] as? String ?? "request refused").prefix(300)), 1, json: g.json, io: io) }
-            var s = info.wire
-            if let sid = r["session"] as? String, sid != info.id { s["id"] = sid; s["pid"] = nil }  // another session speaks: keep its own pid
             var w: [String: Any]
             var up = false  // an app restart ends the connection: wait for it to come back, same session, same waiter
             var delay = io.reconnectMs  // doubles up to 30 s while the app stays away
             while true {
                 do {
+                    // Every time: after a restart the name may belong to an agent this caller does not run under.
+                    let r = try await offload { try AgentSocketClient.call(path: path, who) }
+                    guard r["ok"] as? Bool == true else { return fail("agents-messager: " + String((r["message"] as? String ?? "request refused").prefix(300)), 1, json: g.json, io: io) }
+                    var s = info.wire
+                    if let sid = r["session"] as? String, sid != info.id { s["id"] = sid; s["pid"] = nil }  // another session speaks: keep its own pid
                     let c = try AgentSocketClient.connect(path: path)
                     up = true
                     delay = io.reconnectMs

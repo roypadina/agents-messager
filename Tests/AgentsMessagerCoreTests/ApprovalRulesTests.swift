@@ -108,14 +108,16 @@ final class ApprovalRulesTests: EngineTestCase {
 
     // MARK: Connections, ended sessions, private names
 
-    func testHeldAgentCannotBlockOrRemoveAConnection() async throws {
-        for what in ["connections.block", "connections.remove"] {
-            let (b, chat) = try await world()
+    /// Its own question, whatever the agent may do in the sessions, and also when none is open.
+    func testBlockingOrRemovingAConnectionNeedsApproval() async throws {
+        for (what, ended) in [("connections.block", false), ("connections.remove", false), ("connections.block", true), ("connections.remove", true)] {
+            let (b, chat) = try await world(), key = await b.e.connections()[0].key
+            if ended { _ = try await b.e.removeChat(chat: chat, by: "app") }
             let r = try await op(b, what, agent("x"), ["alias": "alice"])
             XCTAssertEqual(r.exit, 6, r.text)
             let state = await b.e.chats().first?.state, blocked = await b.e.connections().first?.blocked
             XCTAssertNotEqual(state, .closed); XCTAssertNotEqual(blocked, true)
-            let q = await asked(b); XCTAssertEqual(q.map(\.chatId), [chat])
+            let q = await asked(b); XCTAssertEqual(q.map(\.change), [what == "connections.block" ? .block(key: key, name: "alice") : .remove(key: key, name: "alice")])
             try await b.e.decideApproval(id: try XCTUnwrap(q.first).id, .once)
             let again = try await op(b, what, agent("x"), ["alias": "alice"])
             XCTAssertEqual(again.exit, 0, again.text)
@@ -456,6 +458,20 @@ final class ApprovalRulesTests: EngineTestCase {
         // By name: a server below that terminal may not become the agent's session either.
         var thief = same("a", nil); thief.pid = Int(getppid())
         let got = await b.e.admitted(thief); XCTAssertEqual(got.id, "\(getppid())@a")
+    }
+
+    /// An approval tied to a process, for an agent without an id, never passes to an agent that gives "pid:<number>" as its id.
+    func testAnIdThatReadsLikeAProcessIsNotThatProcess() async throws {
+        let (b, chat) = try await world(), one = try process(), two = try process()
+        var plain = same("plain", one); plain.stable = nil
+        try await approved(b, chat, plain)
+        var fake = same("fake", two); fake.stable = "pid:\(one.processIdentifier)"
+        await b.e.hello(fake)
+        let while1 = try await mayUse(b, chat, "fake"); XCTAssertFalse(while1)
+        let still = try await mayUse(b, chat, "plain"); XCTAssertTrue(still, "nobody shares its identity")
+        await end(one); await b.e.disconnect("plain")
+        let after = try await mayUse(b, chat, "fake"); XCTAssertFalse(after)
+        let saved = await b.e.savedApprovals(); XCTAssertEqual(saved, [], "it ended with the process")
     }
 
     /// Several agents in one process (threads): the app cannot say which one calls.
