@@ -540,7 +540,7 @@ public sealed class EnginePushTests : EngineTestCase
     {
         var rec = new Recorder();
         rec.FailNext(1);
-        var c = Config() with { WakeRetry = 0.3 };
+        var c = Config() with { WakeRetry = 1 };
         var a = await Peer("Alice");
         var b = await Peer("Bob", codex: rec, config: c);
         await Pair(a, b);
@@ -552,7 +552,7 @@ public sealed class EnginePushTests : EngineTestCase
         // A push during the pending retry rings the combined state once.
         await Send(a, chat, "m2");
         await Eventually("combined", () => rec.All.SequenceEqual(["thread-1|" + Doorbell.Messages(2, chat: chat)]));
-        await Pause(0.5);
+        await Pause(1.2);
         Assert.True(rec.All.Length == 1, "delayed deliver finds nothing new to ring");
     }
 
