@@ -677,12 +677,12 @@ final class VectorTests: XCTestCase {
                 XCTAssertEqual(outcome { try p.validate() }, "valid", at)
                 XCTAssertEqual(try JSONSerialization.jsonObject(with: JSONEncoder().encode(p)) as? NSDictionary, expect, at)
                 kinds.insert(p.kind.rawValue)
-                // The decoder of the oldest releases (0.1.0 to 0.2.1): reads every kind they know, drops the two that came later.
+                // The decoder of the oldest releases (0.1.0 to 0.2.1): reads every kind they know, drops the three that came later.
                 let old = try? JSONDecoder().decode(Payload021.self, from: plain)
-                XCTAssertEqual(old != nil, p.kind != .receipt && p.kind != .rename, "\(at): the old decoder")
+                XCTAssertEqual(old != nil, p.kind != .receipt && p.kind != .rename && p.kind != .file, "\(at): the old decoder")
             }
             if f["payloads"] != nil {
-                XCTAssertEqual(kinds, ["msg", "left", "pair-request", "pair-accept", "pair-reveal", "pair-reject", "name", "receipt", "rename"], "\(file): kinds")
+                XCTAssertEqual(kinds, ["msg", "left", "pair-request", "pair-accept", "pair-reveal", "pair-reject", "name", "receipt", "rename", "file"], "\(file): kinds")
             }
 
             for e in f["invites"] ?? [] {
