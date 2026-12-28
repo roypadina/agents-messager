@@ -37,12 +37,15 @@ final class PopupGuardTests: XCTestCase {
     }
 
     func testAFolderRequestSaysWhatItIs() throws {
-        let r = ApprovalRequest(id: "r", sessionId: "s", token: "t", agent: "claude", name: "shop", cwd: "/tmp/shop", chatId: nil, topic: "", with: "", remembers: true, at: .now, stable: "abc", folder: "/tmp/private")
+        let r = ApprovalRequest(id: "r", sessionId: "s", token: "t", agent: "claude", name: "shop", cwd: "/tmp/shop", chatId: nil, topic: "", with: "", remembers: true, at: .now, stable: "abc", change: .folder("/tmp/private"))
         let n = ApprovalCardView(request: r, decide: { _ in }, later: {}).notice
         XCTAssertEqual(n.headline, "shop wants to take a folder off your excluded list")
         XCTAssertEqual(n.title, "/tmp/private")
         XCTAssertEqual(n.primary?.title, "Allow")
         XCTAssertEqual(n.actions.map(\.title), ["Deny", "Copy ID", "Later"])
+        func words(_ c: ApprovalChange) -> [String?] { var o = r; o.change = c; let n = ApprovalCardView(request: o, decide: { _ in }, later: {}).notice; return [n.headline, n.title, n.quote] }
+        XCTAssertEqual(words(.myName("Dana")), ["shop wants to change your name", "\u{201C}Dana\u{201D}", "Your connections see the new name if you allow it."])
+        XCTAssertEqual(words(.unblock(key: "k", name: "Noam")), ["shop wants to unblock a connection", "Noam", "This person can send you messages again if you allow it."])
         let long = "/tmp/Clients and partners/2026/Confidential negotiations with the northern region/Contracts and drafts/Private"
         let cut = ApprovalText.path(long)
         XCTAssertTrue(cut.hasPrefix("/tmp/Clients")); XCTAssertTrue(cut.hasSuffix("Contracts and drafts/Private"), "the end names the folder"); XCTAssertEqual(cut.count, 72)

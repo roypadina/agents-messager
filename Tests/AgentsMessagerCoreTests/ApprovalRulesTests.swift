@@ -147,7 +147,7 @@ final class ApprovalRulesTests: EngineTestCase {
         try await b.e.terminate(chat: ended)
         await hello(b, "own")
         let open = try await b.e.create(alias: "alice", title: "Open one", text: "hi", session: "own").chatId
-        let f = "/tmp/am-private"
+        let f = "/tmp/am-private", people = await b.e.connections(), person = try XCTUnwrap(people.first).key
         try await b.e.excludeFolder(f, exclude: true, session: "own")
         try await b.e.setApprovalGate(true)
         for o in Ops.table {
@@ -155,6 +155,7 @@ final class ApprovalRulesTests: EngineTestCase {
             let s = agent("op-\(o.id)")
             for chat in [open, ended] {
                 await b.e.hello(s)
+                try await b.e.block(key: person, on: o.id == "connections.unblock")  // unblock has something to undo
                 let r = try await op(b, o.id, s, ["chat_id": chat, "alias": "alice", "user": "alice", "title": "T", "text": "t", "topic_name": "n", "instructions": "i", "folder": f,
                                                  "pairing_id": "none", "id": "none", "invite_link": "none", "request_id": "none", "name": "alice", "seconds": 20])
                 switch rows[o.id] {
@@ -203,7 +204,7 @@ final class ApprovalRulesTests: EngineTestCase {
         let r = try await op(b, "settings.include", agent("x"), ["folder": f])
         XCTAssertEqual(r.exit, 6, r.text); XCTAssertTrue(listed())
         var q = await asked(b)
-        XCTAssertEqual(q.map(\.folder), [f]); XCTAssertNil(q[0].chatId)
+        XCTAssertEqual(q.map(\.change), [.folder(f)]); XCTAssertNil(q[0].chatId)
         let new = try await op(b, "chats.create", agent("x"), ["user": "alice", "title": "t"])
         XCTAssertTrue(new.text.contains("has not answered your earlier request"), new.text)
         try await b.e.decideApproval(id: q[0].id, .deny)
@@ -240,6 +241,52 @@ final class ApprovalRulesTests: EngineTestCase {
         let open = await asked(b); XCTAssertEqual(open.count, 1)
         await b.e.setExcludedFolders([])  // the user takes it off in Settings
         let left = await asked(b); XCTAssertTrue(left.isEmpty, "nothing left to ask")
+    }
+
+    func testChangingTheUsersNameNeedsApproval() async throws {
+        let (b, _) = try await world()
+        func set(_ n: String?, _ sid: String = "x") async throws -> OpResult { try await op(b, "me.name", agent(sid), n.map { ["name": $0] } ?? [:]) }
+        let show = try await set(nil); XCTAssertEqual(show.exit, 0, "showing it is free"); XCTAssertTrue(show.text.contains("Bob"))
+        let same = try await set("Bob"); XCTAssertEqual(same.exit, 0, "nothing to change")
+        let r = try await set(" Robert\n"); XCTAssertEqual(r.exit, 6, r.text)
+        var q = await asked(b); XCTAssertEqual(q.map(\.change), [.myName("Robert")], "as it would be shown")
+        try await b.e.decideApproval(id: q[0].id, .deny)
+        let no = try await set("Robert"); XCTAssertEqual(no.exit, 6); XCTAssertTrue(no.text.contains("said no"), no.text)
+        await b.e.hello(agent("y"))
+        _ = try await set("Rob", "y")
+        q = await asked(b, "y"); try await b.e.decideApproval(id: q[0].id, .once)
+        let other = try await set("Bobby", "y"); XCTAssertEqual(other.exit, 6, "the approval is for that name only")
+        let yes = try await set("Rob", "y"); XCTAssertEqual(yes.exit, 0, yes.text)
+        let name = await b.e.identity.name; XCTAssertEqual(name, "Rob")
+        try await b.e.setMyName("Bob")  // the user, in Settings
+        let again = try await set("Rob", "y"); XCTAssertEqual(again.exit, 6, "one approval, one change")
+        try await b.e.setApprovalGate(false)
+        let off = try await set("Rob"); XCTAssertEqual(off.exit, 0, "approvals off: as before")
+    }
+
+    func testUnblockingAConnectionNeedsApproval() async throws {
+        let (b, _) = try await world(), people = await b.e.connections(), key = try XCTUnwrap(people.first).key
+        func unblock(_ sid: String = "x") async throws -> OpResult { try await op(b, "connections.unblock", agent(sid), ["alias": "alice"]) }
+        func blocked() async -> Bool { await b.e.connections().first?.blocked == true }
+        let free = try await unblock(); XCTAssertEqual(free.exit, 0, "not blocked: nothing to ask")
+        try await b.e.block(key: key, on: true)
+        await b.e.hello(agent("y"))
+        for sid in ["x", "y"] {
+            let r = try await unblock(sid); XCTAssertEqual(r.exit, 6, r.text)
+            let q = await asked(b, sid); XCTAssertEqual(q.map(\.change), [.unblock(key: key, name: "alice")])
+            try await b.e.decideApproval(id: q[0].id, .once)
+        }
+        let yes = try await unblock("y"); XCTAssertEqual(yes.exit, 0, yes.text)
+        var now = await blocked(); XCTAssertFalse(now)
+        try await b.e.block(key: key, on: true)
+        let stale = try await unblock(); XCTAssertEqual(stale.exit, 6, "x's unused approval ended with the unblock")
+        now = await blocked(); XCTAssertTrue(now)
+        try await b.e.renameConnection(key: key, to: "Dana")  // an agent may do that: the pop-up must still tell who it is
+        await b.e.hello(agent("z"))
+        _ = try await op(b, "connections.unblock", agent("z"), ["alias": "Dana"])
+        let z = await asked(b, "z"); XCTAssertEqual(z.map(\.change), [.unblock(key: key, name: "Dana (own name: Alice)")])
+        try await b.e.setApprovalGate(false)
+        let off = try await op(b, "connections.unblock", agent("x"), ["alias": "Dana"]); XCTAssertEqual(off.exit, 0, "approvals off: as before")
     }
 
     // MARK: Damaged file, queued instructions, names

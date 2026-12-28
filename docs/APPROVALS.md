@@ -16,7 +16,7 @@ unless there is a good line for the last column.
 | `settings.popup` | free | How long session pop-ups stay. An approval pop-up stays until you answer. Logged. |
 | `settings.exclude` | free | It only takes access away. Logged, and you can undo it in Settings. |
 | `settings.include` | asks | It gives agents in that folder access again. Once per folder. |
-| `me.name` | free | Your connections see the new name, but nobody gets access. Logged, and you can change it back. |
+| `me.name` | asks | Your connections see the new name. Once per name; only showing the current one is free. |
 | `invite.create` | free | An invite connects nobody until you compare the code and confirm in the app. |
 | `invite.list` | free | States and your notes, without the links. |
 | `invite.revoke` | free | It can only stop a connection from being made. |
@@ -29,7 +29,7 @@ unless there is a good line for the last column.
 | `approve` | only you | No agent can approve itself or another agent. |
 | `connections.list` | free | Names and states. No messages. |
 | `connections.block` | asks | It silences every open session with that person. |
-| `connections.unblock` | free | Messages come in again, but the agent cannot read them. Logged. |
+| `connections.unblock` | asks | It undoes a block you set. |
 | `connections.rename` | free | Only your local name for them; their own name stays visible. Logged. |
 | `connections.reset-name` | free | Back to their own name. Logged. |
 | `connections.remove` | asks | It ends every open session with that person. |
@@ -50,4 +50,4 @@ unless there is a good line for the last column.
 | `join-prompt` | asks | It is the way into the session. |
 | `audit` | free | Who changed what and when. No messages, private names or instructions. |
 
-Blocking or removing a connection asks only when a session with that person is open.
+Blocking or removing a connection asks only when a session with that person is open, unblocking only when it is blocked.

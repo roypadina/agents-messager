@@ -61,7 +61,8 @@ public sealed partial class Engine
         Excluded = folders.Select(Canon).ToImmutableList();
         foreach (var (id, st) in Sessions.ToArray())
             Sessions[id] = st with { Excluded = IsExcluded(st.Info.Cwd) };
-        DropFolderApprovals(except: folders);
+        var listed = folders.Select(f => ApprovalChange.Folder(f).Token).ToHashSet(StringComparer.Ordinal);
+        DropChanges(t => t.StartsWith(ApprovalChange.Folders, StringComparison.Ordinal) && !listed.Contains(t));
     }
 
     public Task<bool> Hello(SessionInfo info) => On(() => Upsert(info, mcp: true));

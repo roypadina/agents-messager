@@ -7,7 +7,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Changed
 
-- With approvals on, an agent also needs your approval to block or remove a connection that has open sessions, to look at, change or delete an ended session, and to take a folder off the excluded list.
+- With approvals on, an agent also needs your approval to block or remove a connection that has open sessions, to look at, change or delete an ended session, to unblock a connection, to change your name, and to take a folder off the excluded list.
 - With approvals on, an agent you have not approved no longer sees your own private names for topics, only the shared topic.
 - With approvals on, an agent can no longer use another agent's approval by giving that agent's session name.
 

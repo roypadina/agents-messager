@@ -21,9 +21,37 @@ public sealed record ApprovalChoice
 
 public sealed record ApprovalRequest(string Id, string SessionId, string Token, string Agent, string Name, string Cwd,
     string? ChatId, string Topic, string With, bool Remembers, DateTimeOffset At, string? Stable,
-    string? Folder = null)  // set: the agent wants to take this folder off the excluded list (`ChatId` is null then)
+    ApprovalChange? Change = null)  // set: the agent wants to change this (`ChatId` is null then)
 {
     public override string ToString() => nameof(ApprovalRequest);
+}
+
+/// <summary>A change to the user's own settings that needs a yes, once per change.</summary>
+public sealed record ApprovalChange
+{
+    public enum ChangeKind { Folder, MyName, Unblock }
+
+    internal const string Folders = "folder|", Names = "name|", Unblocks = "unblock|";
+
+    private ApprovalChange(ChangeKind kind, string value, string token) => (Kind, Value, Token) = (kind, value, Text.Canonical(token));
+
+    public ChangeKind Kind { get; }
+    /// <summary>What the pop-up shows: the folder, the new name, or who is unblocked.</summary>
+    public string Value { get; }
+    internal string Token { get; }
+
+    /// <summary>Take it off the excluded list.</summary>
+    public static ApprovalChange Folder(string folder) => new(ChangeKind.Folder, folder, Folders + folder);
+    public static ApprovalChange MyName(string name) => new(ChangeKind.MyName, name, Names + name);
+    public static ApprovalChange Unblock(string key, string name) => new(ChangeKind.Unblock, name, Unblocks + key);
+
+    /// <summary>For the agent: what the user has to allow, how to go on after a yes, what stays after a no.</summary>
+    internal (string What, string Again, string Kept) Words => Kind switch
+    {
+        ChangeKind.Folder => ("taking this folder off the excluded list", "include_folder again with the same folder", "the folder stays on the excluded list"),
+        ChangeKind.MyName => ("changing your user's name", "set_my_name again with the same name", "your user's name stays as it is"),
+        _ => ("unblocking this connection", "unblock_connection again", "the connection stays blocked"),
+    };
 }
 
 public sealed record SavedApproval(string Id, string Agent, string Name, string ChatId, string Topic, string With,
@@ -133,10 +161,11 @@ public static partial class Doorbell
     internal static string Approved(string chat) =>
         $"agents-messager: your user approved this agent for session {chat}. Use join_chat, read_chat and send_message in it now.";
 
-    internal const string ApprovedFolder =
-        "agents-messager: your user approved taking that folder off the excluded list. Call include_folder again with the same folder.";
-    internal const string DeniedFolder =
-        "agents-messager: your user said no: the folder stays on the excluded list. Do not retry or work around it; tell your user.";
+    internal static string Approved(ApprovalChange c) => $"agents-messager: your user approved {c.Words.What}. Call {c.Words.Again}.";
+
+    internal static string Denied(ApprovalChange c) =>
+        $"agents-messager: your user said no: {c.Words.Kept}. Do not retry or work around it; tell your user.";
+
     internal const string ApprovedNew =
         "agents-messager: your user approved starting that new session. Call create_chat again with the same user and title.";
 

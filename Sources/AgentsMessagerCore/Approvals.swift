@@ -12,7 +12,7 @@ public enum ApprovalChoice: Equatable, Sendable {
     case deny
 }
 
-/// An agent waiting for the user. `chatId == nil`: the agent wants to start a new session (`topic` is its title), or `folder` is set.
+/// An agent waiting for the user. `chatId == nil`: the agent wants to start a new session (`topic` is its title), or `change` is set.
 public struct ApprovalRequest: Equatable, Sendable, Identifiable {
     public let id: String
     public let sessionId: String
@@ -26,7 +26,31 @@ public struct ApprovalRequest: Equatable, Sendable, Identifiable {
     public let remembers: Bool  // "Always" and timed approvals survive an app restart (the agent has its own session id)
     public let at: Date
     public let stable: String?  // the agent's own session id (Claude Code session id, Codex thread id), when it has one: tells sessions of one folder apart
-    public var folder: String? = nil  // set: the agent wants to take this folder off the excluded list (`chatId` is nil then)
+    public var change: ApprovalChange? = nil  // set: the agent wants to change this (`chatId` is nil then)
+}
+
+/// A change to the user's own settings that needs a yes, once per change.
+public enum ApprovalChange: Equatable, Sendable {
+    case folder(String)  // take it off the excluded list
+    case myName(String)
+    case unblock(key: String, name: String)  // `name`: what the pop-up shows
+
+    static let folders = "folder|", names = "name|", unblocks = "unblock|"
+    var token: String {
+        switch self {
+        case .folder(let f): return Self.folders + f
+        case .myName(let n): return Self.names + n
+        case .unblock(let key, _): return Self.unblocks + key
+        }
+    }
+    /// For the agent: what the user has to allow, how to go on after a yes, what stays after a no.
+    var words: (what: String, again: String, kept: String) {
+        switch self {
+        case .folder: return ("taking this folder off the excluded list", "include_folder again with the same folder", "the folder stays on the excluded list")
+        case .myName: return ("changing your user's name", "set_my_name again with the same name", "your user's name stays as it is")
+        case .unblock: return ("unblocking this connection", "unblock_connection again", "the connection stays blocked")
+        }
+    }
 }
 
 /// A timed or "always" approval, for the Settings list.
@@ -99,13 +123,13 @@ extension Doorbell {
     static let approvedNew = "agents-messager: your user approved starting that new session. Call create_chat again with the same user and title."
     static func denied(_ subject: String) -> String { "agents-messager: your user denied this agent access to \(subject). You cannot read or send in it. Do not retry or work around it; tell your user." }
     static func revoked(chat: String) -> String { "agents-messager: your user took back this agent's approval for session \(chat). Your next call in it waits for approval again." }
-    static let approvedFolder = "agents-messager: your user approved taking that folder off the excluded list. Call include_folder again with the same folder."
-    static let deniedFolder = "agents-messager: your user said no: the folder stays on the excluded list. Do not retry or work around it; tell your user."
+    static func approved(_ c: ApprovalChange) -> String { "agents-messager: your user approved \(c.words.what). Call \(c.words.again)." }
+    static func denied(_ c: ApprovalChange) -> String { "agents-messager: your user said no: \(c.words.kept). Do not retry or work around it; tell your user." }
     static let gateOff = "agents-messager: your user no longer asks to approve agents. Retry what you were doing."
 }
 
 extension Engine {
-    static let newPrefix = "new|", folderPrefix = "folder|"
+    static let newPrefix = "new|"
 
     // MARK: Identity and the check
 
@@ -153,23 +177,36 @@ extension Engine {
         return nil
     }
 
-    /// Taking a folder off the excluded list: throws until the user approved this one. The approval ends when the folder is off the list
-    /// (`dropFolderApprovals`), whoever took it off.
-    func requireFolderPermit(_ sid: String, folder: String) throws {
+    /// Throws until the user approved this change. The approval ends when the change is made, whoever made it (`dropChanges`).
+    func requireApproval(_ change: ApprovalChange, session sid: String) throws {
         guard approvalOn else { return }
         guard let st = sessions[sid] else { throw AMError("unknown session") }
-        let token = Self.folderPrefix + folder
+        let token = change.token
         if st.permits[token] != nil { return }
-        if st.denied.contains(token) { throw ApprovalWait(notice: Doorbell.deniedFolder, denied: true) }
+        if st.denied.contains(token) { throw ApprovalWait(notice: Doorbell.denied(change), denied: true) }
         try oneAtATime(st, token)
-        _ = request(st, token: token, folder: folder)
-        throw ApprovalWait(notice: "Waiting for your user's approval: your user has to allow taking this folder off the excluded list (a pop-up is open in the Agents Messager app). "
+        _ = request(st, token: token, change: change)
+        throw ApprovalWait(notice: "Waiting for your user's approval: your user has to allow \(change.words.what) (a pop-up is open in the Agents Messager app). "
             + "You will be told here when it is decided: do not poll or retry in a loop, and never try to approve it yourself.", denied: false)
     }
 
-    /// The excluded list changed: nothing is left to ask or to allow about a folder that is not on it.
-    func dropFolderApprovals(except folders: [String]) {
-        func gone(_ token: String) -> Bool { token.hasPrefix(Self.folderPrefix) && !folders.contains(String(token.dropFirst(Self.folderPrefix.count))) }
+    static func myName(_ raw: String) -> String { String(TrustFrame.clean(raw).trimmingCharacters(in: .whitespacesAndNewlines).prefix(100)) }
+
+    /// `me name NEW`: every connection sees it. The same name, or none, changes nothing.
+    public func requireApprovalForMyName(_ raw: String, session sid: String) throws {
+        let name = Self.myName(raw)
+        if !name.isEmpty, name != identity.name || identity.needsName { try requireApproval(.myName(name), session: sid) }
+    }
+
+    /// `connections unblock`: it undoes what the user did. An agent may rename a connection, so their own name is shown too.
+    public func requireApprovalToUnblock(key: String, session sid: String) throws {
+        guard let c = s.connections[key], c.blocked == true else { return }
+        let own = c.alias.isEmpty || Self.follows(c) ? "" : " (own name: \(c.name))"
+        try requireApproval(.unblock(key: key, name: (c.alias.isEmpty ? c.name : c.alias) + own), session: sid)
+    }
+
+    /// Nothing is left to ask or to allow about these changes: an unused approval must not work later.
+    func dropChanges(where gone: (String) -> Bool) {
         for (sid, st) in sessions { sessions[sid]?.permits = st.permits.filter { !gone($0.key) } }
         let before = requests.count
         requests = requests.filter { !gone($0.value.token) }
@@ -192,10 +229,10 @@ extension Engine {
     }
 
     @discardableResult
-    func request(_ st: SessionState, token: String, chat: String? = nil, topic: String = "", with: String = "", folder: String? = nil) -> ApprovalRequest {
+    func request(_ st: SessionState, token: String, chat: String? = nil, topic: String = "", with: String = "", change: ApprovalChange? = nil) -> ApprovalRequest {
         if let r = requests.values.first(where: { $0.sessionId == st.info.id && $0.token == token }) { return r }
         let r = ApprovalRequest(id: UUID().uuidString, sessionId: st.info.id, token: token, agent: st.info.wireLabel, name: displayName(st), cwd: st.info.cwd,
-                                chatId: chat, topic: topic, with: with, remembers: !Self.agentKey(st.info).ephemeral, at: clock(), stable: st.info.stable, folder: folder)
+                                chatId: chat, topic: topic, with: with, remembers: !Self.agentKey(st.info).ephemeral, at: clock(), stable: st.info.stable, change: change)
         requests[r.id] = r
         onChange?()
         return r
@@ -288,7 +325,7 @@ extension Engine {
         let sid = r.sessionId, subject = r.chatId.map { "session \($0)" } ?? "starting that new session"
         if choice == .deny {
             sessions[sid]?.denied.insert(r.token)
-            sessions[sid]?.notices.append(r.folder == nil ? Doorbell.denied(subject) : Doorbell.deniedFolder)
+            sessions[sid]?.notices.append(r.change.map(Doorbell.denied) ?? Doorbell.denied(subject))
         } else {
             sessions[sid]?.denied.remove(r.token)
             if let chat = r.chatId {
@@ -297,7 +334,7 @@ extension Engine {
                 if st.joined[chat] != nil, let n = sessionNotice(chat, lead: ": now live, settings from your user.") { sessions[sid]?.notices.append(n) }  // a held join is live again (a real event: it rings even for hooks that carry settings as context): it gets the user's instructions
             } else {
                 sessions[sid]?.permits[r.token] = choice
-                sessions[sid]?.notices.append(r.folder == nil ? Doorbell.approvedNew : Doorbell.approvedFolder)
+                sessions[sid]?.notices.append(r.change.map(Doorbell.approved) ?? Doorbell.approvedNew)
             }
         }
         deliver(sid)

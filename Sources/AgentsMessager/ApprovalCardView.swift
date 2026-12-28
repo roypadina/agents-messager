@@ -33,7 +33,7 @@ struct ApprovalCardView: View {
     var body: some View { PDNoticeView(notice, style: .island, onDismiss: later) }
 
     var notice: PDNotice {
-        if let folder = request.folder { return folderNotice(folder) }
+        if let c = request.change { return changeNotice(c) }
         let isNew = request.chatId == nil
         var n = PDNotice("Needs you", role: .turn, symbol: "hand.raised")
         n.kind = Look.approval
@@ -54,18 +54,28 @@ struct ApprovalCardView: View {
 
     private var laterAction: PDNoticeAction { PDNoticeAction("Later", tip: "Hide this; the agent keeps waiting, and it stays in the menu-bar panel", run: later) }
 
-    /// The agent wants to take a folder off the excluded list. Yes or no: once it is off, there is nothing to time.
-    private func folderNotice(_ folder: String) -> PDNotice {
+    /// What the agent wants to do, about what, and what a yes means.
+    static func words(_ c: ApprovalChange) -> (wants: String, about: String, then: String) {
+        switch c {
+        case .folder(let f): return ("take a folder off your excluded list", ApprovalText.path(f), "Agents in this folder can use Agents Messager again if you allow it.")
+        case .myName(let n): return ("change your name", "\u{201C}\(plain(n))\u{201D}", "Your connections see the new name if you allow it.")
+        case .unblock(_, let n): return ("unblock a connection", plain(n), "This person can send you messages again if you allow it.")
+        }
+    }
+
+    /// A change to the user's settings. Yes or no: once it is made, there is nothing to time.
+    private func changeNotice(_ change: ApprovalChange) -> PDNotice {
+        let words = Self.words(change)
         var n = PDNotice("Needs you", role: .turn, symbol: "hand.raised")
         n.kind = Look.approval
-        n.headline = "\(plain(request.name)) wants to take a folder off your excluded list"
-        n.title = ApprovalText.path(folder)
+        n.headline = "\(plain(request.name)) wants to \(words.wants)"
+        n.title = words.about
         n.place = "\(plain(request.agent)) · \(ApprovalText.folder(request.cwd))"
         if more > 0 { n.who = "+\(more) more waiting" }
         if let id = request.stable { (n.code, n.codeLabel) = (.init(plain(id), symbol: "number"), "Session ID") }
-        n.quote = "Agents in this folder can use Agents Messager again if you allow it."
-        n.primary = PDNoticeAction("Allow", prominent: true, tip: "Take this folder off the list") { decide(.once) }
-        n.actions = [PDNoticeAction("Deny", tip: "Keep it on the list") { decide(.deny) }]
+        n.quote = words.then
+        n.primary = PDNoticeAction("Allow", prominent: true, tip: "Allow this change, once") { decide(.once) }
+        n.actions = [PDNoticeAction("Deny", tip: "Keep it as it is") { decide(.deny) }]
         if let id = request.stable { n.actions.append(PDNoticeAction("Copy ID", symbol: "doc.on.doc", tip: "Copy the agent's session ID") { ApprovalText.copy(id) }) }
         n.actions.append(laterAction)
         return n

@@ -312,6 +312,7 @@ public enum Ops {
 
     static func meName(_ c: Ctx) async throws -> Out {
         if let n = c.opt("name") {
+            try await c.engine.requireApprovalForMyName(n, session: c.session.id)
             try await c.engine.setMyName(n)
             await c.engine.noteAct("changed your user's display name", by: c.by.value)
         }
@@ -455,7 +456,8 @@ public enum Ops {
         guard let x = await c.engine.connections().first(where: { !$0.alias.isEmpty && $0.alias.lowercased() == a.lowercased() }) else {
             throw AMError("no connection named \(a.prefix(40))")
         }
-        if what != "unblock" { try await c.engine.requireApprovalForConnection(key: x.key, session: c.session.id) }
+        if what == "unblock" { try await c.engine.requireApprovalToUnblock(key: x.key, session: c.session.id) }
+        else { try await c.engine.requireApprovalForConnection(key: x.key, session: c.session.id) }
         switch what {
         case "block": try await c.engine.block(key: x.key, on: true)
         case "unblock": try await c.engine.block(key: x.key, on: false)

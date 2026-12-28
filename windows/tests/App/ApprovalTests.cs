@@ -63,9 +63,12 @@ public sealed class ApprovalTests : World
         Assert.Equal("This agent has no session id of its own: allowed only while it runs.", ApprovalText.Lasts(r with { Remembers = false }));
         Assert.Equal("invoices-agent wants to start a session", ApprovalText.Headline(r with { ChatId = null }));
         Assert.Equal("Allow once covers this one new session.", ApprovalText.Lasts(r with { ChatId = null }));
-        var folder = r with { ChatId = null, Folder = UserFolder("Private") };
+        var folder = r with { ChatId = null, Change = ApprovalChange.Folder(UserFolder("Private")) };
         Assert.Equal("invoices-agent wants to take a folder off your excluded list", ApprovalText.Headline(folder));
         Assert.Equal(Path.Combine("~", "Private"), ApprovalText.Title(folder));
+        string[] Words(ApprovalChange c) { var o = folder with { Change = c }; return [ApprovalText.Headline(o), ApprovalText.Title(o), ApprovalText.Lasts(o)]; }
+        Assert.Equal(["invoices-agent wants to change your name", "\u201CDana\u201D", "Your connections see the new name if you allow it."], Words(ApprovalChange.MyName("Dana")));
+        Assert.Equal(["invoices-agent wants to unblock a connection", "Noam", "This person can send you messages again if you allow it."], Words(ApprovalChange.Unblock("k", "Noam")));
         var cut = ApprovalText.Path("/tmp/Clients and partners/2026/Confidential negotiations with the northern region/Contracts and drafts/Private");
         Assert.StartsWith("/tmp/Clients", cut);
         Assert.EndsWith("Contracts and drafts/Private", cut);  // the end names the folder

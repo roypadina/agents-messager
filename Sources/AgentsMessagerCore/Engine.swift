@@ -114,11 +114,12 @@ public actor Engine {
 
     /// The user's own display name: saved, used from now on, and sent to every active connection (they show it unless the user renamed you there).
     public func setMyName(_ raw: String) throws {
-        let name = String(TrustFrame.clean(raw).trimmingCharacters(in: .whitespacesAndNewlines).prefix(100))
+        let name = Self.myName(raw)
         guard !name.isEmpty else { throw AMError("the name cannot be empty") }
         guard name != identity.name || identity.needsName else { return }
         let changed = name != identity.name
         identity = try Identity.rename(name, home: home)
+        dropChanges { $0.hasPrefix(ApprovalChange.names) }
         if changed {
             for c in s.connections.values where c.state == .active && c.blocked != true {
                 var p = Payload(ts: nowMs, kind: .name)

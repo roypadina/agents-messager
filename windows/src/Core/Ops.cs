@@ -424,6 +424,7 @@ public static class Ops
     {
         if (c.Opt("name") is { } n)
         {
+            await c.Engine.RequireApprovalForMyName(n, c.Session.Id);
             await c.Engine.SetMyName(n);
             await c.Engine.NoteAct("changed your user's display name", c.By.Value);
         }
@@ -604,7 +605,9 @@ public static class Ops
     internal static async Task<Out> ConnAct(Ctx c, string what)
     {
         var x = await ConnByAlias(c);
-        if (what != "unblock")
+        if (what == "unblock")
+            await c.Engine.RequireApprovalToUnblock(x.Key, c.Session.Id);
+        else
             await c.Engine.RequireApprovalForConnection(x.Key, c.Session.Id);
         string done;
         switch (what)

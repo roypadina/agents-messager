@@ -128,6 +128,7 @@ public sealed class ApprovalRulesTests : EngineTestCase
         var open = (await b.E.Create("alice", "Open one", "hi", "own")).ChatId;
         var f = Path.Combine(Path.GetTempPath(), "am-private");
         await b.E.ExcludeFolder(f, exclude: true, "own");
+        var person = (await b.E.Connections()).Single().Key;
         await b.E.SetApprovalGate(true);
         JsonObject Args(string chat) => new()
         {
@@ -140,6 +141,7 @@ public sealed class ApprovalRulesTests : EngineTestCase
             foreach (var chat in new[] { open, ended })
             {
                 await b.E.Hello(s);
+                await b.E.Block(person, on: o.Id == "connections.unblock");  // unblock has something to undo
                 var r = await Op(b, o.Id, s, Args(chat));
                 var about = $"{o.Id} on the {(chat == open ? "open" : "ended")} session: exit {r.Exit} {r.Text}";
                 Assert.True(rows[o.Id] switch
@@ -162,6 +164,62 @@ public sealed class ApprovalRulesTests : EngineTestCase
         Assert.Single(left.Single(c => c.Info.Id == open).Messages);
         await b.E.SetApprovalGate(false);
         Assert.Equal(0, (await Op(b, "chats.remove", Agent("all"), new JsonObject { ["chat_id"] = ended })).Exit);  // approvals off: as before
+    }
+
+    [Fact] public async Task ChangingTheUsersNameNeedsApproval()
+    {
+        var (b, _) = await World();
+        Task<OpResult> Set(string? name, string sid = "x") => Op(b, "me.name", Agent(sid), name is null ? [] : new JsonObject { ["name"] = name });
+        var show = await Set(null);
+        Assert.Equal(0, show.Exit);  // showing it is free
+        Assert.Contains("Bob", show.Text);
+        Assert.Equal(0, (await Set("Bob")).Exit);  // nothing to change
+        Assert.Equal(6, (await Set(" Robert\n")).Exit);
+        var q = (await Asked(b)).Single();
+        Assert.Equal(ApprovalChange.MyName("Robert"), q.Change);  // as it would be shown
+        await b.E.DecideApproval(q.Id, ApprovalChoice.Deny);
+        var no = await Set("Robert");
+        Assert.Equal(6, no.Exit);
+        Assert.Contains("said no", no.Text);
+        await b.E.Hello(Agent("y"));
+        await Set("Rob", "y");
+        await b.E.DecideApproval((await Asked(b, "y")).Single().Id, ApprovalChoice.Once);
+        Assert.Equal(6, (await Set("Bobby", "y")).Exit);  // the approval is for that name only
+        Assert.Equal(0, (await Set("Rob", "y")).Exit);
+        Assert.Equal("Rob", b.E.Identity.Name);
+        await b.E.SetMyName("Bob");  // the user, in Settings
+        Assert.Equal(6, (await Set("Rob", "y")).Exit);  // one approval, one change
+        await b.E.SetApprovalGate(false);
+        Assert.Equal(0, (await Set("Rob")).Exit);  // approvals off: as before
+    }
+
+    [Fact] public async Task UnblockingAConnectionNeedsApproval()
+    {
+        var (b, _) = await World();
+        var key = (await b.E.Connections()).Single().Key;
+        Task<OpResult> Unblock(string sid, string alias = "alice") => Op(b, "connections.unblock", Agent(sid), new JsonObject { ["alias"] = alias });
+        async Task<bool> Blocked() => (await b.E.Connections()).Single().Blocked == true;
+        Assert.Equal(0, (await Unblock("x")).Exit);  // not blocked: nothing to ask
+        await b.E.Block(key, on: true);
+        await b.E.Hello(Agent("y"));
+        foreach (var sid in new[] { "x", "y" })
+        {
+            Assert.Equal(6, (await Unblock(sid)).Exit);
+            var q = (await Asked(b, sid)).Single();
+            Assert.Equal(ApprovalChange.Unblock(key, "alice"), q.Change);
+            await b.E.DecideApproval(q.Id, ApprovalChoice.Once);
+        }
+        Assert.Equal(0, (await Unblock("y")).Exit);
+        Assert.False(await Blocked());
+        await b.E.Block(key, on: true);
+        Assert.Equal(6, (await Unblock("x")).Exit);  // x's unused approval ended with the unblock
+        Assert.True(await Blocked());
+        await b.E.RenameConnection(key, "Dana");  // an agent may do that: the pop-up must still tell who it is
+        await b.E.Hello(Agent("z"));
+        await Unblock("z", "Dana");
+        Assert.Equal(ApprovalChange.Unblock(key, "Dana (own name: Alice)"), (await Asked(b, "z")).Single().Change);
+        await b.E.SetApprovalGate(false);
+        Assert.Equal(0, (await Unblock("x", "Dana")).Exit);  // approvals off: as before
     }
 
     [Fact] public async Task PrivateTopicNameIsListedOnlyForAnApprovedAgent()
@@ -189,7 +247,7 @@ public sealed class ApprovalRulesTests : EngineTestCase
         Assert.Equal(6, r.Exit);
         Assert.True(Listed());
         var q = (await Asked(b)).Single();
-        Assert.Equal((f, null), (q.Folder, q.ChatId));
+        Assert.Equal((ApprovalChange.Folder(f), null), (q.Change, q.ChatId));
         Assert.Contains("has not answered your earlier request",
             (await Op(b, "chats.create", Agent("x"), new JsonObject { ["user"] = "alice", ["title"] = "t" })).Text);
         await b.E.DecideApproval(q.Id, ApprovalChoice.Deny);

@@ -63,7 +63,7 @@ extension ScreenshotTests {
         if let n = dana.model.approvals.first(where: { $0.chatId == nil }) {
             try render("approval-popup-new-session", ApprovalCardView(request: n, decide: { _ in }, later: {}), NSSize(width: 468, height: 300))
             var folder = n
-            folder.folder = "/Projects/Clients and partners/2026/Contracts with the northern region/Drafts/Private"
+            folder.change = .folder("/Projects/Clients and partners/2026/Contracts with the northern region/Drafts/Private")
             try render("approval-popup-folder", ApprovalCardView(request: folder, decide: { _ in }, later: {}), NSSize(width: 468, height: 300))
         }
         try render("approval-status-popover", StatusPanelView(model: dana.model), NSSize(width: 400, height: 560))

@@ -35,18 +35,25 @@ public static class ApprovalText
     // The pop-up. A request without a chat id is for starting a new session: "Always allow" is not offered there.
 
     public static bool IsNew(ApprovalRequest r) => r.ChatId is null;
+    /// <summary>What the agent wants to do, about what, and what a yes means.</summary>
+    private static (string Wants, string About, string Then) Words(ApprovalChange c) => c.Kind switch
+    {
+        ApprovalChange.ChangeKind.Folder => ("take a folder off your excluded list", Path(c.Value), "Agents in this folder can use Agents Messager again if you allow it."),
+        ApprovalChange.ChangeKind.MyName => ("change your name", $"\u201C{Shown.Plain(c.Value)}\u201D", "Your connections see the new name if you allow it."),
+        _ => ("unblock a connection", Shown.Plain(c.Value), "This person can send you messages again if you allow it."),
+    };
     /// <summary>A folder the user decides about: a long path loses its middle, never its end.</summary>
     public static string Path(string path) => Folder(path) is { Length: > 72 } f ? $"{f[..24]}…{f[^47..]}" : Folder(path);
     public static string Headline(ApprovalRequest r) => $"{Shown.Plain(r.Name)} wants to " +
-        (r.Folder is not null ? "take a folder off your excluded list" : $"{(IsNew(r) ? "start" : "use")} a session");
-    public static string Title(ApprovalRequest r) => r.Folder is { } folder ? Path(folder) : $"\u201C{Shown.Plain(r.Topic)}\u201D with {Shown.Plain(r.With)}";
+        (r.Change is { } c ? Words(c).Wants : $"{(IsNew(r) ? "start" : "use")} a session");
+    public static string Title(ApprovalRequest r) => r.Change is { } c ? Words(c).About : $"\u201C{Shown.Plain(r.Topic)}\u201D with {Shown.Plain(r.With)}";
     public static string Place(ApprovalRequest r) => $"{Shown.Plain(r.Agent)} · {Folder(r.Cwd)}";
     /// <summary>Other requests behind this one; null for none.</summary>
     public static string? More(int more) => more > 0 ? $"+{more} more waiting" : null;
     /// <summary>In place of the session id, for an agent that has none.</summary>
     public const string NoSessionId = "This agent has no session id of its own.";
     /// <summary>What allowing it means for this request.</summary>
-    public static string Lasts(ApprovalRequest r) => r.Folder is not null ? "Agents in this folder can use Agents Messager again if you allow it."
+    public static string Lasts(ApprovalRequest r) => r.Change is { } c ? Words(c).Then
         : IsNew(r) ? "Allow once covers this one new session."
         : r.Remembers ? "Allow once lasts until the agent disconnects."
         : "This agent has no session id of its own: allowed only while it runs.";

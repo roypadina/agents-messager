@@ -229,7 +229,7 @@ public sealed partial class Engine
         var folders = st.Folders;
         // An agent needs its user's approval to take one off while approvals are on.
         if (!exclude && folders.Any(f => Text.Same(f, folder)))
-            RequireFolderPermit(session, folder);
+            RequireApproval(ApprovalChange.Folder(folder), session);
         if (exclude)
         {
             if (!folders.Any(f => Text.Same(f, folder)))

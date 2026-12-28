@@ -134,13 +134,14 @@ public sealed partial class Engine : Actor
     /// <summary>The user's own display name: saved, used from now on, and sent to every active connection (they show it unless the user renamed you there).</summary>
     public Task SetMyName(string raw) => On(() =>
     {
-        var name = PrefixToSend(Text.Trim(TrustFrame.Clean(raw)), 100);
+        var name = CleanMyName(raw);
         if (name.Length == 0)
             throw new AMError("the name cannot be empty");
         var changed = !Text.Same(name, Identity.Name);
         if (!changed && !Identity.NeedsName)
             return;
         Identity = Identity.Rename(name, Home);
+        DropChanges(t => t.StartsWith(ApprovalChange.Names, StringComparison.Ordinal));
         if (changed)
         {
             foreach (var c in S.Connections.Values.Where(c => c.State == ConnState.Active && c.Blocked != true).ToArray())
@@ -150,6 +151,16 @@ public sealed partial class Engine : Actor
             }
         }
         OnChange?.Invoke();
+    });
+
+    private static string CleanMyName(string raw) => PrefixToSend(Text.Trim(TrustFrame.Clean(raw)), 100);
+
+    /// <summary>`me name NEW`: every connection sees it. The same name, or none, changes nothing.</summary>
+    public Task RequireApprovalForMyName(string raw, string session) => On(() =>
+    {
+        var name = CleanMyName(raw);
+        if (name.Length != 0 && (!Text.Same(name, Identity.Name) || Identity.NeedsName))
+            RequireApproval(ApprovalChange.MyName(name), session);
     });
 
     /// <summary>At most `n` code points, cut between characters: what we send is measured so that no other Unicode table counts more.</summary>

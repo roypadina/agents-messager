@@ -7,7 +7,7 @@ namespace AgentsMessager;
 // setting are engine calls for the app; no op, tool or socket verb reaches them (the `approve` op only refuses).
 public sealed partial class Engine
 {
-    internal const string NewPrefix = "new|", FolderPrefix = "folder|";
+    internal const string NewPrefix = "new|";
 
     /// <summary>Changes one live session's approval state; nothing when the session is gone.</summary>
     private void ChangeHeld(string sid, Func<SessionState, SessionState> change)
@@ -87,36 +87,41 @@ public sealed partial class Engine
         return null;
     }
 
-    /// <summary>Taking a folder off the excluded list: throws until the user approved this one. The approval ends when the folder is off the list
-    /// (`DropFolderApprovals`), whoever took it off.</summary>
-    internal void RequireFolderPermit(string sid, string folder)
+    /// <summary>Throws until the user approved this change. The approval ends when the change is made, whoever made it (`DropChanges`).</summary>
+    internal void RequireApproval(ApprovalChange change, string sid)
     {
         if (!ApprovalOn)
             return;
         if (!Sessions.TryGetValue(sid, out var st))
             throw new AMError("unknown session");
-        var token = Text.Canonical(FolderPrefix + folder);
-        if (st.Permits.ContainsKey(token))
+        if (st.Permits.ContainsKey(change.Token))
             return;
-        if (st.Denied.Contains(token))
-            throw new ApprovalWait(Doorbell.DeniedFolder, denied: true);
-        OneAtATime(st, token);
-        Request(st, token, chat: null, topic: "", with: "", folder);
-        throw new ApprovalWait("Waiting for your user's approval: your user has to allow taking this folder off the excluded list (a pop-up is open in the Agents Messager app). " +
+        if (st.Denied.Contains(change.Token))
+            throw new ApprovalWait(Doorbell.Denied(change), denied: true);
+        OneAtATime(st, change.Token);
+        Request(st, change.Token, chat: null, topic: "", with: "", change);
+        throw new ApprovalWait($"Waiting for your user's approval: your user has to allow {change.Words.What} (a pop-up is open in the Agents Messager app). " +
             "You will be told here when it is decided: do not poll or retry in a loop, and never try to approve it yourself.", denied: false);
     }
 
-    /// <summary>The excluded list changed: nothing is left to ask or to allow about a folder that is not on it.</summary>
-    internal void DropFolderApprovals(IEnumerable<string> except)
+    /// <summary>`connections unblock`: it undoes what the user did. An agent may rename a connection, so their own name is shown too.</summary>
+    public Task RequireApprovalToUnblock(string key, string session) => On(() =>
     {
-        var listed = except.Select(f => Text.Canonical(FolderPrefix + f)).ToHashSet(StringComparer.Ordinal);
-        bool Gone(string token) => token.StartsWith(FolderPrefix, StringComparison.Ordinal) && !listed.Contains(token);
+        if (S.Connections.GetValueOrDefault(key) is not { Blocked: true } c)
+            return;
+        var own = c.Alias.Length == 0 || Follows(c) ? "" : $" (own name: {c.Name})";
+        RequireApproval(ApprovalChange.Unblock(key, (c.Alias.Length == 0 ? c.Name : c.Alias) + own), session);
+    });
+
+    /// <summary>Nothing is left to ask or to allow about these changes: an unused approval must not work later.</summary>
+    internal void DropChanges(Func<string, bool> gone)
+    {
         foreach (var (sid, st) in Sessions.ToArray())
-            Sessions[sid] = st with { Permits = st.Permits.RemoveRange(st.Permits.Keys.Where(Gone)) };
-        var gone = Requests.Values.Where(r => Gone(r.Token)).ToArray();
-        foreach (var r in gone)
+            Sessions[sid] = st with { Permits = st.Permits.RemoveRange(st.Permits.Keys.Where(gone)) };
+        var ended = Requests.Values.Where(r => gone(r.Token)).ToArray();
+        foreach (var r in ended)
             Requests.Remove(r.Id);
-        if (gone.Length != 0)
+        if (ended.Length != 0)
             OnChange?.Invoke();
     }
 
@@ -139,12 +144,12 @@ public sealed partial class Engine
             "You cannot read or send in it until then. You will be told here when it is decided: do not poll or retry in a loop, and never try to approve it yourself.", denied: false);
     }
 
-    internal ApprovalRequest Request(SessionState st, string token, string? chat, string topic, string @with, string? folder = null)
+    internal ApprovalRequest Request(SessionState st, string token, string? chat, string topic, string @with, ApprovalChange? change = null)
     {
         if (Requests.Values.FirstOrDefault(r => r.SessionId == st.Info.Id && r.Token == token) is { } pending)
             return pending;
         var r = new ApprovalRequest(Guid.NewGuid().ToString(), st.Info.Id, token, st.Info.WireLabel, DisplayName(st), st.Info.Cwd,
-            chat, topic, @with, Remembers: !AgentKey(st.Info).Ephemeral, At: Clock(), st.Info.Stable, folder);
+            chat, topic, @with, Remembers: !AgentKey(st.Info).Ephemeral, At: Clock(), st.Info.Stable, change);
         Requests[r.Id] = r;
         OnChange?.Invoke();
         return r;
@@ -273,7 +278,7 @@ public sealed partial class Engine
             if (choice.Kind == ApprovalChoice.ChoiceKind.Deny)
             {
                 var subject = r.ChatId is { } denied ? $"session {denied}" : "starting that new session";
-                ChangeHeld(sid, st => st with { Denied = st.Denied.Add(r.Token), Notices = st.Notices.Add(r.Folder is null ? Doorbell.Denied(subject) : Doorbell.DeniedFolder) });
+                ChangeHeld(sid, st => st with { Denied = st.Denied.Add(r.Token), Notices = st.Notices.Add(r.Change is { } kept ? Doorbell.Denied(kept) : Doorbell.Denied(subject)) });
             }
             else
             {
@@ -287,7 +292,7 @@ public sealed partial class Engine
                         ChangeHeld(sid, st => st with { Notices = st.Notices.Add(n) });
                 }
                 else
-                    ChangeHeld(sid, st => st with { Permits = st.Permits.SetItem(r.Token, choice), Notices = st.Notices.Add(r.Folder is null ? Doorbell.ApprovedNew : Doorbell.ApprovedFolder) });
+                    ChangeHeld(sid, st => st with { Permits = st.Permits.SetItem(r.Token, choice), Notices = st.Notices.Add(r.Change is { } change ? Doorbell.Approved(change) : Doorbell.ApprovedNew) });
             }
             Deliver(sid);
         }

@@ -90,7 +90,7 @@ public sealed class PanelPictures
         var fresh = Assert.Single(dana.Model.Approvals, r => r.ChatId is null);
         Save("approval-popup", () => Approval(existing, dana.Model.Approvals.Count - 1), 468, 0);
         Save("approval-popup-new-session", () => Approval(fresh, 0), 468, 0);
-        var folder = fresh with { Folder = @"C:\Projects\Clients and partners\2026\Contracts with the northern region\Drafts\Private" };
+        var folder = fresh with { Change = ApprovalChange.Folder(@"C:\Projects\Clients and partners\2026\Contracts with the northern region\Drafts\Private") };
         Save("approval-popup-folder", () => Approval(folder, 0), 468, 0);
         Save("approval-status-popover", () => Panel(dana.Model), 400, 560);
         await dana.Model.Decide(existing, ApprovalChoice.Always);
