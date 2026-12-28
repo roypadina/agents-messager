@@ -27,6 +27,7 @@ public struct ApprovalRequest: Equatable, Sendable, Identifiable {
     public let at: Date
     public let stable: String?  // the agent's own session id (Claude Code session id, Codex thread id), when it has one: tells sessions of one folder apart
     public var change: ApprovalChange? = nil  // set: the agent wants to change this (`chatId` is nil then)
+    public var twin = false  // another running agent has the same session id: only "once" or "no" makes sense
 }
 
 /// A change to the user's own settings that needs a yes, once per change.
@@ -145,7 +146,33 @@ extension Engine {
         guard approvalOn else { return true }
         if st.allowedOnce.contains(chat) { return true }
         let key = Self.agentKey(st.info).key, now = nowMs
-        return grants.contains { $0.key == key && $0.chat == chat && ($0.until.map { $0 > now } ?? true) }
+        return grants.contains { $0.key == key && $0.chat == chat && ($0.until.map { $0 > now } ?? true) } && !hasTwin(st)
+    }
+
+    struct Running { var id: String, key: String, pid: Int?, mcp: Bool, hooked: Bool }
+
+    /// Another running agent has the same identity, which an agent's hook only claims: a saved approval counts for neither, the user is asked.
+    /// The same agent: the same process, or a helper below it (a hook started through a shell, an MCP server behind a wrapper) that has only
+    /// what the agent's own process lacks, with no other known agent in between. When it cannot tell, they are two. `parents`: nearest first.
+    static func hasTwin(_ me: Running, _ all: [Running], parents: (Int) -> [Int]) -> Bool {
+        let others = all.filter { $0.id != me.id && $0.key == me.key }
+        func helps(_ x: Running, _ y: Running) -> Bool {
+            guard let p = x.pid, let q = y.pid, q > 1, !(x.mcp && y.mcp), !(x.hooked && y.hooked) else { return false }
+            let way = parents(p)
+            guard let n = way.firstIndex(of: q) else { return false }
+            return !way[..<n].contains { r in all.contains { $0.pid == r } }
+        }
+        return others.contains { o in
+            !(o.pid != nil && o.pid == me.pid) && !helps(me, o) && !helps(o, me)
+                && (me.mcp && o.mcp || !others.contains { $0.id != o.id && helps(me, $0) && helps(o, $0) })  // several hooks may help one agent, it has one server
+        }
+    }
+
+    func hasTwin(_ st: SessionState) -> Bool {
+        func running(_ x: SessionState) -> Running { Running(id: x.info.id, key: Self.agentKey(x.info).key, pid: x.info.pid, mcp: x.mcp, hooked: x.hooked) }
+        let me = running(st)
+        guard sessions.values.contains(where: { $0.info.id != me.id && Self.agentKey($0.info).key == me.key }) else { return false }
+        return Self.hasTwin(me, sessions.values.filter { !Self.gone($0) }.map(running)) { CLISession.processChain(from: $0).map(\.pid) }
     }
 
     func allowed(_ sid: String, _ chat: String) -> Bool { sessions[sid].map { isAllowed($0, chat) } ?? false }
@@ -242,7 +269,42 @@ extension Engine {
                                 chatId: chat, topic: topic, with: with, remembers: !Self.agentKey(st.info).ephemeral, at: clock(), stable: st.info.stable, change: change)
         requests[r.id] = r
         onChange?()
+        if hasTwin(st) { watchTwins() }
         return r
+    }
+
+    /// Nothing tells the app that a process ended: while a question waits because of a twin, look again.
+    private func watchTwins() {
+        guard !watchingTwins else { return }
+        watchingTwins = true
+        var shown = approvalRequests()
+        Task {
+            while !stopped, shown.contains(where: \.twin) {
+                try? await Task.sleep(nanoseconds: 2_000_000_000)
+                dropDeadHookSessions()
+                dropAnswered()
+                let now = approvalRequests()
+                if now != shown { shown = now; onChange?() }
+            }
+            watchingTwins = false
+        }
+    }
+
+    /// Questions that a saved approval answers again: the other agent with the same session id is gone, or has its own id back.
+    func dropAnswered() {
+        var any = false
+        for r in requests.values {
+            guard let chat = r.chatId, let st = sessions[r.sessionId], isAllowed(st, chat) else { continue }
+            requests[r.id] = nil; any = true
+            tellApproved(st, chat: chat)
+            deliver(r.sessionId)
+        }
+        if any { onChange?() }
+    }
+
+    private func tellApproved(_ st: SessionState, chat: String) {
+        sessions[st.info.id]?.notices.append(Doorbell.approved(chat: chat))
+        if st.joined[chat] != nil, let n = sessionNotice(chat, lead: ": now live, settings from your user.") { sessions[st.info.id]?.notices.append(n) }  // a held join is live again (a real event: it rings even for hooks that carry settings as context): it gets the user's instructions
     }
 
     /// An agent that is live again (a new process taking over its joins, an app restart, the setting switched on) and holds joins nobody approved:
@@ -296,7 +358,7 @@ extension Engine {
     /// caller's process that session's, and give it the agent's approvals. A restarted agent passes (the old process is gone), so does a call without a pid.
     /// A host may start hooks through a shell: a process below the agent, with no other agent in between, is the agent, and the agent's own process stays on record.
     func admitted(_ i: SessionInfo, mcp: Bool) -> SessionInfo? {
-        guard approvalOn, let p = i.pid, let st = sessions[i.id], let old = st.info.pid, p != old, !Self.pidDead(old) else { return i }
+        guard approvalOn, let p = i.pid, let st = sessions[i.id], let old = st.info.pid, p != old, !Self.gone(st) else { return i }
         /// `from` runs below `to`, and none of the processes before `to` is another agent's.
         func below(_ from: Int, _ to: Int) -> Bool {
             guard to > 1 else { return false }  // everything runs below process 1
@@ -332,7 +394,13 @@ extension Engine {
         onChange?()
     }
 
-    public func approvalRequests() -> [ApprovalRequest] { requests.values.sorted { ($0.at, $0.id) < ($1.at, $1.id) } }
+    public func approvalRequests() -> [ApprovalRequest] {
+        requests.values.map { r in
+            var r = r
+            r.twin = r.change == nil && (sessions[r.sessionId].map(hasTwin) ?? false)
+            return r
+        }.sorted { ($0.at, $0.id) < ($1.at, $1.id) }
+    }
 
     /// The user's answer (the app's buttons only). The agent is told by the same push as a message doorbell.
     public func decideApproval(id: String, _ choice: ApprovalChoice) throws {
@@ -348,8 +416,7 @@ extension Engine {
             sessions[sid]?.denied.remove(r.token)
             if let chat = r.chatId {
                 apply(choice, sid, chat: chat)
-                sessions[sid]?.notices.append(Doorbell.approved(chat: chat))
-                if st.joined[chat] != nil, let n = sessionNotice(chat, lead: ": now live, settings from your user.") { sessions[sid]?.notices.append(n) }  // a held join is live again (a real event: it rings even for hooks that carry settings as context): it gets the user's instructions
+                tellApproved(st, chat: chat)
             } else {
                 sessions[sid]?.permits[r.token] = choice
                 sessions[sid]?.notices.append(r.change.map(Doorbell.approved) ?? Doorbell.approvedNew)
@@ -360,7 +427,7 @@ extension Engine {
 
     func apply(_ choice: ApprovalChoice, _ sid: String, chat: String) {
         guard let st = sessions[sid] else { return }
-        switch choice {
+        switch choice != .deny && hasTwin(st) ? .once : choice {  // saved for this id, it would not say which of the two
         case .once: sessions[sid]?.allowedOnce.insert(chat)
         case .until(let secs): addGrant(st, chat: chat, until: nowMs + Int64(secs * 1000))
         case .always: addGrant(st, chat: chat, until: nil)

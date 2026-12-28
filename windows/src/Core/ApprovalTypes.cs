@@ -21,7 +21,8 @@ public sealed record ApprovalChoice
 
 public sealed record ApprovalRequest(string Id, string SessionId, string Token, string Agent, string Name, string Cwd,
     string? ChatId, string Topic, string With, bool Remembers, DateTimeOffset At, string? Stable,
-    ApprovalChange? Change = null)  // set: the agent wants to change this (`ChatId` is null then)
+    ApprovalChange? Change = null,  // set: the agent wants to change this (`ChatId` is null then)
+    bool Twin = false)  // another running agent has the same session id: only "once" or "no" makes sense
 {
     public override string ToString() => nameof(ApprovalRequest);
 }

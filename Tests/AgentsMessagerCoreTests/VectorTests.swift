@@ -589,6 +589,41 @@ final class VectorTests: XCTestCase {
         try check("versions.json", ["peek": peeks, "constants": each(constants) { ["name": $0.0, "value": $0.1] }])
     }
 
+    // MARK: approvals.json
+
+    /// Which agents are asked again because another running agent has the same session id. `parents`: a process and those above it, nearest first.
+    func testApprovals() throws {
+        typealias Agent = (id: String, key: String, pid: Int?, has: String)  // has: m = an MCP server, h = hooks
+        let k = "claude|one", tree = [20: [10, 5, 1], 21: [10, 5, 1], 30: [20, 10, 5, 1], 40: [6, 1], 10: [5, 1]]
+        let list: [(String, [Agent])] = [
+            ("one agent", [("a", k, 10, "mh")]),
+            ("another id", [("a", k, 10, "mh"), ("b", "claude|two", 40, "mh")]),
+            ("the same id under another agent label", [("a", k, 10, "mh"), ("b", "codex|one", 40, "m")]),
+            ("two agents with one id", [("a", k, 10, "mh"), ("b", k, 40, "mh")]),
+            ("only a hook claims the id", [("a", k, 10, "mh"), ("b", k, 40, "h")]),
+            ("two servers of one process", [("a", k, 10, "m"), ("b", k, 10, "m")]),
+            ("a hook through a shell", [("a", k, 10, "m"), ("b", k, 20, "h")]),
+            ("two hooks through shells", [("a", k, 10, "m"), ("b", k, 20, "h"), ("c", k, 21, "h")]),
+            ("two hooks through shells, the agent itself is not known", [("b", k, 20, "h"), ("c", k, 21, "h")]),
+            ("a server behind a wrapper", [("a", k, 10, "h"), ("b", k, 20, "m")]),
+            ("two servers below one agent", [("a", k, 10, "h"), ("b", k, 20, "m"), ("c", k, 21, "m")]),
+            ("an agent started by the agent", [("a", k, 10, "mh"), ("b", k, 20, "mh")]),
+            ("an agent started by the agent, its server ended", [("a", k, 10, "mh"), ("b", k, 20, "h")]),
+            ("a hook below another agent below the agent", [("a", k, 10, "m"), ("b", "claude|two", 20, "mh"), ("c", k, 30, "h")]),
+            ("no process number", [("a", k, 10, "mh"), ("b", k, nil, "m")]),
+            ("two without a process number", [("a", k, nil, "m"), ("b", k, nil, "m")]),
+            ("a third one", [("a", k, 10, "m"), ("b", k, 20, "h"), ("c", k, 40, "mh")]),
+            ("process 1 is above everyone", [("a", k, 1, "m"), ("b", k, 40, "h")]),
+        ]
+        let twins = each(list) { name, agents in
+            let all = agents.map { Engine.Running(id: $0.id, key: $0.key, pid: $0.pid, mcp: $0.has.contains("m"), hooked: $0.has.contains("h")) }
+            return ["name": name, "parents": Dictionary(uniqueKeysWithValues: tree.map { ("\($0.key)", $0.value) }),
+                    "running": all.map { ["id": $0.id, "key": $0.key, "pid": opt($0.pid), "mcp": $0.mcp, "hooked": $0.hooked] as Obj },
+                    "asked": all.filter { Engine.hasTwin($0, all) { tree[$0] ?? [] } }.map(\.id)]
+        }
+        try check("approvals.json", ["twins": twins])
+    }
+
     // MARK: What the C# engine wrote
 
     /// `vectors/csharp/*.json`, written by `VectorTests.cs` with `AM_WRITE_VECTORS=1`: sealed payloads, invites and pairing codes.

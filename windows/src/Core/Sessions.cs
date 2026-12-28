@@ -124,7 +124,7 @@ public sealed partial class Engine
         var pid = (int)info.Pid.Value;
         if (sessionProcesses.TryGetValue(info.Id, out var old) && old.Pid == pid && old.StartedAt is not null)
             return;
-        sessionProcesses[info.Id] = (pid, ProcessFacts.Current.ProcessChain(pid).FirstOrDefault(p => p.Pid == pid)?.StartedAt);
+        sessionProcesses[info.Id] = (pid, ProcessFacts.StartTime(pid));
     }
 
     // A hook-only session has no disconnect event; a CLI session without a pid expires after 24 hours idle.
@@ -199,6 +199,7 @@ public sealed partial class Engine
             Sessions[i.Id] = st;
             if (!st.Joined.IsEmpty) SaveSession(i.Id);
         }
+        DropAnswered();
         RequestHeld(i.Id);
         return Sessions.TryGetValue(i.Id, out var current) && !current.Excluded;
     }
@@ -250,6 +251,7 @@ public sealed partial class Engine
             return;
         }
         DropSession(st);
+        DropAnswered();
     });
 
     private void DropSession(SessionState st)

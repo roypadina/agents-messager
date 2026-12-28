@@ -63,10 +63,11 @@ internal static class PopupCards
         var buttons = request.Change is not null ? new List<PDPopupButton> { new("Allow", () => decide(ApprovalChoice.Once), PDButtonKind.Filled) } : new()
         {
             new("Allow once", () => decide(ApprovalChoice.Once), PDButtonKind.Filled),
-            new("Allow for…", Items: [.. ApprovalText.Durations.Select(d =>
-                new PDMenuEntry(d.Label, () => decide(ApprovalChoice.Until(d.Seconds))))]),
         };
-        if (!ApprovalText.IsNew(request)) buttons.Add(new("Always allow", () => decide(ApprovalChoice.Always)));
+        if (request is { Change: null, Twin: false })
+            buttons.Add(new("Allow for…", Items: [.. ApprovalText.Durations.Select(d =>
+                new PDMenuEntry(d.Label, () => decide(ApprovalChoice.Until(d.Seconds))))]));
+        if (!ApprovalText.IsNew(request) && !request.Twin) buttons.Add(new("Always allow", () => decide(ApprovalChoice.Always)));
         buttons.Add(new("Deny", () => decide(ApprovalChoice.Deny)));
         if (request.Stable is not null) buttons.Add(new("Copy ID", copyId, Glyph: PDGlyph.Copy, Keeps: true));
         buttons.Add(new("Later", later));

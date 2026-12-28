@@ -369,6 +369,128 @@ final class ApprovalRulesTests: EngineTestCase {
         let made = await budgets(); XCTAssertEqual(made, [alice])
     }
 
+    // MARK: Two running agents with one session id
+
+    /// A process that stays until it is stopped, in place of an agent. Reaped when it ends, so its number is free again.
+    func process() throws -> Process {
+        let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/sleep"); p.arguments = ["120"]
+        try p.run()
+        addTeardownBlock { if p.isRunning { p.terminate() } }
+        return p
+    }
+
+    func same(_ id: String, _ p: Process?) -> SessionInfo {
+        SessionInfo(id: id, agent: "claude", cwd: "/tmp/agents-messager-test", pid: p.map { Int($0.processIdentifier) }, stable: "one-id")
+    }
+
+    /// Whether the agent may use the session without a new question.
+    func mayUse(_ p: Peer, _ chat: String, _ sid: String) async throws -> Bool {
+        do { _ = try await p.e.join(chat: chat, session: sid); return true } catch is ApprovalWait { return false }
+    }
+
+    /// "a" runs and has a saved approval for the chat.
+    func approved(_ p: Peer, _ chat: String, _ a: SessionInfo, _ choice: ApprovalChoice = .always) async throws {
+        await p.e.hello(a)
+        let before = try await mayUse(p, chat, a.id); XCTAssertFalse(before)
+        let q = await asked(p, a.id)
+        try await p.e.decideApproval(id: try XCTUnwrap(q.first).id, choice)
+        let after = try await mayUse(p, chat, a.id); XCTAssertTrue(after)
+    }
+
+    func testAnotherRunningAgentWithTheSameIdDoesNotGetASavedApproval() async throws {
+        for choice in [ApprovalChoice.always, .until(3600)] {
+            let (b, chat) = try await world(), one = try process(), two = try process()
+            try await approved(b, chat, same("a", one), choice)
+            await b.e.hello(same("b", two))
+            let got = try await mayUse(b, chat, "b"); XCTAssertFalse(got, "\(choice)")
+            let q = await asked(b, "b"); XCTAssertEqual(q.map(\.twin), [true], "the pop-up says why")
+            // Nobody can say which of the two is the one the user allowed: the first is asked again too.
+            let first = try await mayUse(b, chat, "a"); XCTAssertFalse(first)
+            // Whatever the user picks now holds for this agent only, and only while it runs.
+            try await b.e.decideApproval(id: try XCTUnwrap(q.first).id, .always)
+            let now = try await mayUse(b, chat, "b"), other = try await mayUse(b, chat, "a"), saved = await b.e.savedApprovals()
+            XCTAssertTrue(now); XCTAssertFalse(other); XCTAssertEqual(saved.count, 1, "the saved approval stays saved")
+            // Only one is left: the saved approval works again, and the question goes away by itself.
+            two.terminate(); two.waitUntilExit()
+            await eventually("the question is gone", timeout: 10) { await self.asked(b, "a").isEmpty }
+            let again = try await mayUse(b, chat, "a"); XCTAssertTrue(again)
+            await b.e.stop()
+        }
+    }
+
+    /// What normal use looks like: never "another running agent".
+    func testOneAgentInNormalUseIsNotAskedAgain() async throws {
+        func check(_ what: String, _ use: (Peer, String, Process) async throws -> String) async throws {
+            let (b, chat) = try await world(), one = try process()
+            try await approved(b, chat, same("a", one))
+            let sid = try await use(b, chat, one), may = try await mayUse(b, chat, sid)
+            XCTAssertTrue(may, what)
+            let q = await b.e.approvalRequests(); XCTAssertEqual(q.filter(\.twin), [], what)
+            await b.e.stop()
+        }
+        func end(_ p: Process) { p.terminate(); p.waitUntilExit() }
+        try await check("resumed, or moved to another account: a new process, the old one is gone") { b, _, one in
+            end(one); await b.e.disconnect("a"); await b.e.hello(self.same("new", try self.process())); return "new"
+        }
+        try await check("crashed: nothing told the app") { b, _, one in
+            end(one); await b.e.hello(self.same("new", try self.process())); return "new"
+        }
+        try await check("/clear and back: another id in the same process") { b, _, one in
+            var i = self.same("a", one); i.stable = "after-clear"
+            _ = await b.e.hookStop(i)
+            _ = await b.e.hookStop(self.same("a", one)); return "a"
+        }
+        try await check("a second MCP server of the same agent") { b, _, one in await b.e.hello(self.same("mcp-2", one)); return "mcp-2" }
+        try await check("the MCP server connects again") { b, _, one in await b.e.disconnect("a"); await b.e.hello(self.same("a", one)); return "a" }
+        // An app restart, and an agent resumed while the app was closed.
+        for resumed in [false, true] {
+            let (b, chat) = try await world(), one = try process()
+            try await approved(b, chat, same("a", one))
+            await b.e.stop()
+            if resumed { end(one) }
+            let c = try await peer("Bob", home: b.home)
+            await c.e.hello(resumed ? same("new", try process()) : same("a", one))
+            let may = try await mayUse(c, chat, resumed ? "new" : "a"); XCTAssertTrue(may, "app restart, resumed \(resumed)")
+        }
+    }
+
+    /// The host starts hooks through a shell, or the MCP server behind a wrapper: other processes, the same agent.
+    func testHelpersBelowAnAgentAreTheAgent() async throws {
+        let mine = Int(getpid())
+        func me(_ id: String) -> SessionInfo { var i = same(id, nil); i.pid = mine; return i }
+        for hooksBelow in [true, false] {
+            let (b, chat) = try await world(), below = try process(), second = try process()
+            if hooksBelow {
+                try await approved(b, chat, me("a"))
+                for (sid, p) in [("hook-1", below), ("hook-2", second)] { _ = await b.e.hookStop(same(sid, p)) }
+            } else {
+                try await approved(b, chat, same("a", below))
+                _ = await b.e.hookStop(me("hooks"))
+            }
+            let may = try await mayUse(b, chat, "a"); XCTAssertTrue(may, "hooks below \(hooksBelow)")
+            // An agent that this agent started has a server of its own: another agent. So is one whose process nobody knows.
+            let child = try process()
+            await b.e.hello(same("child", child)); await b.e.hello(same("unknown", nil))
+            for sid in ["child", "unknown"] { let c = try await mayUse(b, chat, sid); XCTAssertFalse(c, sid) }
+            await b.e.stop()
+        }
+    }
+
+    /// A process number is used again, most of all after a restart of the computer: that program is not the agent.
+    func testAReusedProcessNumberIsNotTheAgent() async throws {
+        let (b, chat) = try await world(), one = try process()
+        try await approved(b, chat, same("a", one))
+        await b.e.stop()
+        // As if the app had last run before that process started.
+        try FileManager.default.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -3600)], ofItemAtPath: b.home.url.appendingPathComponent("log.jsonl").path)
+        let c = try await peer("Bob", home: b.home)
+        await c.e.hello(same("new", try process()))
+        let may = try await mayUse(c, chat, "new"); XCTAssertTrue(may)
+        var st = SessionState(info: same("x", one), excluded: false)
+        st.started = Engine.process(st.info.pid)?.started; XCTAssertFalse(Engine.gone(st))
+        st.started = st.started?.addingTimeInterval(-60); XCTAssertTrue(Engine.gone(st))
+    }
+
     // MARK: Damaged file, queued instructions, names
 
     func testADamagedApprovalFileKeepsApprovalsOnAndIsSetAside() async throws {

@@ -63,6 +63,7 @@ public sealed class ApprovalTests : World
         Assert.Equal("This agent has no session id of its own: allowed only while it runs.", ApprovalText.Lasts(r with { Remembers = false }));
         Assert.Equal("invoices-agent wants to start a session", ApprovalText.Headline(r with { ChatId = null }));
         Assert.Equal("Allow once covers this one new session.", ApprovalText.Lasts(r with { ChatId = null }));
+        Assert.Equal("Another running agent has the same session ID, so saved approvals do not count now. They count again when only one of the two runs.", ApprovalText.Lasts(r with { Twin = true }));
         var folder = r with { ChatId = null, Change = ApprovalChange.Folder(UserFolder("Private")) };
         Assert.Equal("invoices-agent wants to take a folder off your excluded list", ApprovalText.Headline(folder));
         Assert.Equal(Path.Combine("~", "Private"), ApprovalText.Title(folder));

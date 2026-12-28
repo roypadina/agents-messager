@@ -64,6 +64,7 @@ public actor Engine {
     var scrub = Set<String>()  // unfinished posts of cleared chats: their log lines go as soon as they are finished
     var sessions: [String: SessionState] = [:]
     var approvalOn = false  // Approvals.swift: the user approves every agent's access to a session; set by the app, never by an agent
+    var watchingTwins = false
     var approvalsDamaged = false  // `approvals.json` could not be read: approvals are on, nobody is approved
     var grants: [ApprovalGrant] = []  // timed and "always" approvals; `approvals.json`
     var requests: [String: ApprovalRequest] = [:]  // waiting for the user; memory only
@@ -138,6 +139,7 @@ public actor Engine {
     /// Replays the log, then connects. Call once.
     public func start() {
         chmod(home.url.path, 0o700)  // an older, wider data folder is tightened too
+        let lastWrote = (try? FileManager.default.attributesOfItem(atPath: log.url.path)[.modificationDate]) as? Date ?? .distantFuture
         // a crashed rewrite leaves `.log.jsonl.<uuid>.tmp`: it can hold message text
         if let names = try? FileManager.default.contentsOfDirectory(atPath: home.url.path) {
             for n in names where n.hasPrefix(".log.jsonl.") && n.hasSuffix(".tmp") { try? FileManager.default.removeItem(at: home.url.appendingPathComponent(n)) }
@@ -156,7 +158,7 @@ public actor Engine {
         lastPostAt = s.outbox.values.map(\.at).max() ?? 0
         for c in s.chats.values { stamps[c.info.id] = c.messages.map(\.ts) }
         scrubGone()
-        restoreSessions()
+        restoreSessions(lastWrote: lastWrote)
         transport.onConnectionChange = { [weak self] up in
             if up { Task { await self?.retryNow() } }
         }

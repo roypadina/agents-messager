@@ -120,6 +120,7 @@ struct SessionState {
     var excluded: Bool
     var name: String?  // display name: from SessionInfo.name when first seen, then settable (`setSessionName`); local only
     var lastSeen = Date.distantPast  // any tool / hook / cli call
+    var started: Date?  // when its process started: the number alone can belong to another program later
     var mcp = false  // has (had) an MCP connection; hook-only sessions are dropped when their pid is gone
     var wakeFails = 0, wakeScheduled = false
     var left = Set<String>()  // chats this session left on purpose: read/send refuse until it joins again
@@ -200,12 +201,29 @@ extension Engine {
         return kill(pid_t(p), 0) == -1 && errno == ESRCH
     }
 
+    /// When the process with this number started, and whether it only waits to be reaped. nil: there is none.
+    static func process(_ pid: Int?) -> (started: Date, ended: Bool)? {
+        guard let p = pid.flatMap(Int32.init(exactly:)), p > 0 else { return nil }
+        var mib: [Int32] = [CTL_KERN, KERN_PROC, KERN_PROC_PID, p]
+        var info = kinfo_proc(), size = MemoryLayout<kinfo_proc>.stride
+        guard sysctl(&mib, 4, &info, &size, nil, 0) == 0, size > 0 else { return nil }
+        let t = info.kp_proc.p_starttime
+        return (Date(timeIntervalSince1970: Double(t.tv_sec) + Double(t.tv_usec) / 1e6), Int32(info.kp_proc.p_stat) == SZOMB)
+    }
+
+    /// The agent's process ended, or its number belongs to another program now.
+    static func gone(_ st: SessionState) -> Bool {
+        if pidDead(st.info.pid) { return true }
+        guard let now = process(st.info.pid) else { return false }
+        return now.ended || st.started.map { $0 != now.started } ?? false
+    }
+
     /// A hook-only session (no MCP connection ever) has no disconnect event; its dead pid is the only sign it is gone.
     /// A CLI session without a pid (explicit id) is dropped after 24 h idle.
     func dropDeadHookSessions(except keep: String? = nil) {
         let now = clock()
         for (id, st) in sessions where id != keep && !st.mcp {
-            if Self.pidDead(st.info.pid) || (st.isTransient && st.info.pid == nil && st.hookWaiter == nil && st.readWaiters.isEmpty && now.timeIntervalSince(st.lastSeen) > 86_400) {
+            if Self.gone(st) || (st.isTransient && st.info.pid == nil && st.hookWaiter == nil && st.readWaiters.isEmpty && now.timeIntervalSince(st.lastSeen) > 86_400) {
                 sessions[id] = nil; release(st); forget(id)
                 if !st.joined.isEmpty { onChange?(); keepDormant(st) }  // the process is gone: a dormant wake adapter can still reach its host
             }
@@ -220,10 +238,12 @@ extension Engine {
 
     @discardableResult
     func upsert(_ i: SessionInfo, mcp: Bool = false, hooked: Bool = false) -> Bool {
-        dropDeadHookSessions(except: i.id)
+        let reused = sessions[i.id].map { $0.info.pid == i.pid && Self.gone($0) } ?? false  // a new agent that got the number of an old one
+        dropDeadHookSessions(except: reused ? nil : i.id)
         if var st = sessions[i.id] {
             st.info.cwd = i.cwd
             st.info.pid = i.pid ?? st.info.pid
+            st.started = Self.process(st.info.pid)?.started
             st.info.name = i.name ?? st.info.name
             st.info.title = i.title ?? st.info.title  // a /rename shows up at the next hook
             st.name = st.name ?? i.name
@@ -239,6 +259,7 @@ extension Engine {
             if learned { saveSession(i.id) }
         } else {
             var st = SessionState(info: i, excluded: isExcluded(i.cwd))
+            st.started = Self.process(i.pid)?.started
             st.mcp = mcp
             st.hooked = hooked
             st.name = i.name
@@ -253,6 +274,7 @@ extension Engine {
             sessions[i.id] = st
             if !st.joined.isEmpty { saveSession(i.id) }
         }
+        dropAnswered()
         requestHeld(i.id)
         return sessions[i.id]?.excluded == false
     }
@@ -289,7 +311,7 @@ extension Engine {
 
     public func disconnect(_ sid: String) {
         guard !stopped, let st = sessions[sid] else { return }  // stopping: keep everything, the sockets close and the next start restores it
-        if st.hooked, st.info.pid != nil, !Self.pidDead(st.info.pid) {
+        if st.hooked, st.info.pid != nil, !Self.gone(st) {
             // only the MCP connection closed (a reconnect, a plugin reload): the agent process and its hooks live on, keep the joins.
             // The dead-pid sweep removes the session once the process is gone.
             for w in st.readWaiters.values { w.cont.resume(returning: []) }
@@ -303,6 +325,7 @@ extension Engine {
         forget(sid)
         if !st.joined.isEmpty { onChange?() }
         keepDormant(st)
+        dropAnswered()
     }
 
     /// The dormant record a connecting session takes over: the one with its stable id, else one behind its wake spec
@@ -342,7 +365,8 @@ extension Engine {
 
     /// Called by `start()`: sessions and dormant joins come back with their read cursors (rung = read: a doorbell may repeat, a message never
     /// shows as new twice). A session whose process died and that has a dormant wake spec goes the dormant way; other dead ones are swept.
-    func restoreSessions() {
+    /// `lastWrote`: when the app last wrote its log. A process that started later is not the agent we knew.
+    func restoreSessions(lastWrote: Date) {
         for r in s.sess.values {
             var st = SessionState(info: r.info, excluded: isExcluded(r.info.cwd))
             st.name = r.info.name
@@ -350,7 +374,8 @@ extension Engine {
             st.lastSeen = clock()
             for (c, q) in r.joined where s.chats[c] != nil { st.joined[c] = Joined(readSeq: q, rungSeq: q) }
             guard !st.joined.isEmpty, r.info.pid != nil || st.isTransient else { forget(r.info.id); continue }  // nothing could ever sweep it
-            if Self.pidDead(r.info.pid) { forget(r.info.id); keepDormant(st) } else { sessions[r.info.id] = st }
+            st.started = Self.process(r.info.pid)?.started
+            if Self.gone(st) || st.started.map({ $0 > lastWrote }) ?? false { forget(r.info.id); keepDormant(st) } else { sessions[r.info.id] = st }
         }
         for d in s.dorm.values {
             let j = d.joined.filter { s.chats[$0.key] != nil }.mapValues { Joined(readSeq: $0, rungSeq: $0) }

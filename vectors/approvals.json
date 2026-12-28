@@ -1,0 +1,901 @@
+{
+  "twins" : [
+    {
+      "asked" : [
+
+      ],
+      "name" : "one agent",
+      "parents" : {
+        "10" : [
+          5,
+          1
+        ],
+        "20" : [
+          10,
+          5,
+          1
+        ],
+        "21" : [
+          10,
+          5,
+          1
+        ],
+        "30" : [
+          20,
+          10,
+          5,
+          1
+        ],
+        "40" : [
+          6,
+          1
+        ]
+      },
+      "running" : [
+        {
+          "hooked" : true,
+          "id" : "a",
+          "key" : "claude|one",
+          "mcp" : true,
+          "pid" : 10
+        }
+      ]
+    },
+    {
+      "asked" : [
+
+      ],
+      "name" : "another id",
+      "parents" : {
+        "10" : [
+          5,
+          1
+        ],
+        "20" : [
+          10,
+          5,
+          1
+        ],
+        "21" : [
+          10,
+          5,
+          1
+        ],
+        "30" : [
+          20,
+          10,
+          5,
+          1
+        ],
+        "40" : [
+          6,
+          1
+        ]
+      },
+      "running" : [
+        {
+          "hooked" : true,
+          "id" : "a",
+          "key" : "claude|one",
+          "mcp" : true,
+          "pid" : 10
+        },
+        {
+          "hooked" : true,
+          "id" : "b",
+          "key" : "claude|two",
+          "mcp" : true,
+          "pid" : 40
+        }
+      ]
+    },
+    {
+      "asked" : [
+
+      ],
+      "name" : "the same id under another agent label",
+      "parents" : {
+        "10" : [
+          5,
+          1
+        ],
+        "20" : [
+          10,
+          5,
+          1
+        ],
+        "21" : [
+          10,
+          5,
+          1
+        ],
+        "30" : [
+          20,
+          10,
+          5,
+          1
+        ],
+        "40" : [
+          6,
+          1
+        ]
+      },
+      "running" : [
+        {
+          "hooked" : true,
+          "id" : "a",
+          "key" : "claude|one",
+          "mcp" : true,
+          "pid" : 10
+        },
+        {
+          "hooked" : false,
+          "id" : "b",
+          "key" : "codex|one",
+          "mcp" : true,
+          "pid" : 40
+        }
+      ]
+    },
+    {
+      "asked" : [
+        "a",
+        "b"
+      ],
+      "name" : "two agents with one id",
+      "parents" : {
+        "10" : [
+          5,
+          1
+        ],
+        "20" : [
+          10,
+          5,
+          1
+        ],
+        "21" : [
+          10,
+          5,
+          1
+        ],
+        "30" : [
+          20,
+          10,
+          5,
+          1
+        ],
+        "40" : [
+          6,
+          1
+        ]
+      },
+      "running" : [
+        {
+          "hooked" : true,
+          "id" : "a",
+          "key" : "claude|one",
+          "mcp" : true,
+          "pid" : 10
+        },
+        {
+          "hooked" : true,
+          "id" : "b",
+          "key" : "claude|one",
+          "mcp" : true,
+          "pid" : 40
+        }
+      ]
+    },
+    {
+      "asked" : [
+        "a",
+        "b"
+      ],
+      "name" : "only a hook claims the id",
+      "parents" : {
+        "10" : [
+          5,
+          1
+        ],
+        "20" : [
+          10,
+          5,
+          1
+        ],
+        "21" : [
+          10,
+          5,
+          1
+        ],
+        "30" : [
+          20,
+          10,
+          5,
+          1
+        ],
+        "40" : [
+          6,
+          1
+        ]
+      },
+      "running" : [
+        {
+          "hooked" : true,
+          "id" : "a",
+          "key" : "claude|one",
+          "mcp" : true,
+          "pid" : 10
+        },
+        {
+          "hooked" : true,
+          "id" : "b",
+          "key" : "claude|one",
+          "mcp" : false,
+          "pid" : 40
+        }
+      ]
+    },
+    {
+      "asked" : [
+
+      ],
+      "name" : "two servers of one process",
+      "parents" : {
+        "10" : [
+          5,
+          1
+        ],
+        "20" : [
+          10,
+          5,
+          1
+        ],
+        "21" : [
+          10,
+          5,
+          1
+        ],
+        "30" : [
+          20,
+          10,
+          5,
+          1
+        ],
+        "40" : [
+          6,
+          1
+        ]
+      },
+      "running" : [
+        {
+          "hooked" : false,
+          "id" : "a",
+          "key" : "claude|one",
+          "mcp" : true,
+          "pid" : 10
+        },
+        {
+          "hooked" : false,
+          "id" : "b",
+          "key" : "claude|one",
+          "mcp" : true,
+          "pid" : 10
+        }
+      ]
+    },
+    {
+      "asked" : [
+
+      ],
+      "name" : "a hook through a shell",
+      "parents" : {
+        "10" : [
+          5,
+          1
+        ],
+        "20" : [
+          10,
+          5,
+          1
+        ],
+        "21" : [
+          10,
+          5,
+          1
+        ],
+        "30" : [
+          20,
+          10,
+          5,
+          1
+        ],
+        "40" : [
+          6,
+          1
+        ]
+      },
+      "running" : [
+        {
+          "hooked" : false,
+          "id" : "a",
+          "key" : "claude|one",
+          "mcp" : true,
+          "pid" : 10
+        },
+        {
+          "hooked" : true,
+          "id" : "b",
+          "key" : "claude|one",
+          "mcp" : false,
+          "pid" : 20
+        }
+      ]
+    },
+    {
+      "asked" : [
+
+      ],
+      "name" : "two hooks through shells",
+      "parents" : {
+        "10" : [
+          5,
+          1
+        ],
+        "20" : [
+          10,
+          5,
+          1
+        ],
+        "21" : [
+          10,
+          5,
+          1
+        ],
+        "30" : [
+          20,
+          10,
+          5,
+          1
+        ],
+        "40" : [
+          6,
+          1
+        ]
+      },
+      "running" : [
+        {
+          "hooked" : false,
+          "id" : "a",
+          "key" : "claude|one",
+          "mcp" : true,
+          "pid" : 10
+        },
+        {
+          "hooked" : true,
+          "id" : "b",
+          "key" : "claude|one",
+          "mcp" : false,
+          "pid" : 20
+        },
+        {
+          "hooked" : true,
+          "id" : "c",
+          "key" : "claude|one",
+          "mcp" : false,
+          "pid" : 21
+        }
+      ]
+    },
+    {
+      "asked" : [
+        "b",
+        "c"
+      ],
+      "name" : "two hooks through shells, the agent itself is not known",
+      "parents" : {
+        "10" : [
+          5,
+          1
+        ],
+        "20" : [
+          10,
+          5,
+          1
+        ],
+        "21" : [
+          10,
+          5,
+          1
+        ],
+        "30" : [
+          20,
+          10,
+          5,
+          1
+        ],
+        "40" : [
+          6,
+          1
+        ]
+      },
+      "running" : [
+        {
+          "hooked" : true,
+          "id" : "b",
+          "key" : "claude|one",
+          "mcp" : false,
+          "pid" : 20
+        },
+        {
+          "hooked" : true,
+          "id" : "c",
+          "key" : "claude|one",
+          "mcp" : false,
+          "pid" : 21
+        }
+      ]
+    },
+    {
+      "asked" : [
+
+      ],
+      "name" : "a server behind a wrapper",
+      "parents" : {
+        "10" : [
+          5,
+          1
+        ],
+        "20" : [
+          10,
+          5,
+          1
+        ],
+        "21" : [
+          10,
+          5,
+          1
+        ],
+        "30" : [
+          20,
+          10,
+          5,
+          1
+        ],
+        "40" : [
+          6,
+          1
+        ]
+      },
+      "running" : [
+        {
+          "hooked" : true,
+          "id" : "a",
+          "key" : "claude|one",
+          "mcp" : false,
+          "pid" : 10
+        },
+        {
+          "hooked" : false,
+          "id" : "b",
+          "key" : "claude|one",
+          "mcp" : true,
+          "pid" : 20
+        }
+      ]
+    },
+    {
+      "asked" : [
+        "b",
+        "c"
+      ],
+      "name" : "two servers below one agent",
+      "parents" : {
+        "10" : [
+          5,
+          1
+        ],
+        "20" : [
+          10,
+          5,
+          1
+        ],
+        "21" : [
+          10,
+          5,
+          1
+        ],
+        "30" : [
+          20,
+          10,
+          5,
+          1
+        ],
+        "40" : [
+          6,
+          1
+        ]
+      },
+      "running" : [
+        {
+          "hooked" : true,
+          "id" : "a",
+          "key" : "claude|one",
+          "mcp" : false,
+          "pid" : 10
+        },
+        {
+          "hooked" : false,
+          "id" : "b",
+          "key" : "claude|one",
+          "mcp" : true,
+          "pid" : 20
+        },
+        {
+          "hooked" : false,
+          "id" : "c",
+          "key" : "claude|one",
+          "mcp" : true,
+          "pid" : 21
+        }
+      ]
+    },
+    {
+      "asked" : [
+        "a",
+        "b"
+      ],
+      "name" : "an agent started by the agent",
+      "parents" : {
+        "10" : [
+          5,
+          1
+        ],
+        "20" : [
+          10,
+          5,
+          1
+        ],
+        "21" : [
+          10,
+          5,
+          1
+        ],
+        "30" : [
+          20,
+          10,
+          5,
+          1
+        ],
+        "40" : [
+          6,
+          1
+        ]
+      },
+      "running" : [
+        {
+          "hooked" : true,
+          "id" : "a",
+          "key" : "claude|one",
+          "mcp" : true,
+          "pid" : 10
+        },
+        {
+          "hooked" : true,
+          "id" : "b",
+          "key" : "claude|one",
+          "mcp" : true,
+          "pid" : 20
+        }
+      ]
+    },
+    {
+      "asked" : [
+        "a",
+        "b"
+      ],
+      "name" : "an agent started by the agent, its server ended",
+      "parents" : {
+        "10" : [
+          5,
+          1
+        ],
+        "20" : [
+          10,
+          5,
+          1
+        ],
+        "21" : [
+          10,
+          5,
+          1
+        ],
+        "30" : [
+          20,
+          10,
+          5,
+          1
+        ],
+        "40" : [
+          6,
+          1
+        ]
+      },
+      "running" : [
+        {
+          "hooked" : true,
+          "id" : "a",
+          "key" : "claude|one",
+          "mcp" : true,
+          "pid" : 10
+        },
+        {
+          "hooked" : true,
+          "id" : "b",
+          "key" : "claude|one",
+          "mcp" : false,
+          "pid" : 20
+        }
+      ]
+    },
+    {
+      "asked" : [
+        "a",
+        "c"
+      ],
+      "name" : "a hook below another agent below the agent",
+      "parents" : {
+        "10" : [
+          5,
+          1
+        ],
+        "20" : [
+          10,
+          5,
+          1
+        ],
+        "21" : [
+          10,
+          5,
+          1
+        ],
+        "30" : [
+          20,
+          10,
+          5,
+          1
+        ],
+        "40" : [
+          6,
+          1
+        ]
+      },
+      "running" : [
+        {
+          "hooked" : false,
+          "id" : "a",
+          "key" : "claude|one",
+          "mcp" : true,
+          "pid" : 10
+        },
+        {
+          "hooked" : true,
+          "id" : "b",
+          "key" : "claude|two",
+          "mcp" : true,
+          "pid" : 20
+        },
+        {
+          "hooked" : true,
+          "id" : "c",
+          "key" : "claude|one",
+          "mcp" : false,
+          "pid" : 30
+        }
+      ]
+    },
+    {
+      "asked" : [
+        "a",
+        "b"
+      ],
+      "name" : "no process number",
+      "parents" : {
+        "10" : [
+          5,
+          1
+        ],
+        "20" : [
+          10,
+          5,
+          1
+        ],
+        "21" : [
+          10,
+          5,
+          1
+        ],
+        "30" : [
+          20,
+          10,
+          5,
+          1
+        ],
+        "40" : [
+          6,
+          1
+        ]
+      },
+      "running" : [
+        {
+          "hooked" : true,
+          "id" : "a",
+          "key" : "claude|one",
+          "mcp" : true,
+          "pid" : 10
+        },
+        {
+          "hooked" : false,
+          "id" : "b",
+          "key" : "claude|one",
+          "mcp" : true,
+          "pid" : null
+        }
+      ]
+    },
+    {
+      "asked" : [
+        "a",
+        "b"
+      ],
+      "name" : "two without a process number",
+      "parents" : {
+        "10" : [
+          5,
+          1
+        ],
+        "20" : [
+          10,
+          5,
+          1
+        ],
+        "21" : [
+          10,
+          5,
+          1
+        ],
+        "30" : [
+          20,
+          10,
+          5,
+          1
+        ],
+        "40" : [
+          6,
+          1
+        ]
+      },
+      "running" : [
+        {
+          "hooked" : false,
+          "id" : "a",
+          "key" : "claude|one",
+          "mcp" : true,
+          "pid" : null
+        },
+        {
+          "hooked" : false,
+          "id" : "b",
+          "key" : "claude|one",
+          "mcp" : true,
+          "pid" : null
+        }
+      ]
+    },
+    {
+      "asked" : [
+        "a",
+        "b",
+        "c"
+      ],
+      "name" : "a third one",
+      "parents" : {
+        "10" : [
+          5,
+          1
+        ],
+        "20" : [
+          10,
+          5,
+          1
+        ],
+        "21" : [
+          10,
+          5,
+          1
+        ],
+        "30" : [
+          20,
+          10,
+          5,
+          1
+        ],
+        "40" : [
+          6,
+          1
+        ]
+      },
+      "running" : [
+        {
+          "hooked" : false,
+          "id" : "a",
+          "key" : "claude|one",
+          "mcp" : true,
+          "pid" : 10
+        },
+        {
+          "hooked" : true,
+          "id" : "b",
+          "key" : "claude|one",
+          "mcp" : false,
+          "pid" : 20
+        },
+        {
+          "hooked" : true,
+          "id" : "c",
+          "key" : "claude|one",
+          "mcp" : true,
+          "pid" : 40
+        }
+      ]
+    },
+    {
+      "asked" : [
+        "a",
+        "b"
+      ],
+      "name" : "process 1 is above everyone",
+      "parents" : {
+        "10" : [
+          5,
+          1
+        ],
+        "20" : [
+          10,
+          5,
+          1
+        ],
+        "21" : [
+          10,
+          5,
+          1
+        ],
+        "30" : [
+          20,
+          10,
+          5,
+          1
+        ],
+        "40" : [
+          6,
+          1
+        ]
+      },
+      "running" : [
+        {
+          "hooked" : false,
+          "id" : "a",
+          "key" : "claude|one",
+          "mcp" : true,
+          "pid" : 1
+        },
+        {
+          "hooked" : true,
+          "id" : "b",
+          "key" : "claude|one",
+          "mcp" : false,
+          "pid" : 40
+        }
+      ]
+    }
+  ]
+}

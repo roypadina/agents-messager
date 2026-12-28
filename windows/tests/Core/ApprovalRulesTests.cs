@@ -245,6 +245,178 @@ public sealed class ApprovalRulesTests : EngineTestCase
         Assert.Equal(0, (await Set("Rob")).Exit);  // approvals off: as before
     }
 
+    // MARK: Two running agents with one session id
+
+    private SessionInfo Same(string id, System.Diagnostics.Process? p) => new() { Id = id, Agent = "claude", Cwd = Session.Cwd, Pid = p?.Id, Stable = "one-id" };
+
+    /// <summary>Whether the agent may use the session without a new question.</summary>
+    private static async Task<bool> MayUse(Peer p, string chat, string sid)
+    {
+        try { await p.E.Join(chat, sid); return true; }
+        catch (ApprovalWait) { return false; }
+    }
+
+    /// <summary>The agent runs and has a saved approval for the chat.</summary>
+    private static async Task Approved(Peer p, string chat, SessionInfo a, ApprovalChoice choice)
+    {
+        await p.E.Hello(a);
+        Assert.False(await MayUse(p, chat, a.Id));
+        await p.E.DecideApproval((await Asked(p, a.Id)).Single().Id, choice);
+        Assert.True(await MayUse(p, chat, a.Id));
+    }
+
+    [Fact] public async Task AnotherRunningAgentWithTheSameIdDoesNotGetASavedApproval()
+    {
+        foreach (var choice in new[] { ApprovalChoice.Always, ApprovalChoice.Until(3600) })
+        {
+            var (b, chat) = await World();
+            using var one = Below();
+            using var two = Below();
+            try
+            {
+                await Approved(b, chat, Same("a", one), choice);
+                await b.E.Hello(Same("b", two));
+                Assert.False(await MayUse(b, chat, "b"), choice.Kind.ToString());
+                var q = (await Asked(b, "b")).Single();
+                Assert.True(q.Twin);  // the pop-up says why
+                // Nobody can say which of the two is the one the user allowed: the first is asked again too.
+                Assert.False(await MayUse(b, chat, "a"));
+                // Whatever the user picks now holds for this agent only, and only while it runs.
+                await b.E.DecideApproval(q.Id, ApprovalChoice.Always);
+                Assert.True(await MayUse(b, chat, "b"));
+                Assert.False(await MayUse(b, chat, "a"));
+                Assert.Single(await b.E.SavedApprovals());  // the saved approval stays saved
+                // Only one is left: the saved approval works again, and the question goes away by itself.
+                End(two);
+                await Eventually("the question is gone", async () => (await Asked(b, "a")).Length == 0, timeout: 10);
+                Assert.True(await MayUse(b, chat, "a"));
+            }
+            finally { End(one); End(two); }
+        }
+    }
+
+    private static void End(System.Diagnostics.Process p)
+    {
+        if (!p.HasExited)
+            p.Kill();
+        p.WaitForExit();
+    }
+
+    /// <summary>What normal use looks like: never "another running agent".</summary>
+    [Fact] public async Task OneAgentInNormalUseIsNotAskedAgain()
+    {
+        var started = new List<System.Diagnostics.Process>();
+        System.Diagnostics.Process Start() { var p = Below(); started.Add(p); return p; }
+        async Task Check(string what, Func<Peer, System.Diagnostics.Process, Task<string>> use)
+        {
+            var (b, chat) = await World();
+            var one = Start();
+            await Approved(b, chat, Same("a", one), ApprovalChoice.Always);
+            var sid = await use(b, one);
+            Assert.True(await MayUse(b, chat, sid), what);
+            Assert.DoesNotContain(await b.E.ApprovalRequests(), r => r.Twin);
+        }
+        try
+        {
+            await Check("resumed, or moved to another account: a new process, the old one is gone", async (b, one) =>
+            {
+                End(one);
+                await b.E.Disconnect("a");
+                await b.E.Hello(Same("new", Start()));
+                return "new";
+            });
+            await Check("crashed: nothing told the app", async (b, one) =>
+            {
+                End(one);
+                await b.E.Hello(Same("new", Start()));
+                return "new";
+            });
+            await Check("/clear and back: another id in the same process", async (b, one) =>
+            {
+                await b.E.HookStop(Same("a", one) with { Stable = "after-clear" });
+                await b.E.HookStop(Same("a", one));
+                return "a";
+            });
+            await Check("a second MCP server of the same agent", async (b, one) =>
+            {
+                await b.E.Hello(Same("mcp-2", one));
+                return "mcp-2";
+            });
+            await Check("the MCP server connects again", async (b, one) =>
+            {
+                await b.E.Disconnect("a");
+                await b.E.Hello(Same("a", one));
+                return "a";
+            });
+            // An app restart, and an agent resumed while the app was closed.
+            foreach (var resumed in new[] { false, true })
+            {
+                var (b, chat) = await World();
+                var one = Start();
+                await Approved(b, chat, Same("a", one), ApprovalChoice.Always);
+                await b.E.Stop();
+                if (resumed)
+                    End(one);
+                var c = await Peer("Bob", home: b.Home);
+                await c.E.Hello(resumed ? Same("new", Start()) : Same("a", one));
+                Assert.True(await MayUse(c, chat, resumed ? "new" : "a"), $"app restart, resumed {resumed}");
+            }
+        }
+        finally { started.ForEach(End); }
+    }
+
+    /// <summary>The host starts hooks through a shell, or the MCP server behind a wrapper: other processes, the same agent.</summary>
+    [Fact] public async Task HelpersBelowAnAgentAreTheAgent()
+    {
+        SessionInfo Me(string id) => Same(id, null) with { Pid = Environment.ProcessId };
+        foreach (var hooksBelow in new[] { true, false })
+        {
+            var (b, chat) = await World();
+            System.Diagnostics.Process below = Below(), second = Below(), child = Below();
+            try
+            {
+                if (hooksBelow)
+                {
+                    await Approved(b, chat, Me("a"), ApprovalChoice.Always);
+                    await b.E.HookStop(Same("hook-1", below));
+                    await b.E.HookStop(Same("hook-2", second));
+                }
+                else
+                {
+                    await Approved(b, chat, Same("a", below), ApprovalChoice.Always);
+                    await b.E.HookStop(Me("hooks"));
+                }
+                Assert.True(await MayUse(b, chat, "a"), $"hooks below {hooksBelow}");
+                // An agent that this agent started has a server of its own: another agent. So is one whose process nobody knows.
+                await b.E.Hello(Same("child", child));
+                await b.E.Hello(Same("unknown", null));
+                Assert.False(await MayUse(b, chat, "child"));
+                Assert.False(await MayUse(b, chat, "unknown"));
+            }
+            finally { End(below); End(second); End(child); }
+        }
+    }
+
+    /// <summary>A process number is used again, most of all after a restart of the computer: that program is not the agent.</summary>
+    [Fact] public async Task AReusedProcessNumberIsNotTheAgent()
+    {
+        if (!OperatingSystem.IsWindows())
+            Assert.Skip("the app keeps start times on Windows only");
+        var (b, chat) = await World();
+        System.Diagnostics.Process one = Below(), two = Below();
+        try
+        {
+            await Approved(b, chat, Same("a", one), ApprovalChoice.Always);
+            await b.E.Stop();
+            // As if the app had last run before that process started.
+            File.SetLastWriteTimeUtc(Path.Combine(b.Home.Path, "log.jsonl"), DateTime.UtcNow.AddHours(-1));
+            var c = await Peer("Bob", home: b.Home);
+            await c.E.Hello(Same("new", two));
+            Assert.True(await MayUse(c, chat, "new"));
+        }
+        finally { End(one); End(two); }
+    }
+
     /// <summary>Any agent may rename a connection: a yes or a no is for the person the user saw, not for whoever has that name later.</summary>
     [Fact] public async Task AnApprovalStaysWithThePersonWhenNamesAreSwapped()
     {

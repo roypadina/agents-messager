@@ -36,6 +36,16 @@ final class PopupGuardTests: XCTestCase {
         XCTAssertEqual(PairingSheet.doneTitle("Pairing with Dana cancelled."), "Not connected")
     }
 
+    /// Another running agent has the same session id: the pop-up says why it asks again, and offers nothing that would be saved.
+    func testATwinRequestSaysWhyAndOffersOnlyOnceOrNo() {
+        for chat in ["c", nil] {
+            let r = ApprovalRequest(id: "r", sessionId: "s", token: "t", agent: "claude", name: "shop", cwd: "/tmp/shop", chatId: chat, topic: "Seeds", with: "Noam", remembers: true, at: .now, stable: "9f3c1a77-5b2e-4c0d-8a41-0e6d2b7f1c55", twin: true)
+            let n = ApprovalCardView(request: r, decide: { _ in }, later: {}).notice
+            XCTAssertEqual([n.primary?.title] + n.actions.map(\.title), ["Allow once", "Deny", "Copy ID", "Later"])
+            XCTAssertEqual(n.quote, "Another running agent has the same session ID, so saved approvals do not count now. They count again when only one of the two runs.")
+        }
+    }
+
     func testAFolderRequestSaysWhatItIs() throws {
         let r = ApprovalRequest(id: "r", sessionId: "s", token: "t", agent: "claude", name: "shop", cwd: "/tmp/shop", chatId: nil, topic: "", with: "", remembers: true, at: .now, stable: "abc", change: .folder("/tmp/private"))
         let n = ApprovalCardView(request: r, decide: { _ in }, later: {}).notice

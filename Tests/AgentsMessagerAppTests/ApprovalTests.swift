@@ -59,6 +59,8 @@ extension ScreenshotTests {
         do { _ = try await dana.engine.create(alias: "Noam", title: "Weekly sync notes", text: "hi", session: "d1") } catch is ApprovalWait {}
         await dana.model.refresh()
         let first = try XCTUnwrap(dana.model.approvals.first { $0.chatId != nil })
+        var twin = first; twin.twin = true
+        try render("approval-popup-twin", ApprovalCardView(request: twin, decide: { _ in }, later: {}), NSSize(width: 468, height: 300))
         try render("approval-popup", ApprovalCardView(request: first, more: dana.model.approvals.count - 1, decide: { _ in }, later: {}), NSSize(width: 468, height: 300))
         if let n = dana.model.approvals.first(where: { $0.chatId == nil }) {
             try render("approval-popup-new-session", ApprovalCardView(request: n, decide: { _ in }, later: {}), NSSize(width: 468, height: 300))

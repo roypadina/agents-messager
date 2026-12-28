@@ -10,6 +10,7 @@ All notable changes to this project are documented here. The format follows
 - With approvals on, an agent also needs your approval to block or remove a connection that has open sessions, to look at, change or delete an ended session, to unblock a connection, to change your name, and to take a folder off the excluded list.
 - With approvals on, an agent you have not approved no longer sees your own private names for topics, only the shared topic.
 - With approvals on, an agent can no longer use another agent's approval by giving that agent's session name.
+- When two running agents have the same session ID, "Always" and timed approvals do not count for either of them, and you are asked again. The approval stays saved and counts again when only one of them runs.
 
 ### Fixed
 

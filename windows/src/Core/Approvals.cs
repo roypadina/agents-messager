@@ -42,7 +42,38 @@ public sealed partial class Engine
             return true;
         var key = AgentKey(st.Info).Key;
         var now = NowMs;
-        return Grants.Any(g => g.Key == key && g.Chat == chat && InForce(g, now));
+        return Grants.Any(g => g.Key == key && g.Chat == chat && InForce(g, now)) && !HasTwin(st);
+    }
+
+    internal sealed record Running(string Id, string Key, long? Pid, bool Mcp, bool Hooked);
+
+    /// <summary>
+    /// Another running agent has the same identity, which an agent's hook only claims: a saved approval counts for neither, the user is asked.
+    /// The same agent: the same process, or a helper below it (a hook started through a shell, an MCP server behind a wrapper) that has only
+    /// what the agent's own process lacks, with no other known agent in between. When it cannot tell, they are two. `parents`: nearest first.
+    /// </summary>
+    internal static bool HasTwin(Running me, IReadOnlyCollection<Running> all, Func<long, long[]> parents)
+    {
+        var others = all.Where(o => o.Id != me.Id && o.Key == me.Key).ToArray();
+        bool Helps(Running x, Running y)
+        {
+            if (x.Pid is not { } p || y.Pid is not { } q || q <= 1 || (x.Mcp && y.Mcp) || (x.Hooked && y.Hooked))
+                return false;
+            var way = parents(p);
+            var n = Array.IndexOf(way, q);
+            return n >= 0 && !way[..n].Any(r => all.Any(o => o.Pid == r));
+        }
+        return others.Any(o => !(o.Pid is not null && o.Pid == me.Pid) && !Helps(me, o) && !Helps(o, me) &&
+            (me.Mcp && o.Mcp || !others.Any(c => c.Id != o.Id && Helps(me, c) && Helps(o, c))));  // several hooks may help one agent, it has one server
+    }
+
+    private bool HasTwin(SessionState st)
+    {
+        static Running Of(SessionState x) => new(x.Info.Id, AgentKey(x.Info).Key, x.Info.Pid, x.Mcp, x.Hooked);
+        var me = Of(st);
+        return Sessions.Values.Any(o => o.Info.Id != me.Id && AgentKey(o.Info).Key == me.Key) &&
+            HasTwin(me, [.. Sessions.Values.Where(o => !PidDead(o)).Select(Of)],
+                p => p is < 1 or > int.MaxValue ? [] : [.. ProcessFacts.Current.ProcessChain((int)p).Select(q => (long)q.Pid)]);
     }
 
     internal bool Allowed(string sid, string chat) => Sessions.TryGetValue(sid, out var st) && IsAllowed(st, chat);
@@ -159,7 +190,58 @@ public sealed partial class Engine
             chat, topic, @with, Remembers: !AgentKey(st.Info).Ephemeral, At: Clock(), st.Info.Stable, change);
         Requests[r.Id] = r;
         OnChange?.Invoke();
+        if (HasTwin(st) && !watchingTwins)
+        {
+            watchingTwins = true;
+            Spawn(WatchTwins);
+        }
         return r;
+    }
+
+    private bool watchingTwins;
+
+    /// <summary>Nothing tells the app that a process ended: while a question waits because of a twin, look again.</summary>
+    private async Task WatchTwins()
+    {
+        var shown = Shown();
+        while (!Stopped && shown.Any(r => r.Twin))
+        {
+            await Task.Delay(TimeSpan.FromSeconds(2));
+            DropDeadHookSessions();
+            DropAnswered();
+            var now = Shown();
+            if (now.SequenceEqual(shown))
+                continue;
+            shown = now;
+            OnChange?.Invoke();
+        }
+        watchingTwins = false;
+    }
+
+    /// <summary>Questions that a saved approval answers again: the other agent with the same session id is gone, or has its own id back.</summary>
+    internal void DropAnswered()
+    {
+        var any = false;
+        foreach (var r in Requests.Values.ToArray())
+        {
+            if (r.ChatId is not { } chat || !Sessions.TryGetValue(r.SessionId, out var st) || !IsAllowed(st, chat))
+                continue;
+            Requests.Remove(r.Id);
+            any = true;
+            TellApproved(st, chat);
+            Deliver(r.SessionId);
+        }
+        if (any)
+            OnChange?.Invoke();
+    }
+
+    private void TellApproved(SessionState asked, string chat)
+    {
+        var sid = asked.Info.Id;
+        ChangeHeld(sid, st => st with { Notices = st.Notices.Add(Doorbell.Approved(chat)) });
+        // a held join is live again (a real event: it rings even for hooks that carry settings as context): it gets the user's instructions
+        if (asked.Joined.ContainsKey(chat) && SessionNotice(chat, lead: ": now live, settings from your user.") is { } n)
+            ChangeHeld(sid, st => st with { Notices = st.Notices.Add(n) });
     }
 
     /// <summary>
@@ -286,8 +368,11 @@ public sealed partial class Engine
         OnChange?.Invoke();
     });
 
-    public Task<ImmutableList<ApprovalRequest>> ApprovalRequests() => On(() =>
-        Requests.Values.OrderBy(r => r.At).ThenBy(r => r.Id, StringComparer.Ordinal).ToImmutableList());
+    public Task<ImmutableList<ApprovalRequest>> ApprovalRequests() => On(Shown);
+
+    private ImmutableList<ApprovalRequest> Shown() => [.. Requests.Values
+        .Select(r => r with { Twin = r.Change is null && Sessions.TryGetValue(r.SessionId, out var st) && HasTwin(st) })
+        .OrderBy(r => r.At).ThenBy(r => r.Id, StringComparer.Ordinal)];
 
     /// <summary>The user's answer (the app's buttons only). The agent is told by the same push as a message doorbell.</summary>
     public Task DecideApproval(string id, ApprovalChoice choice) => On(() =>
@@ -312,10 +397,7 @@ public sealed partial class Engine
                 if (r.ChatId is { } chat)
                 {
                     Apply(choice, sid, chat);
-                    ChangeHeld(sid, st => st with { Notices = st.Notices.Add(Doorbell.Approved(chat)) });
-                    // a held join is live again (a real event: it rings even for hooks that carry settings as context): it gets the user's instructions
-                    if (asked.Joined.ContainsKey(chat) && SessionNotice(chat, lead: ": now live, settings from your user.") is { } n)
-                        ChangeHeld(sid, st => st with { Notices = st.Notices.Add(n) });
+                    TellApproved(asked, chat);
                 }
                 else
                     ChangeHeld(sid, st => st with { Permits = st.Permits.SetItem(r.Token, choice), Notices = st.Notices.Add(r.Change is { } change ? Doorbell.Approved(change) : Doorbell.ApprovedNew) });
@@ -329,6 +411,8 @@ public sealed partial class Engine
     {
         if (!Sessions.TryGetValue(sid, out var st))
             return;
+        if (choice.Kind != ApprovalChoice.ChoiceKind.Deny && HasTwin(st))
+            choice = ApprovalChoice.Once;  // saved for this id, it would not say which of the two
         switch (choice.Kind)
         {
             case ApprovalChoice.ChoiceKind.Once:

@@ -321,6 +321,16 @@ public class VectorTests
         Assert.Equal(Bool(e, "same"), Text.Same(Str(e, "b"), Str(e, "a")));
     });
 
+    // MARK: approvals.json
+
+    [Fact]
+    public void Approvals() => Each("approvals.json", "twins", e =>
+    {
+        var all = ((JsonArray)e["running"]!).Select(r => new Engine.Running(Str(r!, "id"), Str(r!, "key"), r!["pid"]?.GetValue<long>(), Bool(r!, "mcp"), Bool(r!, "hooked"))).ToArray();
+        long[] Parents(long pid) => e["parents"]![pid.ToString(CultureInfo.InvariantCulture)] is JsonArray way ? [.. way.Select(p => p!.GetValue<long>())] : [];
+        Assert.Equal(((JsonArray)e["asked"]!).Select(a => a!.GetValue<string>()), all.Where(a => Engine.HasTwin(a, all, Parents)).Select(a => a.Id));
+    });
+
     // MARK: versions.json
 
     [Fact]

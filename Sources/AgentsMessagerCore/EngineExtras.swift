@@ -103,7 +103,7 @@ extension Engine {
     /// Joined AND (MCP connection open, or hook waiter connected, or pid alive, or a call within `presenceWindow`).
     func connected(_ st: SessionState) -> Bool {
         guard !st.excluded else { return false }
-        let alive = st.info.pid.map { $0 > 1 && !Self.pidDead($0) } ?? false
+        let alive = st.info.pid.map { $0 > 1 } ?? false && !Self.gone(st)
         return st.mcp || st.hookWaiter != nil || alive || clock().timeIntervalSince(st.lastSeen) < config.presenceWindow
     }
 

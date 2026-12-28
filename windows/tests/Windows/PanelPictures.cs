@@ -89,6 +89,10 @@ public sealed class PanelPictures
         var existing = Assert.Single(dana.Model.Approvals, r => r.ChatId is not null);
         var fresh = Assert.Single(dana.Model.Approvals, r => r.ChatId is null);
         Save("approval-popup", () => Approval(existing, dana.Model.Approvals.Count - 1), 468, 0);
+        var twin = existing with { Twin = true };
+        Save("approval-popup-twin", () => Approval(twin, 0), 468, 0);
+        // Nothing to pick that would be saved for the shared id.
+        Assert.Equal(["Allow once", "Deny", "Copy ID", "Later"], PopupCards.Approval(twin, 0, _ => { }, Nothing, Nothing).Buttons!.Select(b => b.Text));
         Save("approval-popup-new-session", () => Approval(fresh, 0), 468, 0);
         var folder = fresh with { Change = ApprovalChange.Folder(@"C:\Projects\Clients and partners\2026\Contracts with the northern region\Drafts\Private") };
         Save("approval-popup-folder", () => Approval(folder, 0), 468, 0);

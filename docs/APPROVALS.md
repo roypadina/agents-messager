@@ -4,6 +4,15 @@ This applies only while approvals are on (Settings > Agent approvals, off by def
 its command ([CLI.md](CLI.md)). The commands `wait`, `hook` and `mcp` are not ops: they tell the app which agent is calling. `asks` = the call waits for your answer in the app. `free` = it works without asking, and the last column says why that is
 fine. `only you` = no agent can ever do it, approved or not.
 
+"Always" and timed approvals are kept for the agent's own session ID. While another running agent has the same ID, they count for neither,
+and the app asks again: only "Allow once" or "Deny". A new process of the same agent (resume, another account, an app restart) and its own
+helpers (hooks, MCP server) are not another agent.
+
+Known limits. The app gets the ID from the agent's hook. An agent that hands in the ID of an agent that is **not running**, or that has not
+called the app since the app started, is taken for that agent. A program that you did not start as an agent, but that runs as your user, can
+do more: it can speak to the app's local socket as someone else, or change the app's files. Approvals stop agents that act on their own,
+not a program made to get around them.
+
 The tests of both apps read this table: an op that is missing here, or that behaves differently, fails them. A new op starts as `asks`
 unless there is a good line for the last column.
 
