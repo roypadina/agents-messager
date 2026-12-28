@@ -54,6 +54,61 @@ public sealed class ApprovalRulesTests : EngineTestCase
         Assert.Equal("bob1", (string)(await Cli("whoami", "bob1", 1))["session"]!);  // approvals off: as before
     }
 
+    /// <summary>The way around the check above: a hook or an MCP server started under another agent's name would make its process that session's.</summary>
+    [Fact] public async Task AHookOrServerCannotTakeOverARunningAgentsSession()
+    {
+        var (b, chat) = await World();
+        var h = new AgentHost(b.E);
+        int mine = Environment.ProcessId, stranger = ProcessFacts.Current.ProcessChain(mine).First(p => p.Pid != mine).Pid;
+        async Task<bool> Send(string op, string sid, int pid) =>
+            (bool)JsonNode.Parse(await h.Handle(5, Encoding.UTF8.GetBytes(new JsonObject
+            {
+                ["op"] = op, ["session"] = new JsonObject { ["id"] = sid, ["agent"] = "claude", ["cwd"] = Session.Cwd, ["pid"] = pid },
+            }.ToJsonString())))!["ok"]!;
+        await b.E.Hello(Agent("bob1", mine));
+        await Assert.ThrowsAsync<ApprovalWait>(() => b.E.Join(chat, "bob1"));
+        await b.E.DecideApproval((await Asked(b, "bob1")).Single().Id, ApprovalChoice.Once);
+        foreach (var op in new[] { "hello", "identify", "hook-start", "hook-stop", "hook-wait" })
+            Assert.False(await Send(op, "bob1", stranger).WaitAsync(TimeSpan.FromSeconds(5)), op);
+        Assert.Null(await b.E.SessionMatching([stranger]));
+        // Its own hooks go on, and an agent whose process ended comes back with a new one.
+        Assert.True(await Send("hook-stop", "bob1", mine));
+        await b.E.Hello(Agent("gone", 2_000_000_000));
+        Assert.True(await Send("hello", "gone", mine));
+        await b.E.SetApprovalGate(false);
+        Assert.True(await Send("hook-stop", "bob1", stranger));  // approvals off: as before
+    }
+
+    [Fact] public async Task TheSessionOfAnAgentThatUsesCommandsOnlyIsItsOwnToo()
+    {
+        var (b, _) = await World();
+        var s = new SessionInfo { Id = "cli-" + Environment.ProcessId, Agent = "agent", Cwd = Session.Cwd, Pid = Environment.ProcessId, Transient = true };
+        await b.E.CliSession(s);
+        Assert.True(await b.E.IsAnotherAgents(s.Id));
+        await b.E.CliSession(new SessionInfo { Id = "my-name", Agent = "agent", Cwd = Session.Cwd, Transient = true });
+        Assert.False(await b.E.IsAnotherAgents("my-name"));
+    }
+
+    [Fact] public async Task AFolderApprovalEndsWhenTheFolderIsOffTheList()
+    {
+        var (b, _) = await World();
+        var f = Path.Combine(Path.GetTempPath(), "am-private");
+        async Task<int> Set(string op, string sid) => (await Op(b, "settings." + op, Agent(sid), new JsonObject { ["folder"] = f })).Exit;
+        await b.E.Hello(Agent("y"));
+        await Set("exclude", "x");
+        foreach (var sid in new[] { "x", "y" })
+        {
+            await Set("include", sid);
+            await b.E.DecideApproval((await Asked(b, sid)).Single().Id, ApprovalChoice.Once);
+        }
+        Assert.Equal(0, await Set("include", "y"));
+        await Set("exclude", "y");  // back on the list
+        Assert.Equal(6, await Set("include", "x"));  // x's unused approval ended with the first removal
+        Assert.Single(await Asked(b));
+        await b.E.SetExcludedFolders([]);  // the user takes it off in Settings
+        Assert.Empty(await Asked(b));
+    }
+
     [Fact] public async Task PrivateTopicNameIsListedOnlyForAnApprovedAgent()
     {
         var (b, chat) = await World();

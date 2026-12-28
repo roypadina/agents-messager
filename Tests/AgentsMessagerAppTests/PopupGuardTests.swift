@@ -43,5 +43,8 @@ final class PopupGuardTests: XCTestCase {
         XCTAssertEqual(n.title, "/tmp/private")
         XCTAssertEqual(n.primary?.title, "Allow")
         XCTAssertEqual(n.actions.map(\.title), ["Deny", "Copy ID", "Later"])
+        let long = "/tmp/Clients and partners/2026/Confidential negotiations with the northern region/Contracts and drafts/Private"
+        let cut = ApprovalText.path(long)
+        XCTAssertTrue(cut.hasPrefix("/tmp/Clients")); XCTAssertTrue(cut.hasSuffix("Contracts and drafts/Private"), "the end names the folder"); XCTAssertEqual(cut.count, 72)
     }
 }

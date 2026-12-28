@@ -66,6 +66,10 @@ public sealed class ApprovalTests : World
         var folder = r with { ChatId = null, Folder = UserFolder("Private") };
         Assert.Equal("invoices-agent wants to take a folder off your excluded list", ApprovalText.Headline(folder));
         Assert.Equal(Path.Combine("~", "Private"), ApprovalText.Title(folder));
+        var cut = ApprovalText.Path("/tmp/Clients and partners/2026/Confidential negotiations with the northern region/Contracts and drafts/Private");
+        Assert.StartsWith("/tmp/Clients", cut);
+        Assert.EndsWith("Contracts and drafts/Private", cut);  // the end names the folder
+        Assert.Equal(72, cut.Length);
         Assert.Equal("Agents in this folder can use Agents Messager again if you allow it.", ApprovalText.Lasts(folder));
         Assert.Equal(UserFolder("Projects")[..^8] + "x", ApprovalText.Folder(UserFolder("Projects")[..^8] + "x").Replace("~", UserFolder()));
         Assert.Equal(UserFolder() + "-other", ApprovalText.Folder(UserFolder() + "-other"));  // another folder that only starts the same

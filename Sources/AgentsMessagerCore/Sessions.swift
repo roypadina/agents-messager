@@ -166,6 +166,7 @@ extension Engine {
     public func setExcludedFolders(_ folders: [String]) {
         excluded = folders.map(Self.canon)
         for (id, st) in sessions { sessions[id]?.excluded = isExcluded(st.info.cwd) }
+        dropFolderApprovals(except: folders)
     }
 
     // MARK: Session lifecycle (socket ops hello / identify / hook-start / hook-stop / hook-wait)

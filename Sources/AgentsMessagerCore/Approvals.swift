@@ -153,17 +153,27 @@ extension Engine {
         return nil
     }
 
-    /// Taking a folder off the excluded list: throws until the user approved this one. The caller spends the permit once the change is saved.
-    func requireFolderPermit(_ sid: String, folder: String) throws -> String? {
-        guard approvalOn else { return nil }
+    /// Taking a folder off the excluded list: throws until the user approved this one. The approval ends when the folder is off the list
+    /// (`dropFolderApprovals`), whoever took it off.
+    func requireFolderPermit(_ sid: String, folder: String) throws {
+        guard approvalOn else { return }
         guard let st = sessions[sid] else { throw AMError("unknown session") }
         let token = Self.folderPrefix + folder
-        if st.permits[token] != nil { return token }
+        if st.permits[token] != nil { return }
         if st.denied.contains(token) { throw ApprovalWait(notice: Doorbell.deniedFolder, denied: true) }
         try oneAtATime(st, token)
         _ = request(st, token: token, folder: folder)
         throw ApprovalWait(notice: "Waiting for your user's approval: your user has to allow taking this folder off the excluded list (a pop-up is open in the Agents Messager app). "
             + "You will be told here when it is decided: do not poll or retry in a loop, and never try to approve it yourself.", denied: false)
+    }
+
+    /// The excluded list changed: nothing is left to ask or to allow about a folder that is not on it.
+    func dropFolderApprovals(except folders: [String]) {
+        func gone(_ token: String) -> Bool { token.hasPrefix(Self.folderPrefix) && !folders.contains(String(token.dropFirst(Self.folderPrefix.count))) }
+        for sid in Array(sessions.keys) { sessions[sid]?.permits = sessions[sid]!.permits.filter { !gone($0.key) } }
+        let before = requests.count
+        requests = requests.filter { !gone($0.value.token) }
+        if requests.count != before { onChange?() }
     }
 
     /// Of the requests that are not about one existing session, the first stays: a new title must not add a pop-up or change the one the user is reading.
@@ -235,6 +245,13 @@ extension Engine {
     func isAnotherAgents(_ sid: String) -> Bool {
         guard approvalOn, let st = sessions[sid] else { return false }
         return !st.isTransient || st.info.pid != nil
+    }
+
+    /// A hook or MCP server that names the session of an agent whose process still runs, from another process: it would make its own process
+    /// that session's, and with it get the agent's approvals. A restarted agent passes (the old process is gone), so does a call without a pid.
+    func isTakeover(_ i: SessionInfo) -> Bool {
+        guard approvalOn, let p = i.pid, let old = sessions[i.id]?.info.pid else { return false }
+        return p != old && !Self.pidDead(old)
     }
 
     // MARK: The app's side

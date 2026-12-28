@@ -7,6 +7,8 @@ enum ApprovalText {
     static func until(_ d: Date?) -> String { d.map { "until " + $0.formatted(date: .abbreviated, time: .shortened) } ?? "always" }
     /// The agent's folder as the user knows it: home as ~.
     static func folder(_ cwd: String) -> String { (plain(cwd) as NSString).abbreviatingWithTildeInPath }
+    /// A folder the user decides about: a long path loses its middle, never its end.
+    static func path(_ p: String) -> String { let f = folder(p); return f.count > 72 ? "\(f.prefix(24))…\(f.suffix(47))" : f }
     /// The first 8 characters of the agent's own session id, for rows and lists; the whole id is in the pop-up (hover) and Copy ID.
     static func shortId(_ id: String?) -> String { id.map { String(plain($0).prefix(8)) } ?? "no session id" }
     /// Allowed-agents list: how long the approval lasts.
@@ -57,7 +59,7 @@ struct ApprovalCardView: View {
         var n = PDNotice("Needs you", role: .turn, symbol: "hand.raised")
         n.kind = Look.approval
         n.headline = "\(plain(request.name)) wants to take a folder off your excluded list"
-        n.title = ApprovalText.folder(folder)
+        n.title = ApprovalText.path(folder)
         n.place = "\(plain(request.agent)) · \(ApprovalText.folder(request.cwd))"
         if more > 0 { n.who = "+\(more) more waiting" }
         if let id = request.stable { (n.code, n.codeLabel) = (.init(plain(id), symbol: "number"), "Session ID") }

@@ -25,7 +25,7 @@ CLI session identity (docs/CLI.md): `--session ID`, else `AGENTS_MESSAGER_SESSIO
 just below the first login shell or launchd, found by walking the parent chain; no `ps`). Agent label: `--agent`, else
 `AGENTS_MESSAGER_AGENT`, else the detected host, else `agent`. The CLI always sends its parent pids, so the app joins the call to the
 agent's own MCP or hook session when one of them is that session's pid (that match wins over `--session` and the env id). For a stable session whatever the process tree, set
-`AGENTS_MESSAGER_SESSION` once in the agent's environment.
+`AGENTS_MESSAGER_SESSION` once in the agent's environment (while the user approves agents, the id of a running agent works only below its own process).
 
 ## 2. Command adapters (hosts without hooks, or sleeping sessions)
 `<home>/wake-adapters.json` (read when the app starts; a regular file owned by you, not group/world-writable, else ignored and logged):

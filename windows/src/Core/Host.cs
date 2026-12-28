@@ -42,6 +42,8 @@ public sealed class AgentHost
     internal static byte[] Fail(string error, string message) =>
         Reply(new JsonObject { ["ok"] = false, ["error"] = error, ["message"] = message });
 
+    private static byte[] NotYours => Fail("not-yours", "this session belongs to another agent. While your user approves agents, an agent speaks only for itself: call again without --session and AGENTS_MESSAGER_SESSION. If this is your own session, use the agents-messager tools.");
+
     internal static SessionInfo? Session(JsonObject o) =>
         o["session"] is JsonObject session ? SessionInfo.FromWire(session) : null;
 
@@ -56,6 +58,8 @@ public sealed class AgentHost
             return await Cli(conn, o, cancellationToken);
         if (Session(o) is not { } info)
             return Fail("bad-request", "missing or invalid session");
+        if (await Engine.IsTakeover(info))
+            return NotYours;
 
         var ctx = SocketJson.Bool(o["ctx"]) == true;
         switch (op)
@@ -125,7 +129,7 @@ public sealed class AgentHost
         if (pids is not null && await Engine.SessionMatching(pids) is { } known)
             info = known;
         else if (await Engine.IsAnotherAgents(info.Id))
-            return Fail("not-yours", "this session belongs to another agent. While your user approves agents, an agent speaks only for itself: call again without --session and AGENTS_MESSAGER_SESSION.");
+            return NotYours;
         else
             await Engine.CliSession(info);
         var r = await Ops.Run(def, o["args"] as JsonObject ?? new JsonObject(), info, Engine, ActorTag.Cli(info), cancellationToken);

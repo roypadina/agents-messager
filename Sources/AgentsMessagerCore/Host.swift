@@ -31,6 +31,8 @@ public final class AgentHost: @unchecked Sendable {
     }
     static func fail(_ error: String, _ message: String) -> Data { reply(["ok": false, "error": error, "message": message]) }
 
+    static let notYours = fail("not-yours", "this session belongs to another agent. While your user approves agents, an agent speaks only for itself: call again without --session and AGENTS_MESSAGER_SESSION. If this is your own session, use the agents-messager tools.")
+
     static func session(_ o: [String: Any]) -> SessionInfo? { (o["session"] as? [String: Any]).flatMap(SessionInfo.init(wire:)) }
 
     func handle(conn: Int, line: Data) async -> Data {
@@ -40,6 +42,7 @@ public final class AgentHost: @unchecked Sendable {
         if op == "tool" { return await tool(conn, o) }
         if op == "cli" { return await cli(conn, o) }
         guard let info = Self.session(o) else { return Self.fail("bad-request", "missing or invalid session") }
+        if await engine.isTakeover(info) { return Self.notYours }
         switch op {
         case "hello", "identify":
             let ok = await engine.hello(info)
@@ -80,7 +83,7 @@ public final class AgentHost: @unchecked Sendable {
         guard var info = Self.session(o) else { return Self.fail("bad-request", "missing or invalid session") }
         if let pids = (o["ancestors"] as? [NSNumber])?.map(\.intValue), let known = await engine.sessionMatching(pids: pids) { info = known }
         else if await engine.isAnotherAgents(info.id) {
-            return Self.fail("not-yours", "this session belongs to another agent. While your user approves agents, an agent speaks only for itself: call again without --session and AGENTS_MESSAGER_SESSION.")
+            return Self.notYours
         } else { await engine.cliSession(info) }
         let r = await Ops.run(def, args: o["args"] as? [String: Any] ?? [:], session: info, engine: engine, by: .cli(info))
         lock.withLock { replying[conn] = info.id }

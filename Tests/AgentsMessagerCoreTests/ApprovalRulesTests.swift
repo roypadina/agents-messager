@@ -53,6 +53,42 @@ final class ApprovalRulesTests: EngineTestCase {
         XCTAssertEqual(off["session"] as? String, "bob1", "approvals off: as before")
     }
 
+    /// The way around the check above: a hook or an MCP server started under another agent's name would make its process that session's.
+    func testAHookOrServerCannotTakeOverARunningAgentsSession() async throws {
+        let (b, chat) = try await world()
+        let h = AgentHost(engine: b.e), mine = Int(getpid()), stranger = Int(getppid())
+        func send(_ op: String, _ sid: String, pid: Int) async throws -> [String: Any] {
+            let s: [String: Any] = ["id": sid, "agent": "claude", "cwd": "/tmp/agents-messager-test", "pid": pid]
+            let reply = await h.handle(conn: 5, line: try JSONSerialization.data(withJSONObject: ["op": op, "session": s] as [String: Any]))
+            return try XCTUnwrap(JSONSerialization.jsonObject(with: reply) as? [String: Any])
+        }
+        await b.e.hello(agent("bob1", pid: mine))
+        do { _ = try await b.e.join(chat: chat, session: "bob1") } catch is ApprovalWait {}
+        let q = await asked(b, "bob1")
+        try await b.e.decideApproval(id: try XCTUnwrap(q.first).id, .once)
+        for op in ["hello", "identify", "hook-start", "hook-stop", "hook-wait"] {
+            let o = try await send(op, "bob1", pid: stranger)
+            XCTAssertEqual(o["ok"] as? Bool, false, "\(op): \(o)")
+        }
+        let still = await b.e.sessionMatching(pids: [stranger])
+        XCTAssertNil(still)
+        // Its own hooks go on, and an agent whose process ended comes back with a new one.
+        let own = try await send("hook-stop", "bob1", pid: mine); XCTAssertEqual(own["ok"] as? Bool, true)
+        await b.e.hello(agent("gone", pid: 99_999_998))
+        let back = try await send("hello", "gone", pid: mine); XCTAssertEqual(back["ok"] as? Bool, true)
+        try await b.e.setApprovalGate(false)
+        let off = try await send("hook-stop", "bob1", pid: stranger); XCTAssertEqual(off["ok"] as? Bool, true, "approvals off: as before")
+    }
+
+    func testTheSessionOfAnAgentThatUsesCommandsOnlyIsItsOwnToo() async throws {
+        let (b, _) = try await world()
+        var s = SessionInfo(id: "cli-\(getpid())", agent: "agent", cwd: "/tmp/agents-messager-test", pid: Int(getpid())); s.transient = true
+        await b.e.cliSession(s)
+        let h = AgentHost(engine: b.e)
+        let other = try await cli(h, "whoami", s.id, ancestors: [1]); XCTAssertEqual(other["ok"] as? Bool, false, "\(other)")
+        let own = try await cli(h, "whoami", s.id, ancestors: [Int(getpid())]); XCTAssertEqual(own["isError"] as? Bool, false)
+    }
+
     // MARK: Connections, ended sessions, private names
 
     func testHeldAgentCannotBlockOrRemoveAConnection() async throws {
@@ -122,6 +158,8 @@ final class ApprovalRulesTests: EngineTestCase {
         XCTAssertEqual(r.exit, 6, r.text); XCTAssertTrue(listed())
         var q = await asked(b)
         XCTAssertEqual(q.map(\.folder), [f]); XCTAssertNil(q[0].chatId)
+        let new = try await op(b, "chats.create", agent("x"), ["user": "alice", "title": "t"])
+        XCTAssertTrue(new.text.contains("has not answered your earlier request"), new.text)
         try await b.e.decideApproval(id: q[0].id, .deny)
         let no = try await op(b, "settings.include", agent("x"), ["folder": f])
         XCTAssertEqual(no.exit, 6); XCTAssertTrue(no.text.contains("said no"), no.text); XCTAssertTrue(listed())
@@ -138,6 +176,24 @@ final class ApprovalRulesTests: EngineTestCase {
         try await b.e.setApprovalGate(false)
         let off = try await op(b, "settings.include", agent("x"), ["folder": f])
         XCTAssertEqual(off.exit, 0); XCTAssertFalse(listed(), "approvals off: as before")
+    }
+
+    func testAFolderApprovalEndsWhenTheFolderIsOffTheList() async throws {
+        let (b, _) = try await world(), f = "/tmp/am-private"
+        func include(_ sid: String) async throws -> Int32 { try await op(b, "settings.include", agent(sid), ["folder": f]).exit }
+        await b.e.hello(agent("y"))
+        _ = try await op(b, "settings.exclude", agent("x"), ["folder": f])
+        for sid in ["x", "y"] {
+            _ = try await include(sid)
+            let q = await asked(b, sid)
+            try await b.e.decideApproval(id: try XCTUnwrap(q.first).id, .once)
+        }
+        let y = try await include("y"); XCTAssertEqual(y, 0)
+        _ = try await op(b, "settings.exclude", agent("y"), ["folder": f])  // back on the list
+        let x = try await include("x"); XCTAssertEqual(x, 6, "x's unused approval ended with the first removal")
+        let open = await asked(b); XCTAssertEqual(open.count, 1)
+        await b.e.setExcludedFolders([])  // the user takes it off in Settings
+        let left = await asked(b); XCTAssertTrue(left.isEmpty, "nothing left to ask")
     }
 
     // MARK: Damaged file, queued instructions, names

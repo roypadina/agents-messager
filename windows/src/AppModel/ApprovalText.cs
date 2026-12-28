@@ -35,9 +35,11 @@ public static class ApprovalText
     // The pop-up. A request without a chat id is for starting a new session: "Always allow" is not offered there.
 
     public static bool IsNew(ApprovalRequest r) => r.ChatId is null;
+    /// <summary>A folder the user decides about: a long path loses its middle, never its end.</summary>
+    public static string Path(string path) => Folder(path) is { Length: > 72 } f ? $"{f[..24]}…{f[^47..]}" : Folder(path);
     public static string Headline(ApprovalRequest r) => $"{Shown.Plain(r.Name)} wants to " +
         (r.Folder is not null ? "take a folder off your excluded list" : $"{(IsNew(r) ? "start" : "use")} a session");
-    public static string Title(ApprovalRequest r) => r.Folder is { } folder ? Folder(folder) : $"\u201C{Shown.Plain(r.Topic)}\u201D with {Shown.Plain(r.With)}";
+    public static string Title(ApprovalRequest r) => r.Folder is { } folder ? Path(folder) : $"\u201C{Shown.Plain(r.Topic)}\u201D with {Shown.Plain(r.With)}";
     public static string Place(ApprovalRequest r) => $"{Shown.Plain(r.Agent)} · {Folder(r.Cwd)}";
     /// <summary>Other requests behind this one; null for none.</summary>
     public static string? More(int more) => more > 0 ? $"+{more} more waiting" : null;

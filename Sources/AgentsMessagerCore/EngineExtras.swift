@@ -206,11 +206,10 @@ extension Engine {
         guard (1...500).contains(f.count), f.hasPrefix("/") || f.hasPrefix("~") else { throw AMError("give the folder as an absolute path (or ~/...)") }
         var st = AppSettings.load(home: home)
         var list = st.folders
-        let permit = !exclude && list.contains(f) ? try requireFolderPermit(sid, folder: f) : nil
+        if !exclude, list.contains(f) { try requireFolderPermit(sid, folder: f) }
         if exclude { if !list.contains(f) { list.append(f) } } else { list.removeAll { $0 == f } }
         st.excludedFolders = list
         try st.save(home: home)
-        if let permit { sessions[sid]?.permits[permit] = nil }  // one approval, one folder, once
         setExcludedFolders(list)
         onChange?()
     }

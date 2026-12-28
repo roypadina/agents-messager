@@ -87,22 +87,37 @@ public sealed partial class Engine
         return null;
     }
 
-    /// <summary>Taking a folder off the excluded list: throws until the user approved this one. The caller spends the permit once the change is saved.</summary>
-    internal string? RequireFolderPermit(string sid, string folder)
+    /// <summary>Taking a folder off the excluded list: throws until the user approved this one. The approval ends when the folder is off the list
+    /// (`DropFolderApprovals`), whoever took it off.</summary>
+    internal void RequireFolderPermit(string sid, string folder)
     {
         if (!ApprovalOn)
-            return null;
+            return;
         if (!Sessions.TryGetValue(sid, out var st))
             throw new AMError("unknown session");
         var token = Text.Canonical(FolderPrefix + folder);
         if (st.Permits.ContainsKey(token))
-            return token;
+            return;
         if (st.Denied.Contains(token))
             throw new ApprovalWait(Doorbell.DeniedFolder, denied: true);
         OneAtATime(st, token);
         Request(st, token, chat: null, topic: "", with: "", folder);
         throw new ApprovalWait("Waiting for your user's approval: your user has to allow taking this folder off the excluded list (a pop-up is open in the Agents Messager app). " +
             "You will be told here when it is decided: do not poll or retry in a loop, and never try to approve it yourself.", denied: false);
+    }
+
+    /// <summary>The excluded list changed: nothing is left to ask or to allow about a folder that is not on it.</summary>
+    internal void DropFolderApprovals(IEnumerable<string> except)
+    {
+        var listed = except.Select(f => Text.Canonical(FolderPrefix + f)).ToHashSet(StringComparer.Ordinal);
+        bool Gone(string token) => token.StartsWith(FolderPrefix, StringComparison.Ordinal) && !listed.Contains(token);
+        foreach (var (sid, st) in Sessions.ToArray())
+            Sessions[sid] = st with { Permits = st.Permits.RemoveRange(st.Permits.Keys.Where(Gone)) };
+        var gone = Requests.Values.Where(r => Gone(r.Token)).ToArray();
+        foreach (var r in gone)
+            Requests.Remove(r.Id);
+        if (gone.Length != 0)
+            OnChange?.Invoke();
     }
 
     /// <summary>Of the requests that are not about one existing session, the first stays: a new title must not add a pop-up or change the one the user is reading.</summary>
@@ -198,6 +213,13 @@ public sealed partial class Engine
     /// </summary>
     internal Task<bool> IsAnotherAgents(string sid) => On(() =>
         ApprovalOn && Sessions.TryGetValue(sid, out var st) && (!st.IsTransient || st.Info.Pid is not null));
+
+    /// <summary>
+    /// A hook or MCP server that names the session of an agent whose process still runs, from another process: it would make its own process
+    /// that session's, and with it get the agent's approvals. A restarted agent passes (the old process is gone), so does a call without a pid.
+    /// </summary>
+    internal Task<bool> IsTakeover(SessionInfo i) => On(() =>
+        ApprovalOn && i.Pid is { } pid && Sessions.TryGetValue(i.Id, out var st) && st.Info.Pid is { } old && pid != old && !PidDead(st));
 
     // MARK: The app's side
 
