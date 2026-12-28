@@ -75,7 +75,7 @@ internal sealed class SettingsWindow : PDWindow
             }
         });
         string Caption() => model.ApproveAgents
-            ? $"A pop-up asks you before any agent on {Words.ThisDevice} joins, reads or writes in a session, or starts one. Nothing is sent to the other person."
+            ? $"A pop-up asks you before any agent on {Words.ThisDevice} joins, reads or writes in a session, or starts one, unless you allowed it already. Nothing is sent to the other person."
             : $"Off: any agent on {Words.ThisDevice} can use your sessions. Turn on to approve each agent yourself.";
         var approvalGroup = new PDGroup("Agent approvals", Caption(), null, approvals, new SavedApprovals(model));
         PairingSheet.Observe(approvals, model, () =>

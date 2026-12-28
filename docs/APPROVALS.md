@@ -86,4 +86,4 @@ unless there is a good line for the last column.
 | `join-prompt` | asks | It is the way into the session. |
 | `audit` | free | Who changed what and when. No messages, private names or instructions. |
 
-Blocking or removing a connection asks only when a session with that person is open, unblocking only when it is blocked.
+Blocking a connection asks only when it is not blocked yet, unblocking only when it is blocked. Removing one always asks.

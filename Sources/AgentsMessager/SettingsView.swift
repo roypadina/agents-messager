@@ -35,7 +35,7 @@ struct SettingsView: View {
                           value: Binding(get: { model.popupSeconds }, set: { model.setPopupSeconds($0) }), in: AppSettings.popupRange)
             }
             PDGroup("Agent approvals", caption: model.approveAgents
-                    ? "A pop-up asks you before any agent on this Mac joins, reads or writes in a session, or starts one. Nothing is sent to the other person."
+                    ? "A pop-up asks you before any agent on this Mac joins, reads or writes in a session, or starts one, unless you allowed it already. Nothing is sent to the other person."
                     : "Off: any agent on this Mac can use your sessions. Turn on to approve each agent yourself.") {
                 PDToggle("Approve agent connections to sessions", isOn: Binding(get: { model.approveAgents }, set: { on in Task { await model.setApproveAgents(on) } }))
                 ForEach(model.wide) { w in
