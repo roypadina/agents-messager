@@ -2,7 +2,7 @@ import XCTest
 @testable import AgentsMessagerCore
 import AgentsMessagerTestSupport
 
-/// What an agent nobody approved may not do while approvals are on. The Windows twins are in `windows/tests/Core` (Review2Tests, ApprovalRulesTests).
+/// What an agent nobody approved may not do while approvals are on. The Windows twins are in `tests/Core` of agents-messager-windows (Review2Tests, ApprovalRulesTests).
 final class ApprovalRulesTests: EngineTestCase {
     func agent(_ id: String, pid: Int? = nil) -> SessionInfo { SessionInfo(id: id, agent: "claude", cwd: "/tmp/agents-messager-test", pid: pid, stable: "own-\(id)") }
 

@@ -60,7 +60,7 @@ final class EngineGapsTests: EngineTestCase {
         let a = try await peer("Alice")
         let b = try await peer("Bob2", ghostex: { ref, msg in rec.attempt("\(ref)|\(msg)") })
         try await pair(a, b)
-        let gx = claude("claude-1", wake: [.ghostex("S6c:P5xm0:G66lq")])
+        let gx = claude("claude-1", wake: [.ghostex("S1a:P2bcd:G12ab")])
         await hello(a)
         await b.e.hello(gx)
         let made = try await a.e.create(alias: "bob", title: "T", text: "start", session: "s1")

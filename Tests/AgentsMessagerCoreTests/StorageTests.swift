@@ -147,10 +147,10 @@ final class SessionHomeBindingTests: XCTestCase {
         let base = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("amb-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: base.appendingPathComponent("session-homes"), withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: base) }
-        try "/tmp/other-home\n".write(to: base.appendingPathComponent("session-homes/S6c_P5xm0_G1abc"), atomically: true, encoding: .utf8)
-        XCTAssertEqual(Home.current(env: ["GHOSTEX_GLOBAL_SESSION_REF": "S6c:P5xm0:G1abc"], base: base).url.path, "/tmp/other-home")
-        XCTAssertEqual(Home.current(env: ["GHOSTEX_GLOBAL_SESSION_REF": "S6c:P5xm0:Gnone"], base: base).url.path, base.path)
+        try "/tmp/other-home\n".write(to: base.appendingPathComponent("session-homes/S1a_P2bcd_G1abc"), atomically: true, encoding: .utf8)
+        XCTAssertEqual(Home.current(env: ["GHOSTEX_GLOBAL_SESSION_REF": "S1a:P2bcd:G1abc"], base: base).url.path, "/tmp/other-home")
+        XCTAssertEqual(Home.current(env: ["GHOSTEX_GLOBAL_SESSION_REF": "S1a:P2bcd:Gnone"], base: base).url.path, base.path)
         XCTAssertEqual(Home.current(env: ["GHOSTEX_GLOBAL_SESSION_REF": "../x"], base: base).url.path, base.path)
-        XCTAssertEqual(Home.current(env: ["AGENTS_MESSAGER_HOME": "/tmp/env-home", "GHOSTEX_GLOBAL_SESSION_REF": "S6c:P5xm0:G1abc"], base: base).url.path, "/tmp/env-home")
+        XCTAssertEqual(Home.current(env: ["AGENTS_MESSAGER_HOME": "/tmp/env-home", "GHOSTEX_GLOBAL_SESSION_REF": "S1a:P2bcd:G1abc"], base: base).url.path, "/tmp/env-home")
     }
 }

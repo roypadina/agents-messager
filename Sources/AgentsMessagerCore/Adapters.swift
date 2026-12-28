@@ -63,7 +63,7 @@ public struct WakeAdapters: Sendable {
     static func validName(_ s: String) -> Bool { s.range(of: #"^[a-z0-9-]{1,32}$"#, options: .regularExpression) != nil }
     @Sendable static func validTarget(_ s: String) -> Bool { s.range(of: #"^[A-Za-z0-9][A-Za-z0-9:._@/-]{0,199}$"#, options: .regularExpression) != nil }
     /// An id that starts with "-" would be read as an option.
-    /// Ghostex session refs look like `S6c:P5xm0:G66lq`: ':' allowed, still no leading '-'.
+    /// Ghostex session refs look like `S1a:P2bcd:G12ab`: ':' allowed, still no leading '-'.
     @Sendable static func validRef(_ s: String) -> Bool { s.range(of: #"^[A-Za-z0-9][A-Za-z0-9:._-]{0,127}$"#, options: .regularExpression) != nil }
     @Sendable static func validId(_ s: String) -> Bool { s.range(of: #"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"#, options: .regularExpression) != nil }
 

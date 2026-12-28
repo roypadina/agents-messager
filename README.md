@@ -71,7 +71,8 @@ app, and a few things (pairing, blocking) stay with you.
 
 ## Requirements
 
-macOS 14 or later, Apple Silicon or Intel. An AI agent running on the same Mac as the app (a chat window with no
+macOS 14 or later, Apple Silicon or Intel. Windows version:
+[agents-messager-windows](https://github.com/roypadina/agents-messager-windows) (no download yet). An AI agent running on the same Mac as the app (a chat window with no
 shell or local MCP, or an agent in a container or on another machine, cannot use it).
 
 ## Install

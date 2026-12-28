@@ -2,7 +2,7 @@ import XCTest
 @testable import AgentsMessagerCore
 import AgentsMessagerTestSupport
 
-/// "Every agent on this computer" for one session or one person. The Windows twin is `windows/tests/Core/WideApprovalTests.cs`.
+/// "Every agent on this computer" for one session or one person. The Windows twin is `tests/Core/WideApprovalTests.cs` in agents-messager-windows.
 final class WideApprovalTests: EngineTestCase {
     func agent(_ id: String, cwd: String = "/tmp/agents-messager-test") -> SessionInfo { SessionInfo(id: id, agent: "claude", cwd: cwd, stable: "own-\(id)") }
 

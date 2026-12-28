@@ -666,10 +666,10 @@ final class EnginePushTests: EngineTestCase {
         let a = try await peer("Alice")
         let b = try await peer("Bob")
         try await pair(a, b)
-        let old = SessionInfo(id: "t-old", agent: "codex", cwd: "/tmp/agents-messager-test", pid: 778, wake: [.ghostex("S6c:P5xm0:G77xx")])
+        let old = SessionInfo(id: "t-old", agent: "codex", cwd: "/tmp/agents-messager-test", pid: 778, wake: [.ghostex("S1a:P2bcd:G34cd")])
         _ = try await chatJoinedByB(a, b, sessions: [old])
         // a Codex thread switch in the same pane: the new thread says hello first, then the old one is released
-        _ = await b.e.hello(SessionInfo(id: "t-new", agent: "codex", cwd: "/tmp/agents-messager-test", pid: 778, wake: [.ghostex("S6c:P5xm0:G77xx")]))
+        _ = await b.e.hello(SessionInfo(id: "t-new", agent: "codex", cwd: "/tmp/agents-messager-test", pid: 778, wake: [.ghostex("S1a:P2bcd:G34cd")]))
         await b.e.disconnect("t-old")
         let dormantCount = await b.e.dormant.count
         XCTAssertEqual(dormantCount, 0)
@@ -683,7 +683,7 @@ final class EnginePushTests: EngineTestCase {
             await adapters.run("ghostex-send", target: target, message: msg, path: path, home: "/nonexistent-home", log: { _ in })
         })
         try await pair(a, b)
-        let gx = SessionInfo(id: "claude-777", agent: "claude", cwd: "/tmp/agents-messager-test", pid: 777, wake: [.ghostex("S6c:P5xm0:G66lq")])
+        let gx = SessionInfo(id: "claude-777", agent: "claude", cwd: "/tmp/agents-messager-test", pid: 777, wake: [.ghostex("S1a:P2bcd:G12ab")])
         let chat = try await chatJoinedByB(a, b, sessions: [gx])
         _ = try await b.e.read(chat: chat, session: "claude-777")
         await b.e.disconnect("claude-777")
@@ -691,13 +691,13 @@ final class EnginePushTests: EngineTestCase {
         XCTAssertEqual(dormantCount, 1)
         try await send(a, chat, "m1")
         let bell = Doorbell.messages(1, chat: chat)
-        await eventually("send") { (try? String(contentsOf: argv)) == "agents\nsend\nS6c:P5xm0:G66lq\n--as-user\n\(bell)\n---\n" }
+        await eventually("send") { (try? String(contentsOf: argv)) == "agents\nsend\nS1a:P2bcd:G12ab\n--as-user\n\(bell)\n---\n" }
         await pause(0.2)
         XCTAssertEqual(try String(contentsOf: argv).components(separatedBy: "---\n").count, 2, "one call")
         try await send(a, chat, "m2")  // new messages: one more doorbell, never the old ones again
         await eventually("second") { (try? String(contentsOf: argv))?.components(separatedBy: "---\n").count == 3 }
         let blocks = try String(contentsOf: argv).components(separatedBy: "---\n")
-        XCTAssertEqual(blocks[1], "agents\nsend\nS6c:P5xm0:G66lq\n--as-user\n\(Doorbell.messages(1, chat: chat))\n", "only the new message rings")
+        XCTAssertEqual(blocks[1], "agents\nsend\nS1a:P2bcd:G12ab\n--as-user\n\(Doorbell.messages(1, chat: chat))\n", "only the new message rings")
         // the woken session says hello again: joins and read position come back
         var again = gx; again.id = "claude-888"; again.pid = 888
         await b.e.hello(again)
@@ -718,7 +718,7 @@ final class EnginePushTests: EngineTestCase {
         await b.e.disconnect("claude-1")
         let none = await b.e.dormant.count
         XCTAssertEqual(none, 0)
-        let gx = SessionInfo(id: "claude-2", agent: "claude", cwd: "/tmp/agents-messager-test", wake: [.ghostex("S6c:P5xm0:G66lq")])
+        let gx = SessionInfo(id: "claude-2", agent: "claude", cwd: "/tmp/agents-messager-test", wake: [.ghostex("S1a:P2bcd:G12ab")])
         await b.e.hello(gx)
         _ = try await b.e.join(chat: chat, session: "claude-2")
         await b.e.disconnect("claude-2")
@@ -727,7 +727,7 @@ final class EnginePushTests: EngineTestCase {
         try await send(a, chat, "m1")
         await pause(0.2)
         XCTAssertEqual(seen.all.count, 1, "failed wake falls back to onRequest")
-        let j = await b.e.dormant["ghostex-send|S6c:P5xm0:G66lq"]?.joined[Enc.displayChatId(Enc.parseChatId(chat)!)]
+        let j = await b.e.dormant["ghostex-send|S1a:P2bcd:G12ab"]?.joined[Enc.displayChatId(Enc.parseChatId(chat)!)]
         XCTAssertEqual(j?.rungSeq, 0, "a failed send is not counted as rung")
     }
 

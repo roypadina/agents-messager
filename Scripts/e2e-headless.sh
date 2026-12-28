@@ -484,7 +484,7 @@ for h in $HOMES; do
   mkenv "$h"
   env -i HOME="$HOME" PATH="$PATH" ${DOTNET_ROOT:+DOTNET_ROOT="$DOTNET_ROOT"} AGENTS_MESSAGER_HOME="$HOME/Library/Application Support/AgentsMessager" "$BIN" test pairings >"$T/o" 2>"$T/e"; RC=$?
   OUT=$(cat "$T/o"); ERR=$(cat "$T/e")
-  if [ "$RC" = 97 ]; then  # only windows/tests/e2e/win-shim.py: it never lets a command near a home that is not this run's
+  if [ "$RC" = 97 ]; then  # only tests/e2e/win-shim.py of agents-messager-windows: it never lets a command near a home that is not this run's
     printf 'E0-default-%s\tBLOCKED\t%s\t%s\n' "$h" "test verb refused on the default home" "not run: the PC gets only the test homes of this run" >>"$ROOT/results.tsv"
     D0="default-home test verb not run on the PC"; continue
   fi

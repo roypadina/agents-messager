@@ -4,15 +4,17 @@
 #   agent-instructions/codex/SKILL.md        Codex skill
 #   agent-instructions/generic.md            any other agent (system prompt / AGENTS.md / custom instructions)
 #   Sources/AgentsMessagerCore/AgentInstructions.swift   the three texts for `agents-messager instructions`
-#   windows/src/Core/AgentInstructions.cs   the same texts with Windows wording
-# Usage: Scripts/gen-agent-instructions.sh [OUT_ROOT]   (default: the repo; the sync test runs it into a temp folder and compares.)
+#   WINDOWS_ROOT/src/Core/AgentInstructions.cs   the same texts with Windows wording, for the agents-messager-windows repo
+# Usage: Scripts/gen-agent-instructions.sh [OUT_ROOT [WINDOWS_ROOT]]   (default: the repo, and no C# file; the sync tests of both
+# repos run it into a temp folder and compare.)
 # Pure text (bash + awk): it never builds. The MCP tool list comes from docs/CLI.md, which the CLI doc-sync test keeps true.
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 OUT="${1:-$ROOT_DIR}"
+WINDOWS="${2:-}"
 CORE="$ROOT_DIR/agent-instructions/core.md"
-mkdir -p "$OUT/plugin/skills/agents-messager" "$OUT/agent-instructions/codex" "$OUT/Sources/AgentsMessagerCore" "$OUT/windows/src/Core"
+mkdir -p "$OUT/plugin/skills/agents-messager" "$OUT/agent-instructions/codex" "$OUT/Sources/AgentsMessagerCore"
 
 # "- `tool`: `agents-messager <command>`" for every op that has an MCP tool
 TOOLS="$(awk '
@@ -115,6 +117,9 @@ done
 } > "$OUT/Sources/AgentsMessagerCore/AgentInstructions.swift"
 
 # Only the embedded Windows texts need these substitutions. The skill files above are shared with Swift.
+[[ -n "$WINDOWS" ]] || exit 0
+mkdir -p "$WINDOWS/src/Core"
+
 windows_text() {
   sed \
     -e 's/A Mac app/The {{{{Words.App}}}}/g' \
@@ -157,4 +162,4 @@ done
     };
 }
 EOF_CS
-} > "$OUT/windows/src/Core/AgentInstructions.cs"
+} > "$WINDOWS/src/Core/AgentInstructions.cs"

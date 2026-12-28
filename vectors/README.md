@@ -1,6 +1,7 @@
 # Shared test vectors
 
-The Mac app has an engine in Swift, the Windows app one in C#. These files hold fixed inputs and what the Swift engine makes
+The Mac app has an engine in Swift, the Windows app one in C#, in its own repo
+([agents-messager-windows](https://github.com/roypadina/agents-messager-windows), which holds this repo as a submodule). These files hold fixed inputs and what the Swift engine makes
 of them. Both test suites read them, so a difference between the engines fails a test instead of a chat.
 
 | File | What is in it |
@@ -20,16 +21,18 @@ of them. Both test suites read them, so a difference between the engines fails a
 ## Who writes and who reads
 
 - `Tests/AgentsMessagerCoreTests/VectorTests.swift` computes every entry again and compares it with the files.
-- `windows/tests/Core/VectorTests.cs` reads the files and checks the C# engine.
+- `tests/Core/VectorTests.cs` in agents-messager-windows reads the files and checks the C# engine.
 - Never edit a file by hand. After a wanted change of the Swift engine:
 
       AM_WRITE_VECTORS=1 swift test --filter VectorTests
 
   Then read the diff. Each changed line is something an older version or the other engine sees differently (`AGENTS.md`, Compatibility).
-- `csharp/wire.json` comes from the C# tests, which only write it when asked. Run them with `AM_WRITE_VECTORS=1`, then `swift test --filter VectorTests`:
+- `csharp/wire.json` comes from the C# tests, which only write it when asked. In agents-messager-windows:
 
-      cd windows && dotnet build && AM_WRITE_VECTORS=1 tests/Core/bin/Debug/net10.0/AgentsMessager.Core.Tests --filter-class '*VectorTests'
+      dotnet build && AM_WRITE_VECTORS=1 tests/Core/bin/Debug/net10.0/AgentsMessager.Core.Tests --filter-class '*VectorTests'
 
+  It writes into its submodule `external/agents-messager`. Copy the file here, run `swift test --filter VectorTests`, commit it here,
+  then move the pin there.
 ## Format
 
 A file is an object of groups, a group is a list of entries, every entry has a `name` that is unique in its group.

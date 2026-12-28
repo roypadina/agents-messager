@@ -3,7 +3,7 @@ import XCTest
 @testable import AgentsMessagerCore
 
 /// The shared test vectors in `vectors/` (see `vectors/README.md`): what this engine computes for fixed inputs, read by the C# tests
-/// in `windows/tests/Core/VectorTests.cs`. A failure here means this engine changed: when that is wanted, write the files again
+/// in `tests/Core/VectorTests.cs` of agents-messager-windows. A failure here means this engine changed: when that is wanted, write the files again
 /// with `AM_WRITE_VECTORS=1 swift test --filter VectorTests` and look at the diff, it is a change the other engine needs too.
 final class VectorTests: XCTestCase {
     typealias Obj = [String: Any]

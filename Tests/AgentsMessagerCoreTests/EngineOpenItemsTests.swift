@@ -66,7 +66,7 @@ final class EngineOpenItemsTests: EngineTestCase {
         let a = try await peer("Alice"), b = try await peer("Bob", ghostex: { ref, msg in rec.attempt("\(ref)|\(msg)") })
         try await pair(a, b)
         let live = SessionInfo(id: "claude-\(me)", agent: "claude", cwd: "/tmp/agents-messager-test", pid: me)
-        let gx = SessionInfo(id: "claude-77", agent: "claude", cwd: "/tmp/agents-messager-test", wake: [.ghostex("S6c:P5xm0:G66lq")])
+        let gx = SessionInfo(id: "claude-77", agent: "claude", cwd: "/tmp/agents-messager-test", wake: [.ghostex("S1a:P2bcd:G12ab")])
         let chat = try await start(a, b, sessions: [live, gx])
         await b.e.disconnect("claude-77")  // the Ghostex agent sleeps: a dormant record
         let dormantBefore = await b.e.dormant.count
@@ -220,7 +220,7 @@ final class EngineOpenItemsTests: EngineTestCase {
         let child = Process(); child.executableURL = URL(fileURLWithPath: "/bin/sleep"); child.arguments = ["60"]; try child.run()
         defer { if child.isRunning { child.terminate() } }
         let pid = Int(child.processIdentifier)
-        let s = SessionInfo(id: "claude-\(pid)", agent: "claude", cwd: "/tmp/agents-messager-test", pid: pid, wake: [.ghostex("S6c:P5xm0:G66lq")])
+        let s = SessionInfo(id: "claude-\(pid)", agent: "claude", cwd: "/tmp/agents-messager-test", pid: pid, wake: [.ghostex("S1a:P2bcd:G12ab")])
         let chat = try await start(a, b, sessions: [s])
         await b.e.hookStart(s)
         await b.e.disconnect(s.id)  // the MCP side closes: the session stays

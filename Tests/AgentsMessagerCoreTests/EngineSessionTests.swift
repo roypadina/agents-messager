@@ -137,11 +137,11 @@ final class EngineSessionTests: EngineTestCase {
         let a = try await peer("Alice")
         let b = try await peer("Bob", ghostex: { ref, msg in rec.attempt("\(ref)|\(msg)") })
         try await pair(a, b)
-        let gx = claude("claude-1", wake: [.ghostex("S6c:P5xm0:G66lq")])
+        let gx = claude("claude-1", wake: [.ghostex("S1a:P2bcd:G12ab")])
         let id = try await session(a, b, joined: [gx])
         try await b.e.setInstructions(chat: id, to: "dormant scope", by: "app")
         await b.e.disconnect("claude-1")  // host gone
-        let woken = claude("claude-2", wake: [.ghostex("S6c:P5xm0:G66lq")])
+        let woken = claude("claude-2", wake: [.ghostex("S1a:P2bcd:G12ab")])
         await b.e.hookStart(woken)
         let stop = await b.e.hookStop(woken)
         XCTAssertTrue(stop.reason?.contains("dormant scope") == true, "the new process has not seen them: \(stop.reason ?? "nil")")
@@ -179,10 +179,10 @@ final class EngineSessionTests: EngineTestCase {
 
     func testADifferentStableIdRestoresNothing() async throws {
         let (a, b) = try await paired()
-        let id = try await session(a, b, joined: [stableClaude("claude-1", stable: "uuid-A", wake: [.ghostex("S6c:P5xm0:G66lq")])])
+        let id = try await session(a, b, joined: [stableClaude("claude-1", stable: "uuid-A", wake: [.ghostex("S1a:P2bcd:G12ab")])])
         await b.e.disconnect("claude-1")
         // same terminal (wake spec) but another agent session: not the same agent
-        let other = stableClaude("claude-2", stable: "uuid-B", wake: [.ghostex("S6c:P5xm0:G66lq")])
+        let other = stableClaude("claude-2", stable: "uuid-B", wake: [.ghostex("S1a:P2bcd:G12ab")])
         await b.e.hookStart(other)
         let none = await b.e.joinedSessions(chat: id)
         XCTAssertTrue(none.isEmpty)
@@ -234,9 +234,9 @@ final class EngineSessionTests: EngineTestCase {
         XCTAssertEqual(back, ["claude-9"])
         await b2.e.stop()
         // a record written before `stable` existed
-        let old = Data(#"{"key":"ghostex-send|S6c:P5xm0:G66lq","spec":{"adapter":"ghostex-send","target":"S6c:P5xm0:G66lq"},"joined":{"c":1},"at":5}"#.utf8)
+        let old = Data(#"{"key":"ghostex-send|S1a:P2bcd:G12ab","spec":{"adapter":"ghostex-send","target":"S1a:P2bcd:G12ab"},"joined":{"c":1},"at":5}"#.utf8)
         let d = try JSONDecoder().decode(DormRec.self, from: old)
-        XCTAssertNil(d.stable); XCTAssertEqual(d.spec?.target, "S6c:P5xm0:G66lq")
+        XCTAssertNil(d.stable); XCTAssertEqual(d.spec?.target, "S1a:P2bcd:G12ab")
     }
 
     func testStableIdComesFromTheHookStdinThenTheHostEnv() {

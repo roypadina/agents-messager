@@ -44,8 +44,8 @@ final class HostTests: EngineTestCase {
 
     /// A v0.1 mcp/hook process sends `harness`, `ghostexRef`, `codexThread`; a new one sends `agent` and `wake`.
     func testOldAndNewSessionObjectsAreBothAccepted() {
-        let old = AgentHost.session(["session": ["id": "o", "harness": "codex", "cwd": "/tmp", "pid": 5, "ghostexRef": "S6c:P5xm0:G66lq", "codexThread": "thr-1"]])
-        XCTAssertEqual(old, SessionInfo(id: "o", agent: "codex", cwd: "/tmp", pid: 5, wake: [.codex("thr-1"), .ghostex("S6c:P5xm0:G66lq")]))
+        let old = AgentHost.session(["session": ["id": "o", "harness": "codex", "cwd": "/tmp", "pid": 5, "ghostexRef": "S1a:P2bcd:G12ab", "codexThread": "thr-1"]])
+        XCTAssertEqual(old, SessionInfo(id: "o", agent: "codex", cwd: "/tmp", pid: 5, wake: [.codex("thr-1"), .ghostex("S1a:P2bcd:G12ab")]))
         let new = AgentHost.session(["session": ["id": "n", "agent": "gemini", "cwd": "/tmp", "name": "N",
                                                   "wake": [["adapter": "my-agent", "target": "t1"], ["adapter": "Bad", "target": "t2"], ["adapter": "my-agent", "target": "-x"]]]])
         XCTAssertEqual(new, SessionInfo(id: "n", agent: "gemini", cwd: "/tmp", name: "N", wake: [WakeSpec(adapter: "my-agent", target: "t1")]))
@@ -55,15 +55,15 @@ final class HostTests: EngineTestCase {
     func testOldStyleSessionObjectReachesTheEngineOverTheHandler() async throws {
         let a = try await peer("Alice")
         let h = AgentHost(engine: a.e)
-        let r = await call(h, 1, ["op": "hello", "session": ["id": "old", "harness": "claude", "cwd": "/tmp/agents-messager-test", "ghostexRef": "S6c:P5xm0:G66lq"]])
+        let r = await call(h, 1, ["op": "hello", "session": ["id": "old", "harness": "claude", "cwd": "/tmp/agents-messager-test", "ghostexRef": "S1a:P2bcd:G12ab"]])
         XCTAssertEqual(r["ok"] as? Bool, true)
         let s = await a.e.sessions["old"]
         XCTAssertEqual(s?.info.agent, "claude")
-        XCTAssertEqual(s?.info.wake, [.ghostex("S6c:P5xm0:G66lq")])
+        XCTAssertEqual(s?.info.wake, [.ghostex("S1a:P2bcd:G12ab")])
         // identify merges a wake spec learned later
         _ = await call(h, 1, ["op": "identify", "session": ["id": "old", "agent": "claude", "cwd": "/tmp/agents-messager-test", "wake": [["adapter": "codex-queue", "target": "thr-2"]]]])
         let m = await a.e.sessions["old"]
-        XCTAssertEqual(m?.info.wake, [.ghostex("S6c:P5xm0:G66lq"), .codex("thr-2")])
+        XCTAssertEqual(m?.info.wake, [.ghostex("S1a:P2bcd:G12ab"), .codex("thr-2")])
     }
 
     func testHookStopBlocksOnce() async throws {
@@ -330,8 +330,8 @@ final class WakeAdapterTests: EngineTestCase {
 
 final class AgentEnvTests: XCTestCase {
     func testDetection() {
-        let c = AgentEnv.session(env: ["CLAUDE_CODE_SESSION_ID": "x", "GHOSTEX_GLOBAL_SESSION_REF": "S6c:P5xm0:G66lq"], cwd: "/t", pid: 7)
-        XCTAssertEqual(c, SessionInfo(id: "claude-7", agent: "claude", cwd: "/t", pid: 7, wake: [.ghostex("S6c:P5xm0:G66lq")], stable: "x"))
+        let c = AgentEnv.session(env: ["CLAUDE_CODE_SESSION_ID": "x", "GHOSTEX_GLOBAL_SESSION_REF": "S1a:P2bcd:G12ab"], cwd: "/t", pid: 7)
+        XCTAssertEqual(c, SessionInfo(id: "claude-7", agent: "claude", cwd: "/t", pid: 7, wake: [.ghostex("S1a:P2bcd:G12ab")], stable: "x"))
         let x = AgentEnv.session(env: [:], cwd: "/t", pid: 7, thread: "thr")
         XCTAssertEqual(x.wake, [.codex("thr")]); XCTAssertEqual(x.agent, "codex"); XCTAssertEqual(x.id, "thr")
         let o = AgentEnv.session(env: [:], cwd: "/t", pid: 7, selfPid: 99)
@@ -340,15 +340,15 @@ final class AgentEnvTests: XCTestCase {
     }
 
     func testOverridesWinOverDetection() {
-        let env = ["CLAUDE_CODE_SESSION_ID": "x", "GHOSTEX_GLOBAL_SESSION_REF": "S6c:P5xm0:G66lq", "AGENTS_MESSAGER_SESSION": "my-id",
+        let env = ["CLAUDE_CODE_SESSION_ID": "x", "GHOSTEX_GLOBAL_SESSION_REF": "S1a:P2bcd:G12ab", "AGENTS_MESSAGER_SESSION": "my-id",
                    "AGENTS_MESSAGER_AGENT": "Gemini CLI", "AGENTS_MESSAGER_NAME": "Notes helper",
-                   "AGENTS_MESSAGER_WAKE": "my-agent:tgt-1,ghostex-send:S6c:P5xm0:G1,bad adapter:x,nocolon,my-agent:--"]
+                   "AGENTS_MESSAGER_WAKE": "my-agent:tgt-1,ghostex-send:S1a:P2bcd:G1,bad adapter:x,nocolon,my-agent:--"]
         for hook in [false, true] {
             let s = AgentEnv.session(env: env, cwd: "/t", pid: 7, thread: hook ? nil : "thr", hook: hook)
             XCTAssertEqual(s.id, "my-id")
             XCTAssertEqual(s.agent, "Gemini CLI"); XCTAssertEqual(s.wireLabel, "gemini-cli")
             XCTAssertEqual(s.name, "Notes helper")
-            XCTAssertEqual(s.wake, [WakeSpec(adapter: "my-agent", target: "tgt-1"), .ghostex("S6c:P5xm0:G1")], "invalid entries skipped, detection replaced")
+            XCTAssertEqual(s.wake, [WakeSpec(adapter: "my-agent", target: "tgt-1"), .ghostex("S1a:P2bcd:G1")], "invalid entries skipped, detection replaced")
         }
         XCTAssertTrue(AgentEnv.helloEarly(["AGENTS_MESSAGER_SESSION": "i"]))
         XCTAssertFalse(AgentEnv.helloEarly([:]))

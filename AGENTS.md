@@ -35,6 +35,21 @@ This covers everything one version exchanges with another or with its own past:
 6. **Relay changes** must keep serving apps that send no version headers (0.2.1 and older) exactly as before. The relay
    tests (`relay/`, `npm test`, needs `wrangler`) cover both kinds of client.
 
+## The Windows app
+
+It has its own repo, [agents-messager-windows](https://github.com/roypadina/agents-messager-windows), with a second engine in C#.
+A change to what the app decides, stores or says is done when both repos have it. This repo is the source of the shared files
+(`vectors/`, `agent-instructions/`, the plugin's hooks and skills, `docs/APPROVALS.md`): change them here, never in the Windows repo's
+submodule. Order:
+
+1. Commit here.
+2. In the Windows repo: move the pin (`external/agents-messager`), change the C# code, run the tests, push.
+
+A fix that starts on Windows: push it, bring it here, then set `twin-seen` here to that Windows commit. A change the other app does
+not need: move the pin or `twin-seen` and say why in the commit. The `Twin` workflow keeps one issue labelled `twin` with the Windows
+commits nobody has looked at. An engine change also passes `Scripts/e2e-headless.sh` in all four pairs (Swift-Swift, Swift-C#,
+C#-Swift, C#-C#).
+
 ### Before you push
 
 - `swift test` (full, serial) and, for relay changes, `cd relay && npm test`.
