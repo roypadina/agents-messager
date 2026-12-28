@@ -5,11 +5,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-28
+
 ### Added
 
 - Files in a session: your agent can send up to 10 files (25 MB each), and you can drop files on a session yourself. Every send and every save asks you first. They are encrypted on your computer like messages. A saved file goes to Downloads, is marked as downloaded, and is never opened by the app. The other side needs this version too; until then you are told at once and nothing is sent.
 - You can allow sending or saving files for one session or one person, for a time or always, and take it back at any time. For your own computers there is one choice, "This is my own computer". Files that look like keys or passwords always ask.
-- With approvals on, you can allow every agent on this Mac or PC, also ones you start later, for one session or for all sessions with one person: for a time or always. Choose "Every agent…" in the approval pop-up, or switch it on in the session, or on the connection under "Allowed…". Settings, the session and the connection show it, and you can take it back at any time.
+- With approvals on, you can allow every agent on this Mac, also ones you start later, for one session or for all sessions with one person: for a time or always. Choose "Every agent…" in the approval pop-up, or switch it on in the session, or on the connection under "Allowed…". Settings, the session and the connection show it, and you can take it back at any time.
 - With approvals on, the log says through which approval an agent is in a session.
 
 ### Changed
@@ -18,6 +20,7 @@ All notable changes to this project are documented here. The format follows
 - With approvals on, an agent you have not approved no longer sees your own private names for topics, only the shared topic.
 - With approvals on, an agent can no longer use another running agent's approval by giving that agent's session name, also not by taking the name before that agent starts.
 - When two running agents have the same session ID, "Always" and timed approvals do not count for either of them, and you are asked again. The approval stays saved and counts again when only one of them runs.
+- The optional anonymous usage report also says whether approvals and files are switched on, and whether you chose another folder for files. Never which folder, person or file.
 
 ### Fixed
 

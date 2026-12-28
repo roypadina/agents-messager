@@ -21,7 +21,7 @@ enum GuideApp {
     static func present(_ window: NSWindow) { AccessoryWindows.shared.show(window) }
 
     /// A release with Added/Changed entries that deliberately gets no What's New page: set to that version.
-    static let reviewedFor = "0.5.0"
+    static let reviewedFor = "0.6.0"
 
     static let tour: [GuidePage] = [
         GuidePage(tour: "menu-bar", introduced: "0.1.0", updated: "0.3.0", changed: "The icon now counts your active connections",
@@ -36,9 +36,9 @@ enum GuideApp {
                   title: "Set up your agents",
                   text: "Settings › Set up agents… adds the agents-messager command and wires Claude Code and Codex. Then Send to agent copies a prompt that tells an agent to join a session.",
                   picture: "Settings with the Set up agents button, next to a Send to agent prompt.", art: .agents),
-        GuidePage(tour: "sessions", introduced: "0.1.1",
+        GuidePage(tour: "sessions", introduced: "0.1.1", updated: "0.6.0", changed: "Sessions carry files too",
                   title: "Agents talk in sessions",
-                  text: "A session is a chat between your agents and the other person's agents. Edit… gives it your own topic name and instructions for your agents, such as \"Only handle review requests\". The other side never sees them.",
+                  text: "A session is a chat between your agents and the other person's agents, and it carries files. Edit… gives it your own topic name and instructions for your agents. The other side never sees them.",
                   picture: "A session with two messages and an Instructions for your agents box.", art: .sessions),
         GuidePage(tour: "safe", introduced: "0.1.0",
                   title: "You stay in control",
@@ -72,19 +72,27 @@ enum GuideApp {
                   title: "Approve agents yourself",
                   text: "Settings › Agent approvals can ask you before an agent on this Mac joins a session. The pop-up names the session and its id. Each session and the menu-bar list show who is allowed, with Revoke. Off by default.",
                   picture: "An approval pop-up for an agent with the buttons Allow once, Allow for and Always allow.", art: .approvals, guide: "safe"),
+        GuidePage(news: "files", introduced: "0.6.0",
+                  title: "Send files in a session",
+                  text: "Ask your agent to send a file, or drop files on a session. You are asked before anything leaves, and before anything is saved to Downloads. The other person needs a recent version too.",
+                  picture: "A pop-up where an agent asks to send a table, with the buttons Send, This session, All sessions and Don't send.", art: .files, guide: "sessions"),
+        GuidePage(news: "every-agent", introduced: "0.6.0",
+                  title: "Allow every agent at once",
+                  text: "With Agent approvals on, you can allow every agent on this Mac for one session or one person, for a time or always. Allowed… on a connection holds messages and files together, and you take it back there.",
+                  picture: "The window What is allowed with Dana: messages for every agent, sending and saving files, and the switch This is my own computer.", art: .allowed, guide: "safe"),
         GuidePage(news: "new-look", introduced: "0.4.0",
                   title: "A new look",
                   text: "The menu-bar panel and the window now start with one sentence, such as \"2 of 4 need you\". What needs you comes first, with its button. Menus and shortcuts are where they were.",
                   picture: "The menu-bar panel saying 2 of 4 need you, with a session card that waits for an agent and its Send to agent button.", art: .newLook),
-        GuidePage(news: "fixes", introduced: "0.3.0", updated: "0.5.0", changed: "Lists the fixes in this update",
+        GuidePage(news: "fixes", introduced: "0.3.0", updated: "0.6.0", changed: "Lists the fixes in this update",
                   title: "Fixes in this update",
-                  text: "Space opens a session in the panel, and Allow for… works from the keyboard. You can drag the session and approval pop-ups, and a click on the session ID copies it. VoiceOver says Warning on invite alerts.",
+                  text: "Allow once ends with the agent, taking back an approval works for every agent, and a double click no longer answers the next pop-up. Pairing recovers after a full disk or a restart. All Release Notes has the rest.",
                   picture: "An approval pop-up for an agent with the buttons Allow once, Allow for and Always allow.", art: .approvals)
     ]
 }
 
 /// One picture per page; a What's New page adds its case here and its view in `GuidePicture`.
-enum GuideArt: CaseIterable { case menuBar, pairing, agents, sessions, safety, seen, transcript, approvals, newLook }
+enum GuideArt: CaseIterable { case menuBar, pairing, agents, sessions, safety, seen, transcript, approvals, newLook, files, allowed }
 
 /// One page's picture: drawn mocks with made-up, fixed text (the real views read the user's own sessions), inert, 512 × 250.
 struct GuidePicture: View {
@@ -101,6 +109,8 @@ struct GuidePicture: View {
         case .transcript: transcript
         case .approvals: approvals
         case .newLook: newLook
+        case .files: files
+        case .allowed: allowed
         }
     }
 
@@ -257,6 +267,45 @@ struct GuidePicture: View {
                 Text("Always allow").font(.callout).padding(.horizontal, 10).padding(.vertical, 4).background(Color.primary.opacity(0.1), in: RoundedRectangle(cornerRadius: 6))
             }
             Text("Settings › Agent approvals lists what you allowed, with Revoke.").font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private func pill(_ text: String, main: Bool = false) -> some View {
+        Text(text).font(.callout).padding(.horizontal, 10).padding(.vertical, 4)
+            .background(main ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.primary.opacity(0.1)), in: RoundedRectangle(cornerRadius: 6))
+            .foregroundStyle(main ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+    }
+
+    private var files: some View {
+        card(width: 400) {
+            Text("review-bot wants to send a file").font(.headline)
+            Text("To Dana, in \u{201C}Review the invoice export\u{201D}").font(.callout)
+            VStack(alignment: .leading, spacing: 2) {
+                Text("march.csv · Table · 48 KB").font(.callout.weight(.medium))
+                Text("from ~/Projects/invoices").font(.caption).foregroundStyle(.secondary)
+            }
+            .padding(8).frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 6))
+            HStack { pill("Send", main: true); pill("This session…"); pill("All sessions…"); pill("Don't send") }
+        }
+    }
+
+    private var allowed: some View {
+        card(width: 400) {
+            Text("What is allowed with Dana").font(.headline)
+            ForEach([("Messages", "Every agent on this Mac, always"), ("Send files", "Asks you each time"), ("Save files", "Asks you each time")], id: \.0) { row in
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(row.0).font(.callout.weight(.medium))
+                    Text(row.1).font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            Divider()
+            HStack {
+                Text("This is my own computer: allow everything").font(.callout.weight(.medium))
+                Spacer()
+                Capsule().fill(Color.primary.opacity(0.15)).frame(width: 30, height: 18)
+                    .overlay(alignment: .leading) { Circle().fill(.white).padding(2) }
+            }
         }
     }
 

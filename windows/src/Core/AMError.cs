@@ -3,7 +3,7 @@ namespace AgentsMessager;
 public static class AppInfo
 {
     /// <summary>Same number as `agentsMessagerVersion` in the Swift engine: one version for both apps.</summary>
-    public const string Version = "0.5.0";
+    public const string Version = "0.6.0";
 }
 
 /// <summary>An error with a text for the user or the agent. Two errors with the same text are equal.</summary>

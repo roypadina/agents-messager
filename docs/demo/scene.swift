@@ -130,7 +130,7 @@ private struct Art {
     maya.model.tab = .chats
     maya.model.selectedChat = chat
     await maya.model.refresh()
-    let talk = scrolledWindow(MainView(model: maya.model), size: CGSize(width: 860, height: 600))
+    let talk = scrolledWindow(MainView(model: maya.model), size: CGSize(width: 860, height: 640))
 
     let read = await look()
     await maya.engine.stop()
@@ -193,7 +193,7 @@ private func size(_ image: CGImage) -> CGSize { CGSize(width: CGFloat(image.widt
     let review = at(panelAt, Targets.review.x, Targets.review.y)
     let allow = at(noticeAt, Targets.allow.x, Targets.allow.y)
     let itemCenter = CGPoint(x: item.midX, y: Demo.barHeight / 2)
-    let talk = scaled(art.talk, 0.75)  // the biggest window: smaller, so the caption stays under it
+    let talk = scaled(art.talk, 0.705)  // the biggest window: smaller, so the caption stays under it
 
     func finish(_ c: Canvas, _ path: CursorPath, _ t: Double, alpha: CGFloat = 1) -> CGImage {
         let click = path.click(t)

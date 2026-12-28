@@ -93,11 +93,13 @@ final class UsageDataTests: XCTestCase {
         try await w.pair(dana, noam, aliasOfB: "secret-alias", aliasOfA: "x")
         _ = try await w.openChat(from: noam, to: dana, alias: "x", title: "secret topic", text: "secret message")
         await dana.model.refresh()
-        let settings = dana.model.usageSettings(AppSettings(excludedFolders: ["/Users/someone/secret"], popupSeconds: 40))
+        var own = AppSettings(excludedFolders: ["/Users/someone/secret"], popupSeconds: 40); own.filesFolder = "/Users/someone/secret"
+        let settings = dana.model.usageSettings(own)
         let report = UsageData.report(installDate: Date(timeIntervalSinceNow: -10 * 86400), settings: settings, counts: ["messages": 3], now: Date())
         XCTAssertEqual(Set(report.keys), ["app", "install", "day", "version", "build", "os", "arch", "lang", "installAge", "settings", "counts", "otherApps"])
-        XCTAssertEqual(Set(settings.keys), ["connections", "sessions", "excludedFolders", "popupSeconds", "launchAtLogin", "autoUpdateChecks"])
+        XCTAssertEqual(Set(settings.keys), ["connections", "sessions", "excludedFolders", "popupSeconds", "agentApprovals", "sendFiles", "takeFiles", "filesFolder", "launchAtLogin", "autoUpdateChecks"])
         XCTAssertEqual(settings["popupSeconds"], "custom")
+        XCTAssertEqual(settings["filesFolder"], "custom")
         XCTAssertEqual(settings["excludedFolders"], "1-2")
         let text = String(data: try JSONSerialization.data(withJSONObject: report), encoding: .utf8)!
         for secret in ["secret", "someone", "Users", "workers.dev"] { XCTAssertFalse(text.contains(secret), secret) }

@@ -11,6 +11,10 @@ extension AppModel {
             "sessions": UsageData.bucket(counts?.openChats ?? 0),
             "excludedFolders": UsageData.bucket(settings.folders.count),
             "popupSeconds": settings.popup == 15 ? "default" : "custom",
+            "agentApprovals": String(approvalsOn),
+            "sendFiles": String(settings.sendFiles != false),
+            "takeFiles": String(settings.takeFiles != false),
+            "filesFolder": settings.filesFolder == nil ? "default" : "custom",
             "launchAtLogin": String(SMAppService.mainApp.status == .enabled),
             "autoUpdateChecks": String(UserDefaults.standard.object(forKey: "SUEnableAutomaticChecks") as? Bool ?? true),
         ]

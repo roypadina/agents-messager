@@ -18,6 +18,8 @@ an agent is in.
 
 What approvals do not stop:
 
+- **A question that is still open when the other agent ends.** Two running agents have one ID, so the app asks. When nobody answers and the approved
+  one ends, its saved approval counts again and the other one gets in without a click. A new process of the same agent looks just like that.
 - **An agent that is not running, or an ID it left** (after `/clear`). Another agent can give that ID and gets its saved approvals. The same goes for an agent that has not called
   the app since the app started.
 - **A program the app does not know, started by an approved agent.** It counts as the agent that started it. That is also so for an agent
