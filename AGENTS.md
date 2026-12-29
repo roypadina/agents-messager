@@ -45,8 +45,9 @@ submodule. Order:
 1. Commit here.
 2. In the Windows repo: move the pin (`external/agents-messager`), change the C# code, run the tests, push.
 
-A fix that starts on Windows: push it, bring it here, then set `twin-seen` here to that Windows commit. A change the other app does
-not need: move the pin or `twin-seen` and say why in the commit. The `Twin` workflow keeps one issue labelled `twin` with the Windows
+A fix that starts on Windows: push it, bring it here, then set `twin-seen` here to that Windows commit. Every change here gets a line in the Windows
+repo's `MAC-CHANGES.md` (`to do`, `done` or `not for Windows`): the maintainer decides, so ask. A Windows change this app does not need:
+move `twin-seen` and say why in the commit. The `Twin` workflow keeps one issue labelled `twin` with the Windows
 commits nobody has looked at. An engine change also passes `Scripts/e2e-headless.sh` in all four pairs (Swift-Swift, Swift-C#,
 C#-Swift, C#-C#).
 
