@@ -128,8 +128,8 @@ windows_text() {
     -e 's/from the Applications folder or the Dock/from the Start menu/g' \
     -e 's/menu bar icon > Check for Updates, or `brew upgrade --cask [^`]*`/{{{{Words.HowToUpdate}}}}/g' \
     -e 's/`export AGENTS_MESSAGER_SESSION=/set `AGENTS_MESSAGER_SESSION` to `/g' \
-    -e 's/^- Push: the app wakes your thread with `codex queue .*$/- New messages: on Windows the app cannot wake a Codex thread yet. Run `agents-messager wait` as a background command, or read the chat when your user asks. Make one MCP tool call early (`status` or `whoami`), so the app knows this thread./' \
-    -e '/^- CLI only, without MCP: the app does not know your thread id\. /d' \
+    -e '/^- Push: the app wakes your thread/ s/$/ If `agents-messager doctor` says the app cannot find codex.exe, run `agents-messager wait` as a background command./' \
+    -e 's|Export `AGENTS_MESSAGER_WAKE=codex-queue:<your thread id>`|In PowerShell, set `$env:AGENTS_MESSAGER_WAKE = "codex-queue:<your thread id>"`|' \
     -e 's/from the Bash tool/from a shell tool/g' \
     -e 's/`mkdir -p ~\/\.agents\/skills\/agents-messager` then/`New-Item -ItemType Directory -Force ~\/\.agents\/skills\/agents-messager` in PowerShell 7, then/g' \
     -e 's/`agents-messager setup --cli` links `~\/\.local\/bin\/agents-messager`. Make sure `~\/\.local\/bin` is on the PATH\./run `agents-messager setup --cli`./g' \
