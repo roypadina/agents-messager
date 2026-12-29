@@ -43,6 +43,17 @@ final class SetupTests: XCTestCase {
         try s.write(toFile: p, atomically: true, encoding: .utf8)
     }
 
+    func testAProgramClaudeLeavesBehindDoesNotHoldSetupUp() throws {
+        let claude = root.path + "/bin/claude"
+        try write("#!/bin/sh\necho here\nsleep 20 &\nexit 0\n", claude)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: claude)
+        var s = setup()
+        s.outputWait = 0.3
+        let start = Date()
+        XCTAssertEqual(s.pluginInstalled(claude), false)
+        XCTAssertLessThan(Date().timeIntervalSince(start), 10)
+    }
+
     // MARK: marketplace folder
 
     func testMarketplaceDir() throws {

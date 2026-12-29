@@ -13,6 +13,7 @@ public struct Setup {
     public let binary: String
     public let marketplace: String?
     public let dryRun: Bool
+    var outputWait: TimeInterval = 10
     var home: String { env["HOME"] ?? NSHomeDirectory() }
     var codexConfig: String { (env["CODEX_HOME"].flatMap { $0.isEmpty ? nil : $0 } ?? home + "/.codex") + "/config.toml" }
     var link: String { home + "/.local/bin/agents-messager" }
@@ -83,18 +84,32 @@ public struct Setup {
     private func q(_ s: String) -> String { s.contains(where: { " '\"\\$".contains($0) }) ? "'" + s.replacingOccurrences(of: "'", with: "'\\''") + "'" : s }
 
     /// Runs claude with the caller's env, PATH widened like WakeAdapters (an app launch has only /usr/bin:/bin, so `#!/usr/bin/env node` scripts need the usual dirs). Output merged; a missing binary or a start failure is exit -1.
+    private final class Output: @unchecked Sendable {
+        private let lock = NSLock()
+        private var data = Data()
+        func add(_ more: Data) { lock.withLock { data.append(more) } }
+        var text: String { lock.withLock { String(decoding: data, as: UTF8.self) } }
+    }
+
     private func claude(_ bin: String, _ args: [String]) -> (code: Int32, out: String) {
         let p = Process(), pipe = Pipe()
         p.executableURL = URL(fileURLWithPath: bin); p.arguments = args; p.environment = env.merging(["PATH": WakeAdapters.searchDirs(path: env["PATH"] ?? "", home: home).joined(separator: ":")]) { _, new in new }
         p.standardOutput = pipe; p.standardError = pipe; p.standardInput = FileHandle.nullDevice
-        do { try p.run() } catch { return (-1, "\(error)") }
+        let output = Output(), ended = DispatchSemaphore(value: 0)
+        pipe.fileHandleForReading.readabilityHandler = { handle in
+            let data = handle.availableData
+            if data.isEmpty { handle.readabilityHandler = nil; ended.signal() } else { output.add(data) }
+        }
+        do { try p.run() } catch { pipe.fileHandleForReading.readabilityHandler = nil; return (-1, "\(error)") }
         // Runs unprompted at first launch and after updates: a hung `claude` must not leave Settings disabled.
         let stop = DispatchWorkItem { if p.isRunning { p.terminate() } }
         DispatchQueue.global().asyncAfter(deadline: .now() + 120, execute: stop)
-        let data = pipe.fileHandleForReading.readDataToEndOfFile()
         p.waitUntilExit()
         stop.cancel()
-        return (p.terminationStatus, String(decoding: data, as: UTF8.self))
+        // The rest of its output too, but not for ever: a program it started may keep the pipe open.
+        _ = ended.wait(timeout: .now() + outputWait)
+        pipe.fileHandleForReading.readabilityHandler = nil
+        return (p.terminationStatus, output.text)
     }
 
     func pluginInstalled(_ bin: String) -> Bool? {

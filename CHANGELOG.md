@@ -7,6 +7,7 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 - A bug report or feature request you have typed but not sent is back when you open the window again after a quit, an update or a crash. It is kept only on this Mac.
+- Setting up Claude Code no longer waits for ever when a program that Claude Code started stays behind. It waits at most 10 seconds for the rest of the output.
 
 ## [0.6.1] - 2026-12-29
 
