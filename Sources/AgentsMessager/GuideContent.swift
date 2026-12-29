@@ -84,9 +84,9 @@ enum GuideApp {
                   title: "A new look",
                   text: "The menu-bar panel and the window now start with one sentence, such as \"2 of 4 need you\". What needs you comes first, with its button. Menus and shortcuts are where they were.",
                   picture: "The menu-bar panel saying 2 of 4 need you, with a session card that waits for an agent and its Send to agent button.", art: .newLook),
-        GuidePage(news: "fixes", introduced: "0.3.0", updated: "0.6.0", changed: "Lists the fixes in this update",
+        GuidePage(news: "fixes", introduced: "0.3.0", updated: "0.6.1", changed: "Lists the fixes in this update",
                   title: "Fixes in this update",
-                  text: "Allow once ends with the agent, taking back an approval works for every agent, and a double click no longer answers the next pop-up. Pairing recovers after a full disk or a restart. All Release Notes has the rest.",
+                  text: "Your file rules and approvals are kept when the app cannot read its history at the start: it says so and stops, instead of going on without them.",
                   picture: "An approval pop-up for an agent with the buttons Allow once, Allow for and Always allow.", art: .approvals)
     ]
 }
