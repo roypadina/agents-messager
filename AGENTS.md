@@ -47,8 +47,8 @@ submodule. Order:
 
 A fix that starts on Windows: push it, bring it here, then set `twin-seen` here to that Windows commit. Every change here gets a line in the Windows
 repo's `MAC-CHANGES.md` (`to do`, `done` or `not for Windows`): the maintainer decides, so ask. A Windows change this app does not need:
-move `twin-seen` and say why in the commit. The `Twin` workflow keeps one issue labelled `twin` with the Windows
-commits nobody has looked at. An engine change also passes `Scripts/e2e-headless.sh` in all four pairs (Swift-Swift, Swift-C#,
+move `twin-seen` and say why in the commit. The `Twin` workflow lists the Windows
+commits nobody has looked at in its run summary, and opens one issue labelled `twin` when one has waited for a day. An engine change also passes `Scripts/e2e-headless.sh` in all four pairs (Swift-Swift, Swift-C#,
 C#-Swift, C#-C#).
 
 ### Before you push
