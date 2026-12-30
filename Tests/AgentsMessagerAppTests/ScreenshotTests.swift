@@ -150,19 +150,22 @@ final class ScreenshotTests: XCTestCase {
 
     /// First run name prompt, a connection the user renamed (their own name shown next to it), the pairing sheet prefilled with their name.
     func test_renderNames() async throws {
+        let endpoint = UsageData.endpoint
+        UsageData.endpoint = { "http://127.0.0.1:8787" }
+        defer { UsageData.endpoint = endpoint }
         let home = Home(url: FileManager.default.temporaryDirectory.appendingPathComponent("am-shot-\(UUID().uuidString)"))
         defer { try? FileManager.default.removeItem(at: home.url) }
         let fresh = try Engine(home: home, transport: w.relay.transport())
         try await fresh.start()
         let first = SettingsModel(engine: fresh, home: home)
-        try render("first-run-name", NamePromptView(model: first, done: {}), NSSize(width: 440, height: 220))
+        try render("first-run-name", NamePromptView(model: first, done: {}), active: true)
         first.name = "Dana Levi"
-        try render("first-run-name-filled", NamePromptView(model: first, done: {}), NSSize(width: 440, height: 220))
+        try render("first-run-name-filled", NamePromptView(model: first, done: {}), active: true)
         // first launch: what setup did by itself (the text AutoSetup builds), then a failed part
         first.firstRunSetup = "Set up for you:\n  Shell: the agents-messager command (linked in ~/.local/bin)\n  Claude Code: the Agents Messager plugin (restart open Claude Code sessions)\n  Codex: not found on this Mac, skipped\nTo undo: Settings > Remove agent setup, or run `agents-messager setup uninstall`."
-        try render("first-run-setup-summary", NamePromptView(model: first, done: {}), NSSize(width: 440, height: 360))
+        try render("first-run-setup-summary", NamePromptView(model: first, done: {}), active: true)
         first.settingUp = true; first.firstRunSetup = nil
-        try render("first-run-setup-running", NamePromptView(model: first, done: {}), NSSize(width: 440, height: 250))
+        try render("first-run-setup-running", NamePromptView(model: first, done: {}), active: true)
         first.settingUp = false
 
         let (dana, noam, _) = try await fixture()
@@ -271,15 +274,18 @@ final class ScreenshotTests: XCTestCase {
 
     // MARK: Rendering (like AgentReminders' ScreenshotRenderTests)
 
-    func render(_ name: String, _ view: some View, _ size: NSSize) throws {
+    func render(_ name: String, _ view: some View, _ fixedSize: NSSize? = nil, active: Bool = false) throws {
         try FileManager.default.createDirectory(at: Self.dir, withIntermediateDirectories: true)
         PDApp.name = "Agents Messager"  // the test runner's own icon is a folder
         PDApp.icon = NSImage(contentsOf: URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("docs/AppIcon-1024.png"))
+        let size = fixedSize ?? NSHostingView(rootView: view).fittingSize
         for dark in [false, true] {
             let host = NSHostingView(rootView: view.frame(width: size.width, height: size.height, alignment: .top)
                 .background(Color(nsColor: .windowBackgroundColor)).environment(\.controlActiveState, .key))
             host.frame = NSRect(origin: .zero, size: size)
-            let win = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+            let win = active
+                ? FrontWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+                : NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
             win.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
             win.contentView = host
             host.layoutSubtreeIfNeeded()

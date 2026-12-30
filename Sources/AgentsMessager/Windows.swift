@@ -117,7 +117,10 @@ final class NameWindow {
             w.center()
             window = w
         }
-        if let window { AccessoryWindows.shared.show(window) }
+        if let window {
+            UsageData.holdUntilClosed(window)
+            AccessoryWindows.shared.show(window)
+        }
     }
 }
 

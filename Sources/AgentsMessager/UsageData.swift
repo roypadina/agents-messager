@@ -12,6 +12,23 @@ enum UsageData {
     /// Test runs, XCTest and bare `swift run` (no bundle id) never send.
     static var blocked = Bundle.main.bundleIdentifier == nil || NSClassFromString("XCTestCase") != nil
 
+    /// The Welcome window, where the switch is, is open: nothing is sent until it closes.
+    private(set) static var awaitingWelcome = false
+    private static var welcomeCloseObserver: NSObjectProtocol?
+
+    static func holdUntilClosed(_ window: NSWindow) {
+        awaitingWelcome = true
+        if let welcomeCloseObserver { NotificationCenter.default.removeObserver(welcomeCloseObserver) }
+        welcomeCloseObserver = NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification,
+                                                                      object: window, queue: .main) { _ in
+            MainActor.assumeIsolated {
+                awaitingWelcome = false
+                if let welcomeCloseObserver { NotificationCenter.default.removeObserver(welcomeCloseObserver) }
+                welcomeCloseObserver = nil
+            }
+        }
+    }
+
     private static let enabledKey = "usageDataEnabled"
     private static let installKey = "usageDataInstallID"
     private static let countsKey = "usageDataCounts"
@@ -75,6 +92,7 @@ enum UsageData {
 
     /// Call often (each app tick): sends at most once per UTC day, retries a failure after an hour.
     static func sendIfDue(installDate: Date?, settings: @autoclosure () -> [String: String], now: Date = Date()) {
+        guard !awaitingWelcome else { return }
         let url = endpoint()
         guard active, now >= retryAfter,
               UserDefaults.standard.string(forKey: sentDayKey) != day(now),

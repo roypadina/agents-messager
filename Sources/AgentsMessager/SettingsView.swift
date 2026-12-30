@@ -189,12 +189,33 @@ struct NamePromptView: View {
                     .padding(10).frame(maxWidth: .infinity, alignment: .leading)
                     .background(RoundedRectangle(cornerRadius: PDRadius.quote, style: .continuous).fill(theme.soft))
             }
+            UsageDataWelcomeToggle()
         } buttons: {
             Button("Continue", action: save).keyboardShortcut(.defaultAction).pdButton(.filled, tip: "Save the name (↩)")
                 .disabled(model.name.trimmingCharacters(in: .whitespaces).isEmpty)
         }
-        .frame(width: 440).windowLook()
+        .frame(width: 480).windowLook()
     }
 
     private func save() { Task { if await model.saveName() { done() } } }
+}
+
+/// The switch with one short line, for the Welcome window.
+@MainActor
+struct UsageDataWelcomeToggle: View {
+    @State private var on = UsageData.enabled
+
+    var body: some View {
+        if !UsageData.endpoint().isEmpty {
+            PDGroup {
+                PDToggle("Share anonymous usage data",
+                         caption: "Once a day, with a random ID: app and macOS versions, settings, use counts and which of my other apps are installed. Change it later in Settings › Usage Data.",
+                         isOn: Binding(get: { on }, set: {
+                             on = $0
+                             UsageData.enabled = $0
+                         }))
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+    }
 }

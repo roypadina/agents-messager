@@ -101,7 +101,7 @@ More in the [wiki](https://github.com/roypadina/agents-messager/wiki).
 Your identity, connections and sessions live in `~/Library/Application Support/AgentsMessager`, private to your user.
 Messages travel through a relay that carries them to the other Mac. Anonymous usage data (one small report a day:
 app and macOS version, CPU type, language, how long ago you installed, which of my other Mac apps are installed, which settings are on and counters such as messages exchanged, with a random ID; never names, messages, folders or topics) and bug reports are optional; turn the usage data off in
-Settings › Usage Data. The details are in the wiki's Permissions and Privacy page.
+the first-run name window or in Settings › Usage Data. The details are in the wiki's Permissions and Privacy page.
 
 ## Uninstall
 
