@@ -21,7 +21,7 @@ enum GuideApp {
     static func present(_ window: NSWindow) { AccessoryWindows.shared.show(window) }
 
     /// A release with Added/Changed entries that deliberately gets no What's New page: set to that version.
-    static let reviewedFor = "0.6.0"
+    static let reviewedFor = "0.6.2"
 
     static let tour: [GuidePage] = [
         GuidePage(tour: "menu-bar", introduced: "0.1.0", updated: "0.3.0", changed: "The icon now counts your active connections",
@@ -84,9 +84,9 @@ enum GuideApp {
                   title: "A new look",
                   text: "The menu-bar panel and the window now start with one sentence, such as \"2 of 4 need you\". What needs you comes first, with its button. Menus and shortcuts are where they were.",
                   picture: "The menu-bar panel saying 2 of 4 need you, with a session card that waits for an agent and its Send to agent button.", art: .newLook),
-        GuidePage(news: "fixes", introduced: "0.3.0", updated: "0.6.1", changed: "Lists the fixes in this update",
+        GuidePage(news: "fixes", introduced: "0.3.0", updated: "0.6.2", changed: "Lists the fixes in this update",
                   title: "Fixes in this update",
-                  text: "Your file rules and approvals are kept when the app cannot read its history at the start: it says so and stops, instead of going on without them.",
+                  text: "A report or a request you typed but did not send is back when you open its window again, also after a quit, an update or a crash. Setting up Claude Code no longer waits for ever for its answer.",
                   picture: "An approval pop-up for an agent with the buttons Allow once, Allow for and Always allow.", art: .approvals)
     ]
 }

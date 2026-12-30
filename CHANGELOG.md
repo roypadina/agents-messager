@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-30
+
 ### Added
 - The first-run name window lets you turn off anonymous usage data.
 
