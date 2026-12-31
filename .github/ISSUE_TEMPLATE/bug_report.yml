@@ -28,7 +28,7 @@ body:
     id: version
     attributes:
       label: Agents Messager version and install method
-      placeholder: "0.6.2, Homebrew"
+      placeholder: "0.7.0, Homebrew"
     validations:
       required: true
   - type: input

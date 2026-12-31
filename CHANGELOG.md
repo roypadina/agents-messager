@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-31
+
 ### Added
 - Choose when a pop-up tells you about a new version: when it is out, once a week or never. The menu and Settings always show it, with the changes of every version you missed.
 - Drag pop-ups to move them. Snooze a message or use Later on an approval to bring it back in 15 minutes, 1 hour or 4 hours.

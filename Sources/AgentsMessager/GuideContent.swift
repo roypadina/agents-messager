@@ -84,7 +84,7 @@ enum GuideApp {
                   title: "A new look",
                   text: "The menu-bar panel and the window now start with one sentence, such as \"2 of 4 need you\". What needs you comes first, with its button. Menus and shortcuts are where they were.",
                   picture: "The menu-bar panel saying 2 of 4 need you, with a session card that waits for an agent and its Send to agent button.", art: .newLook),
-        GuidePage(news: "update-notices", introduced: "NEXT",
+        GuidePage(news: "update-notices", introduced: "0.7.0",
                   title: "Update choices and movable pop-ups",
                   text: "Choose when to hear about updates in Settings. Drag a pop-up to move it. Pick Snooze on messages or Later on approvals to bring them back.",
                   picture: "An approval pop-up with a Later button.", art: .approvals, guide: "sessions"),
