@@ -47,6 +47,25 @@ extension ScreenshotTests {
         XCTAssertFalse(on)
     }
 
+    func testApprovalSnoozeReturnsOnlyWhileTheRequestIsPending() async throws {
+        let (dana, chat) = try await approvalFixture()
+        do { _ = try await dana.engine.join(chat: chat, session: "d1"); XCTFail("joined") } catch is ApprovalWait {}
+        await dana.model.refresh()
+        let request = try XCTUnwrap(dana.model.approvalCard)
+        var reminders: [(Int, @MainActor () async -> Void)] = []
+        dana.model.approvalSnoozes.schedule = { reminders.append(($0, $1)) }
+        dana.model.snoozeApproval(request.id, seconds: 900)
+        XCTAssertNil(dana.model.approvalCard)
+        XCTAssertEqual(dana.model.approvals.map(\.id), [request.id])
+        await reminders[0].1()
+        XCTAssertEqual(dana.model.approvalCard?.id, request.id)
+        dana.model.snoozeApproval(request.id, seconds: 14_400)
+        try await dana.engine.decideApproval(id: request.id, .deny)
+        await reminders[1].1()
+        XCTAssertNil(dana.model.approvalCard)
+        XCTAssertEqual(reminders.map(\.0), [900, 14_400])
+    }
+
     func test_renderApprovals() async throws {
         let (dana, chat) = try await approvalFixture()
         let app = NSApplication.shared

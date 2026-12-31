@@ -48,6 +48,7 @@ struct ApprovalCardView: View {
     var wide: ApprovalScope? = nil  // the second step: every agent on this Mac, for this
     let decide: (ApprovalChoice) -> Void
     let later: () -> Void
+    var snooze: ((Int) -> Void)?
     var widen: (ApprovalScope?) -> Void = { _ in }  // to the second step, or back
     var allowEvery: (ApprovalScope, TimeInterval?) -> Void = { _, _ in }
 
@@ -96,7 +97,7 @@ struct ApprovalCardView: View {
         return n
     }
 
-    private var laterAction: PDNoticeAction { PDNoticeAction("Later", tip: "Hide this; the agent keeps waiting, and it stays in the menu-bar panel", run: later) }
+    private var laterAction: PDNoticeAction { PopupSnoozes.laterAction(hide: later, snooze: snooze) }
 
     /// What the agent wants to do, about what, and what a yes means.
     static func words(_ c: ApprovalChange) -> (wants: String, about: String, then: String) {

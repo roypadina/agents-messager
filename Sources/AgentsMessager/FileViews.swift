@@ -223,6 +223,8 @@ struct FileQuestionCard: View {
     let show: () -> Void
     var review: () -> Void = {}  // more files than fit: the window with all of them
     let later: () -> Void
+    var snooze: ((Int) -> Void)?
+    private var laterAction: PDNoticeAction { PopupSnoozes.laterAction(hide: later, snooze: snooze) }
     static let most = 4
 
     var body: some View { PDNoticeView(notice, style: .island, onDismiss: later) }
@@ -253,7 +255,7 @@ struct FileQuestionCard: View {
         guard fits else {
             n.primary = PDNoticeAction("Look at all \(all.count)…", prominent: true, tip: "See every file, then decide", run: review)
             n.actions = [PDNoticeAction(sending ? "Don't send" : "Don't save", tip: sending ? "The agent is told no" : "\(who) is told that you did not take them") { answer(false) },
-                         PDNoticeAction("Later", tip: "Hide this. It keeps waiting, and it stays in the menu-bar panel.", run: later)]
+                         laterAction]
             return n
         }
         let secret = q.items.contains { $0.secret != nil }  // never the quick answer
@@ -266,7 +268,7 @@ struct FileQuestionCard: View {
         }
         n.actions.append(PDNoticeAction(sending ? "Don't send" : "Don't save", tip: sending ? "The agent is told no" : "\(who) is told that you did not take it") { answer(false) })
         n.actions.append(PDNoticeAction(sending ? "Show" : "Open session", tip: sending ? "Look at the copy that would leave" : "Show it in the session", run: show))
-        n.actions.append(PDNoticeAction("Later", tip: "Hide this. It keeps waiting, and it stays in the menu-bar panel.", run: later))
+        n.actions.append(laterAction)
         return n
     }
 
@@ -280,7 +282,7 @@ struct FileQuestionCard: View {
         n.actions = [PDNoticeAction("Back", tip: "Decide about \(q.items.count == 1 ? "this file" : "these files") only") { widen(false) },
                      PDNoticeAction("Allow for…", tip: "For a time you pick", menu: ApprovalText.durations.map { d in PDMenuItem(d.label) { allow(false, d.seconds) } }),
                      PDNoticeAction("Always allow", tip: "Until you take it back in the connection, the session or Settings") { allow(false, nil) },
-                     PDNoticeAction("Later", tip: "Hide this. It keeps waiting.", run: later)]
+                     laterAction]
         return n
     }
 }

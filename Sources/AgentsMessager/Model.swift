@@ -373,9 +373,18 @@ final class AppModel: ObservableObject {
 
     /// The request the pop-up shows: the oldest one the user has not sent away with Later.
     var approvalCard: ApprovalRequest? { approvals.first { !hiddenApprovals.contains($0.id) } }
+    let approvalSnoozes = PopupSnoozes()
     func hideApproval(_ id: String) { hiddenApprovals.insert(id) }
+    func snoozeApproval(_ id: String, seconds: Int) {
+        hideApproval(id)
+        approvalSnoozes.later(id, seconds: seconds) { [weak self] in
+            guard let self, await engine.approvalRequests().contains(where: { $0.id == id }),
+                  !approvalSnoozes.contains(id) else { return }
+            hiddenApprovals.remove(id)
+        }
+    }
     /// From the menu-bar popover: bring the pop-up back.
-    func reviewApprovals() { hiddenApprovals = [] }
+    func reviewApprovals() { approvalSnoozes.cancelAll(); hiddenApprovals = [] }
     func decide(_ r: ApprovalRequest, _ choice: ApprovalChoice) async {
         do { try await engine.decideApproval(id: r.id, choice) } catch { self.error = errorText(error) }
         await refresh()
@@ -390,8 +399,17 @@ final class AppModel: ObservableObject {
     @Published var reviewingFiles: String?  // a question with more files than the pop-up can show
     var reviewed: FileQuestion? { askedFiles.first { $0.id == reviewingFiles } }
     var ownSend: FileQuestion? { fileQuestions.first { $0.use == .send && $0.name == nil } }
+    let fileSnoozes = PopupSnoozes()
     func hideFiles(_ id: String) { hiddenFiles.insert(id) }
-    func reviewFiles() { hiddenFiles = []; reviewingFiles = nil }
+    func snoozeFiles(_ id: String, seconds: Int) {
+        hideFiles(id)
+        fileSnoozes.later(id, seconds: seconds) { [weak self] in
+            guard let self, await engine.fileQuestions().contains(where: { $0.id == id }),
+                  !fileSnoozes.contains(id) else { return }
+            hiddenFiles.remove(id)
+        }
+    }
+    func reviewFiles() { fileSnoozes.cancelAll(); hiddenFiles = []; reviewingFiles = nil }
     func takesFiles(_ person: String) -> Bool { (connections.first { $0.key == person }?.fc ?? 0) > 0 }
     func fileAllowance(_ use: FileUse, chat: String?, person: String) -> FileAllowance? { fileAllowances.first { $0.what == use && $0.chat == chat && $0.person == person } }
 
@@ -593,6 +611,10 @@ final class PopupModel: ObservableObject {
     let copy: (String) -> Void
     @Published private(set) var current: Item?
     private var shown = Set<String>()
+    let snoozes = PopupSnoozes()
+    private var ready: [Item] = []
+    private var presentation: UUID?
+    var isDragging = false
     @Published var error: String?
     @Published private(set) var copied = false  // "Send to agent" was pressed: the prompt is on the pasteboard
     var onChange: () async -> Void = {}
@@ -609,14 +631,52 @@ final class PopupModel: ObservableObject {
     func show(chat id: String) async {
         guard current == nil, !shown.contains(id), let c = await engine.chats().first(where: { $0.info.id == id }) else { return }
         let who = await engine.connections().first { $0.key == c.with }.map { plain($0.alias.isEmpty ? $0.name : $0.alias) } ?? "removed connection"
-        error = nil
-        copied = false
+        guard current == nil, !shown.contains(id) else { return }
         shown.insert(id)
-        current = Item(chatId: id, who: who, title: topicTitle(c.topicName, c.title), isRequest: c.state == .request)
-        schedule(seconds()) { [weak self] in if self?.current?.chatId == id { self?.dismiss() } }  // a later pop-up is not cut short by this timer
+        present(Item(chatId: id, who: who, title: topicTitle(c.topicName, c.title), isRequest: c.state == .request))
     }
 
-    func dismiss() { current = nil; error = nil }
+    private func present(_ item: Item) {
+        error = nil
+        copied = false
+        let token = UUID()
+        presentation = token
+        current = item
+        hideAfter(seconds(), presentation: token)
+    }
+
+    private func hideAfter(_ seconds: Int, presentation token: UUID) {
+        schedule(seconds) { [weak self] in
+            guard let self, presentation == token else { return }
+            if isDragging { hideAfter(1, presentation: token) } else { dismiss() }
+        }
+    }
+
+    func snooze(seconds: Int) {
+        guard let item = current else { return }
+        snoozes.later(item.chatId, seconds: seconds) { [weak self] in
+            guard let self else { return }
+            ready.append(item)
+            await showReady()
+        }
+        dismiss()
+    }
+
+    private func showReady() async {
+        while current == nil, !ready.isEmpty {
+            let item = ready.removeFirst()
+            guard let chat = await engine.chatList().first(where: { $0.chatId == item.chatId }),
+                  item.isRequest ? chat.state == .request : chat.state != .closed && chat.unreadUnattended > 0 else { continue }
+            if current == nil { present(item) } else { ready.insert(item, at: 0) }
+        }
+    }
+
+    func dismiss() {
+        presentation = nil
+        current = nil
+        error = nil
+        if !ready.isEmpty { Task { [weak self] in await self?.showReady() } }
+    }
     func openChat() { if let c = current { onOpen(c.chatId); dismiss() } }
     func copyID() { current.map { copy($0.chatId) } }
 
@@ -628,7 +688,7 @@ final class PopupModel: ObservableObject {
 
     func decline() async {
         guard let c = current else { return }
-        do { try await engine.decline(chat: c.chatId); current = nil } catch { self.error = errorText(error) }
+        do { try await engine.decline(chat: c.chatId); if current?.chatId == c.chatId { dismiss() } } catch { self.error = errorText(error) }
         await onChange()
     }
 }

@@ -22,7 +22,7 @@ PDS_COMMIT="$(awk '/"identity" : "padinadesignsystem"/{f=1} f&&/"revision"/{gsub
 lib AgentsMessagerCore "$APP"/Sources/AgentsMessagerCore/*.swift
 lib AgentsMessagerTestSupport "$APP"/Tests/AgentsMessagerTestSupport/*.swift
 # Every app view and model file; the three left out start the app or need Sparkle.
-FILES=(); for f in "$APP"/Sources/AgentsMessager/*.swift; do case "${f##*/}" in main.swift|AgentsMessagerApp.swift|Updates.swift) ;; *) FILES+=("$f") ;; esac; done
+FILES=(); for f in "$APP"/Sources/AgentsMessager/*.swift; do case "${f##*/}" in main.swift|AgentsMessagerApp.swift|Updates.swift|UpdateChoice.swift|UpdateNotice.swift|UpdateNoticePanel.swift) ;; *) FILES+=("$f") ;; esac; done
 lib MessagerApp "${FILES[@]}" "$HERE/stubs.swift"
 "${SWIFTC[@]}" -O -lMessagerApp -lAgentsMessagerTestSupport -lAgentsMessagerCore -lPadinaDesignSystem -o "$BUILD/demo" "$HERE/DemoKit.swift" "$HERE/scene.swift"
 

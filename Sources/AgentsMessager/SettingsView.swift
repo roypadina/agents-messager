@@ -10,7 +10,6 @@ struct SettingsView: View {
     @State private var login = SMAppService.mainApp.status == .enabled
     @State private var selection: String?
     // Sparkle's own key; read here so opening Settings never starts the updater (renders, tests).
-    @State private var autoChecks = UserDefaults.standard.object(forKey: "SUEnableAutomaticChecks") as? Bool ?? true
     @State private var usageData = UsageData.enabled
 
     static let width: CGFloat = 520
@@ -133,11 +132,7 @@ struct SettingsView: View {
                     }
                 }
             }
-            PDGroup("Updates") {
-                PDToggle("Check for updates automatically", isOn: $autoChecks)
-                    .onChange(of: autoChecks) { Updates.controller.updater.automaticallyChecksForUpdates = autoChecks }
-                PDBlock { Button("Check for Updates…") { Updates.check() }.pdButton(small: true, tip: "Look for a newer version") }
-            }
+            UpdateSettingsGroup(notice: Updates.notice)
             if !UsageData.endpoint().isEmpty {  // builds without a relay send nothing, so no switch either
                 PDGroup("Usage Data", caption: "Once a day: app version, macOS version and CPU type, language, how long ago you installed, which of the author's other Mac apps are installed, which settings are on and counts such as messages exchanged, with a random ID that isn't tied to you or your Mac. Never names, messages, session topics, instructions, folders or relay addresses. Turning this off deletes the ID.") {
                     PDToggle("Share anonymous usage data", isOn: $usageData)

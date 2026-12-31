@@ -16,7 +16,7 @@ extension AppModel {
             "takeFiles": String(settings.takeFiles != false),
             "filesFolder": settings.filesFolder == nil ? "default" : "custom",
             "launchAtLogin": String(SMAppService.mainApp.status == .enabled),
-            "autoUpdateChecks": String(UserDefaults.standard.object(forKey: "SUEnableAutomaticChecks") as? Bool ?? true),
+            "updateChoice": Updates.choiceForUsage,
         ]
     }
 

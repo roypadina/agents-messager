@@ -126,7 +126,7 @@ final class NameWindow {
 
 /// The window of a pop-up. A click in its first moment was meant for what stood there before, most often as the second click of a double click
 /// on the pop-up before it: it does nothing.
-class PopupWindow: NSPanel {
+class PopupWindow: PopupMovePanel {
     private let clock: () -> TimeInterval, since: TimeInterval
 
     init(contentRect: NSRect, styleMask: NSWindow.StyleMask, clock: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
@@ -152,11 +152,15 @@ final class NoticeWindow {
 
     private let floats = PDFloatPanels()  // tooltips and the menu
     private let panel: Panel
+    private let move: PopupMove
+    private var screenObserver: NSObjectProtocol?
 
-    init(_ view: some View, spoken: String, onEscape: (() -> Void)? = nil) {
-        let style = PDNoticeStyle.island, screen = NSScreen.main?.visibleFrame ?? .zero
-        let size = CGSize(width: style.windowSize.width, height: min(style.windowSize.height, max(screen.height - 24, 100)))
-        panel = Panel(contentRect: NSRect(x: screen.maxX - size.width + 12, y: screen.maxY - size.height - 12, width: size.width, height: size.height),
+    init(_ view: some View, spoken: String, move existingMove: PopupMove? = nil,
+         onEscape: (() -> Void)? = nil, onDragChange: @escaping (Bool) -> Void = { _ in }) {
+        let move = existingMove ?? PopupMove()
+        self.move = move
+        let screen = NSScreen.main?.visibleFrame ?? .zero
+        panel = Panel(contentRect: Self.layout(in: screen, movedWith: move),
                       styleMask: [.nonactivatingPanel, .borderless])
         panel.onEscape = onEscape
         panel.title = "Agents Messager"
@@ -164,16 +168,35 @@ final class NoticeWindow {
         panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
         (panel.backgroundColor, panel.isOpaque, panel.hasShadow) = (.clear, false, false)
-        panel.isMovableByWindowBackground = true  // no title bar, and it can cover what the user wants to see
         let host = PDFirstMouseHostingView(rootView: view.environment(\.pdFloats, floats.floats))
         host.sizingOptions = []  // the window keeps its size
         panel.contentView = host
+        panel.popupMove = move
+        move.attach(to: panel, card: { _ in Self.card }, onDragChange: onDragChange)
+        screenObserver = NotificationCenter.default.addObserver(forName: NSApplication.didChangeScreenParametersNotification,
+                                                                 object: nil, queue: .main) { [weak panel, weak move] _ in
+            MainActor.assumeIsolated {
+                guard let panel, let move, let screen = NSScreen.main?.visibleFrame else { return }
+                move.setFrame(Self.layout(in: screen, movedWith: move), on: panel)
+            }
+        }
         panel.orderFrontRegardless()
         floats.attach(panel)
         AccessibilityNotification.Announcement(spoken).post()  // VoiceOver does not notice such a window by itself
     }
 
+    static var card: PopupMove.Card { .init(width: PDNoticeStyle.width, leftInset: PDNoticeStyle.island.inset) }
+
+    static func layout(in screen: NSRect, movedWith move: PopupMove) -> NSRect {
+        let style = PDNoticeStyle.island
+        let size = CGSize(width: style.windowSize.width, height: min(style.windowSize.height, max(screen.height - 24, 100)))
+        let frame = NSRect(x: screen.maxX - size.width + 12, y: screen.maxY - size.height - 12, width: size.width, height: size.height)
+        return move.placed(frame, card: card)
+    }
+
     func close() {
+        if let screenObserver { NotificationCenter.default.removeObserver(screenObserver) }
+        move.detach()
         floats.detach(panel)
         panel.contentView = nil
         panel.close()
@@ -197,7 +220,8 @@ final class PopupPanel {
         if window != nil, shown == item.chatId { return }
         shown = item.chatId
         window?.close()
-        window = NoticeWindow(PopupView(model: model, item: item), spoken: PopupView.notice(item, model).spoken, onEscape: { [model] in model.dismiss() })
+        window = NoticeWindow(PopupView(model: model, item: item), spoken: PopupView.notice(item, model).spoken,
+                              onEscape: { [model] in model.dismiss() }, onDragChange: { [model] in model.isDragging = $0 })
     }
 }
 
@@ -206,6 +230,8 @@ final class PopupPanel {
 final class ApprovalPanel {
     private var window: NoticeWindow?
     private var shown: String?
+    private var move: PopupMove?
+    private var requestID: String?
     private var wide: (request: String, scope: ApprovalScope)?  // the second step, "every agent", of this request
     private let model: AppModel
 
@@ -214,17 +240,19 @@ final class ApprovalPanel {
     var isShowing: Bool { window != nil }
 
     func update() {
-        guard let r = model.approvalCard else { window?.close(); (window, shown, wide) = (nil, nil, nil); return }
+        guard let r = model.approvalCard else { window?.close(); (window, shown, wide, move, requestID) = (nil, nil, nil, nil, nil); return }
+        if requestID != r.id { requestID = r.id; move = PopupMove() }
         if wide?.request != r.id { wide = nil }
         let signature = r.id + "/\(model.approvals.count)/\(r.twin)/\(wide.map { "\($0.scope)" } ?? "")"
         if window != nil, shown == signature { return }
         shown = signature
         let card = ApprovalCardView(request: r, more: model.approvals.count - 1, wide: wide?.scope,
                                     decide: { [model] c in Task { await model.decide(r, c) } }, later: { [weak self, model] in self?.wide = nil; model.hideApproval(r.id) },
+                                    snooze: { [weak self, model] seconds in self?.wide = nil; model.snoozeApproval(r.id, seconds: seconds) },
                                     widen: { [weak self] s in self?.wide = s.map { (r.id, $0) }; self?.update() },
                                     allowEvery: { [model] s, secs in Task { await model.allowEveryAgent(s, for: secs) } })
         window?.close()
-        window = NoticeWindow(card, spoken: card.notice.spoken)
+        if let move { window = NoticeWindow(card, spoken: card.notice.spoken, move: move) }
     }
 }
 
@@ -240,7 +268,7 @@ final class CardPanel {
     var isShowing: Bool { panel != nil }
 
     func update() {
-        guard let card = model.card else { panel?.orderOut(nil); panel = nil; shown = nil; return }
+        guard let card = model.card else { panel?.close(); panel = nil; shown = nil; return }
         if panel != nil, shown == ObjectIdentifier(card) { return }  // the hosted view observes the card model itself
         shown = ObjectIdentifier(card)
         let p = PopupWindow(contentRect: .zero, styleMask: [.titled, .nonactivatingPanel, .utilityWindow])
@@ -252,8 +280,11 @@ final class CardPanel {
         if let f = NSScreen.main?.visibleFrame {
             p.setFrameTopLeftPoint(NSPoint(x: f.maxX - p.frame.width - 16, y: f.maxY - 16))
         }
+        let move = PopupMove()
+        p.popupMove = move
+        move.attach(to: p, card: { .init(width: $0.width) })
         p.orderFrontRegardless()
-        panel?.orderOut(nil)
+        panel?.close()
         panel = p
     }
 }

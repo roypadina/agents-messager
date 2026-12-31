@@ -480,6 +480,29 @@ final class ModelTests: XCTestCase {
         XCTAssertNil(a.model.pairing)
     }
 
+    func test_popupSnoozeReturnsAWaitingRequestAndDropsAClosedOne() async throws {
+        let a = try await w.peer("Alice"), b = try await w.peer("Bob")
+        try await w.pair(a, b, aliasOfB: "bob", aliasOfA: "alice")
+        let id = try await w.openChat(from: b, to: a, alias: "alice", title: "Review", text: "Hello")
+        let popup = PopupModel(engine: a.engine, copy: { _ in })
+        var reminders: [(Int, @MainActor () async -> Void)] = []
+        var hides: [@MainActor () -> Void] = []
+        popup.snoozes.schedule = { reminders.append(($0, $1)) }
+        popup.schedule = { _, hide in hides.append(hide) }
+        await popup.show(chat: id)
+        popup.snooze(seconds: 900)
+        XCTAssertNil(popup.current)
+        XCTAssertEqual(reminders.map(\.0), [900])
+        await reminders[0].1()
+        XCTAssertEqual(popup.current?.chatId, id)
+        hides[0]()
+        XCTAssertEqual(popup.current?.chatId, id, "The old auto-hide cannot close the returning card")
+        popup.snooze(seconds: 3600)
+        try await a.engine.decline(chat: id)
+        await reminders[1].1()
+        XCTAssertNil(popup.current)
+    }
+
     func test_popupClosesItselfAfterTheSetTime() async throws {
         let a = try await w.peer("Alice"), b = try await w.peer("Bob")
         try await w.pair(a, b, aliasOfB: "bob", aliasOfA: "alice")

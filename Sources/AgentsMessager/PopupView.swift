@@ -23,6 +23,7 @@ struct PopupView: View {
         n.primary = PDNoticeAction("Send to agent", symbol: "doc.on.clipboard", prominent: true, tip: "Copy the join prompt, to paste into the agent that should join") { Task { await model.sendToAgent() } }
         n.actions = [PDNoticeAction("Open session", tip: "Open it in the window") { model.openChat() }]
         if item.isRequest { n.actions.append(PDNoticeAction("Decline", tip: "Say no: the other person is told") { Task { await model.decline() } }) }
+        n.actions.append(PDNoticeAction("Snooze", tip: "Show this pop-up again later", menu: PopupSnoozes.menu { model.snooze(seconds: $0) }))
         n.actions.append(PDNoticeAction("Dismiss", tip: "Close this; the session stays in the list (Esc)") { model.dismiss() })
         return n
     }

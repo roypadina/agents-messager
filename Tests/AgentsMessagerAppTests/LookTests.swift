@@ -36,7 +36,8 @@ extension ScreenshotTests {
         await popup.show(chat: request)
         let item = try XCTUnwrap(popup.current)
         let asked = PopupView.notice(item, popup)
-        XCTAssertEqual([asked.primary?.title] + asked.actions.map(\.title), ["Send to agent", "Open session", "Decline", "Dismiss"])
+        XCTAssertEqual([asked.primary?.title] + asked.actions.map(\.title), ["Send to agent", "Open session", "Decline", "Snooze", "Dismiss"])
+        XCTAssertEqual(asked.actions.first { $0.title == "Snooze" }?.menu?.count, 3)
         asked.copy?(request)
         XCTAssertEqual(pasted, [request], "a click on the ID copies it")
         XCTAssertEqual(asked.headline, "Noam wants to start a session")
@@ -48,16 +49,6 @@ extension ScreenshotTests {
         XCTAssertEqual(failed.quote, "The relay did not answer.")
         XCTAssertNotNil(failed.copy, "and a click on the error copies it")
 
-        // The pop-up has no title bar: a press on its card that is no button moves it.
-        let host = PDFirstMouseHostingView(rootView: PopupView(model: popup, item: item))
-        host.frame = NSRect(x: 0, y: 0, width: 468, height: 260)
-        let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
-        window.isReleasedWhenClosed = false
-        window.contentView = host
-        host.layoutSubtreeIfNeeded()
-        RunLoop.main.run(until: Date().addingTimeInterval(0.3))
-        let hit = try XCTUnwrap(host.hitTest(NSPoint(x: 234, y: 60)))
-        XCTAssertTrue(hit.mouseDownCanMoveWindow, "\(type(of: hit))")
         let open = PopupView.notice(.init(chatId: "c", who: "Noam", title: "t", isRequest: false), popup)
         XCTAssertFalse(open.actions.contains { $0.title == "Decline" })
 

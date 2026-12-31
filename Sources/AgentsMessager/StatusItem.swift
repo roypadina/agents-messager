@@ -177,7 +177,12 @@ final class StatusItem: NSObject, NSPopoverDelegate {
         menu.addItem(ClosureMenuItem(title: "Add connection…") { addConnection() })
         menu.addItem(ClosureMenuItem(title: "Log…") { open(.log) })
         menu.addItem(.separator())
-        menu.addItem(ClosureMenuItem(title: Updates.menuTitle) { Updates.check() })
+        let update = ClosureMenuItem(title: Updates.menuTitle) { Updates.installOffered() }
+        if !Updates.canCheck {
+            update.action = nil
+            update.isEnabled = false
+        }
+        menu.addItem(update)
         menu.addItem(.separator())
         menu.addItem(ClosureMenuItem(title: "Settings…", key: ",") { openSettings() })
         menu.addItem(.separator())

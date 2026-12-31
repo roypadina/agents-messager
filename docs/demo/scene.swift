@@ -60,7 +60,7 @@ private struct Art {
         config.retryBase = 0.02
         config.excludedFolders = []
         let engine = try Engine(home: home, name: name, transport: relay.transport(), config: config)
-        await engine.start()
+        try await engine.start()
         let suite = "am-demo-\(name)"  // fixed names, emptied before and after: nothing piles up in ~/Library/Preferences
         suites.append(suite)
         UserDefaults.standard.removePersistentDomain(forName: suite)

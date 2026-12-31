@@ -10,6 +10,8 @@ import SwiftUI
 final class FilePanel {
     private var window: NoticeWindow?
     private var shown: String?
+    private var move: PopupMove?
+    private var questionID: String?
     private var wide: String?  // the second step, "all with this person", of this question
     private let model: AppModel
     private let openChat: (String) -> Void
@@ -19,7 +21,8 @@ final class FilePanel {
     var isShowing: Bool { window != nil }
 
     func update() {
-        guard let q = model.fileCard else { window?.close(); if model.askedFiles.isEmpty, shown != nil { FileLook.shared.clear() }; (window, shown, wide) = (nil, nil, nil); return }
+        guard let q = model.fileCard else { window?.close(); if model.askedFiles.isEmpty, shown != nil { FileLook.shared.clear() }; (window, shown, wide, move, questionID) = (nil, nil, nil, nil, nil); return }
+        if questionID != q.id { questionID = q.id; move = PopupMove() }
         if wide != q.id { wide = nil }
         let signature = q.id + "/\(model.askedFiles.count)/\(wide != nil)/" + q.items.map { $0.id + ($0.note ?? "") }.joined(separator: ",")
         if window != nil, shown == signature { return }
@@ -30,9 +33,10 @@ final class FilePanel {
                                     widen: { [weak self] on in self?.wide = on ? q.id : nil; self?.update() },
                                     show: { [openChat, model] in if q.use == .send { FileLook.shared.show(q) { model.error = $0; openChat(q.chat) } } else { openChat(q.chat) } },
                                     review: { [openChat, model] in openChat(q.chat); model.reviewingFiles = q.id },
-                                    later: { [weak self, model] in self?.wide = nil; model.hideFiles(q.id) })
+                                    later: { [weak self, model] in self?.wide = nil; model.hideFiles(q.id) },
+                                    snooze: { [weak self, model] seconds in self?.wide = nil; model.snoozeFiles(q.id, seconds: seconds) })
         window?.close()
-        window = NoticeWindow(card, spoken: card.notice.spoken)
+        if let move { window = NoticeWindow(card, spoken: card.notice.spoken, move: move) }
     }
 }
 

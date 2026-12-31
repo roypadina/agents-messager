@@ -25,6 +25,7 @@ BIN_DIR="$(swift build "${BUILD_ARGS[@]}" --show-bin-path)"
 
 rm -rf "$APP_DIR"
 mkdir -p "$MACOS_DIR" "$RESOURCES_DIR"
+awk '/^## \[0[.]1[.]0-dev\]/ { exit } { print }' CHANGELOG.md > "$RESOURCES_DIR/CHANGELOG.md"
 cp "$BIN_DIR/$APP_NAME" "$MACOS_DIR/$APP_NAME"
 # Sparkle (in-app updates): the framework SwiftPM puts next to the binary; ditto keeps its symlinks. The binary is also the
 # agents-messager CLI (hooks, MCP), run through the bundle or the ~/.local/bin symlink: both find the framework through the rpath.
@@ -90,8 +91,7 @@ if [[ -n "$RELEASE" ]]; then
     if [[ "$("$SPARKLE/generate_keys" -p 2>/dev/null || true)" == "$(/usr/libexec/PlistBuddy -c 'Print SUPublicEDKey' "$CONTENTS_DIR/Info.plist")" ]]; then
         FEED_DIR=$(mktemp -d)
         cp "$ZIP" "$FEED_DIR/"
-        # This version's CHANGELOG section becomes the update prompt's release notes.
-        awk -v v="## [$VERSION]" 'index($0, v) == 1 {f=1; next} /^## \[/ {f=0} f' CHANGELOG.md > "$FEED_DIR/$APP_NAME.md"
+        awk -v v="## [$VERSION]" 'index($0, v) == 1 { f=1 } /^\[[^]]+\]:/ { exit } f' "$RESOURCES_DIR/CHANGELOG.md" > "$FEED_DIR/$APP_NAME.md"
         rm -f "$ROOT_DIR/dist/appcast.xml"  # generate_appcast merges into an existing file
         "$SPARKLE/generate_appcast" --embed-release-notes \
             --download-url-prefix "https://github.com/roypadina/agents-messager/releases/download/v$VERSION/" \
