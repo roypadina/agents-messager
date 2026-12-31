@@ -24,7 +24,7 @@ import Sparkle
     static var availableVersion: String? { notice.offeredVersion }
     static var canCheck: Bool { notice.canCheck }
     static var menuTitle: String { availableVersion.map { "Install Update \($0)…" } ?? "Check for Updates…" }
-    static var choiceForUsage: String { String(describing: notice.choice) }
+    static var choiceForUsage: String { UpdatePreferences.usageValue(info: Bundle.main.infoDictionary ?? [:], defaults: .standard) }
     static var feedConfigured: Bool { Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") != nil }
     private static let presenter = Presenter()
 

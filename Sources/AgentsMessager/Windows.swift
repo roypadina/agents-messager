@@ -268,7 +268,7 @@ final class CardPanel {
     var isShowing: Bool { panel != nil }
 
     func update() {
-        guard let card = model.card else { panel?.close(); panel = nil; shown = nil; return }
+        guard let card = model.card else { panel?.orderOut(nil); panel = nil; shown = nil; return }
         if panel != nil, shown == ObjectIdentifier(card) { return }  // the hosted view observes the card model itself
         shown = ObjectIdentifier(card)
         let p = PopupWindow(contentRect: .zero, styleMask: [.titled, .nonactivatingPanel, .utilityWindow])
@@ -280,11 +280,8 @@ final class CardPanel {
         if let f = NSScreen.main?.visibleFrame {
             p.setFrameTopLeftPoint(NSPoint(x: f.maxX - p.frame.width - 16, y: f.maxY - 16))
         }
-        let move = PopupMove()
-        p.popupMove = move
-        move.attach(to: p, card: { .init(width: $0.width) })
         p.orderFrontRegardless()
-        panel?.close()
+        panel?.orderOut(nil)
         panel = p
     }
 }
