@@ -94,7 +94,7 @@ notarized, and `setup` refuses to run from a quarantined copy. Or download `Agen
 3. **Add connection…** and send the link to a friend who has the app too. Compare the code, confirm.
 4. **Send to agent** on a session copies a prompt that tells an agent to join it.
 
-Choose **Right away**, **Once a week**, **Quietly** or **Never check** in Settings → Updates. **Check for Updates…** checks now. Coming from 0.1.x (no in-app updater yet)? Update once with `brew upgrade --cask --greedy roypadina/tap/agents-messager` and run the `xattr` line again.
+In Settings → Updates, choose when a pop-up tells you about a new version: **When it is out**, **Once a week** or **Never**. A new version always shows in Settings and the menu. Turn off **Check for new versions every day** to stop the checks. **Check for Updates…** checks now. Coming from 0.1.x (no in-app updater yet)? Update once with `brew upgrade --cask --greedy roypadina/tap/agents-messager` and run the `xattr` line again.
 More in the [wiki](https://github.com/roypadina/agents-messager/wiki).
 
 ## Privacy

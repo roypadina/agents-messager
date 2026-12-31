@@ -6,7 +6,7 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
-- Choose how often to hear about new versions in Settings.
+- Choose when a pop-up tells you about a new version: when it is out, once a week or never. The menu and Settings always show it, with the changes of every version you missed.
 - Drag pop-ups to move them. Snooze a message or use Later on an approval to bring it back in 15 minutes, 1 hour or 4 hours.
 
 ## [0.6.2] - 2026-12-30

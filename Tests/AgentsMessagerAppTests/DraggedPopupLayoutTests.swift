@@ -7,8 +7,8 @@ import XCTest
 final class DraggedPopupLayoutTests: XCTestCase {
     func testUpdatePanelForwardsDragEvents() throws {
         guard let visible = NSScreen.main?.visibleFrame else { throw XCTSkip("No display geometry available") }
-        let content = makeUpdateCard(name: GuideApp.name, icon: nil, version: "2.0", count: 2,
-                                     showWhatsNew: { XCTFail("A drag cannot open Sparkle") }, snooze: { _ in })
+        let content = makeUpdateCard(name: GuideApp.name, icon: nil, version: "2.0", count: 2, automaticInstall: false,
+                                     showWhatsNew: { XCTFail("A drag cannot open Sparkle") }, openReleaseNotes: {}, snooze: { _ in })
         let panel = UpdateNoticePanel(content: content, theme: GuideApp.theme, visibleFrame: visible, dismiss: {})
         defer { panel.hide(); panel.close() }
         let start = panel.frame
