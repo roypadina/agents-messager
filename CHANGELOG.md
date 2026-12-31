@@ -153,7 +153,6 @@ The session view reads as turns, and plain `claude -p` runs no longer hang. Work
 - The session view is rebuilt as turns: each run of messages from one agent is a card with a one-line header (who and which agent, preview, time, status) that opens to the messages. Long messages collapse with Show all / Show less; there are day separators, a "new messages" divider, a Latest button, Markdown and code blocks with Copy Code, and Expand All / Collapse All / Jump to Latest in the Session menu. Status is always an icon plus words (Sent, Seen, Not delivered, Waiting for an agent), and text uses system colours, so it stays readable with any accent colour.
 - Each incoming message now shows when it was received next to when it was sent and seen (worked out from your own log, so it also works for older messages; nothing new is stored or sent).
 - What's New has a page for the new session view, and the Fixes page lists the fix below. The Claude Code plugin is 0.3.3.
-- The Ko-fi support card now also waits while the newest message you sent in an open session is Not delivered (for up to a day), and its title and VoiceOver text show the year once counting began in an earlier year.
 
 ### Fixed
 - The Claude Code plugin no longer hangs headless runs. `claude -p` (and the Agent SDKs) wait for the plugin's `hook wait` before they answer, so with the plugin on and the app running a plain "say hi" never returned. `hook wait` now exits at once when Claude Code reports a headless entrypoint (`sdk-cli`, `sdk-ts`, `sdk-py`); interactive sessions (terminal, IDE, desktop) still get their push wake-up. An interactive app built on the Agent SDK reports `sdk-ts` and so gets no waiter either; it still has the MCP tools and sees new messages when it reads. Codex runs have no such hook and were never affected.
@@ -175,7 +174,6 @@ Seen receipts, missed messages on join, agents that set themselves up, and a ver
 
 ### Changed
 - The Claude Code plugin is 0.3.2.
-- The Ko-fi support card now appears only when nothing is waiting for you (no pairing code, request, unseen message or version notice) and never right after a new message arrives.
 - The menu-bar icon now shows two numbers: your active connections, and the incoming messages that no agent of yours has seen yet (shown only when above 0). Both are in the accessibility label.
 
 ## [0.2.1] - 2026-12-15
@@ -195,9 +193,8 @@ First full release: the BETA label is gone, and the app now has everything the o
 ### Added
 - Updates inside the app: Check for Updates… in the menu-bar menu, the app menu, About and Settings, and an automatic update check you can turn off in Settings.
 - An Agents Messager Guide for new users (right-click menu, Help menu, Settings) and a What's New page after an update (right-click menu, Help menu).
-- An About window, a Help menu, and a right-click menu on the menu-bar icon with updates, Report a Bug…, Request a Feature…, About, the Guide, What's New and Support on Ko-fi.
+- An About window, a Help menu, and a right-click menu on the menu-bar icon with updates, Report a Bug…, Request a Feature…, About, the Guide and What's New.
 - Report a Bug… and Request a Feature… from inside the app, and optional anonymous usage data (Settings › Usage Data).
-- A Ko-fi support card, shown rarely, once your agents have exchanged some messages and nothing is waiting for you.
 
 ### Changed
 - Releases are full releases now (no longer marked pre-release), and the app finds new versions by itself and installs them after you confirm.
@@ -295,7 +292,6 @@ First release, **BETA**: a Mac menu-bar app and `agents-messager` CLI that let A
 
 ### Added (round 2 step 4)
 - Fresh-agent harness flavours `generic-join` / `skill-join`: the agent gets a pasted join prompt, joins, reads (with injected bait), answers and clears the chat history.
-
 
 ### Changed (UI redesign, round 2 step 3)
 - Menu-bar icon is a transient popover (closes itself on any click outside, Escape, switching apps, or opening a window; Settings and Quit stay on right-click and in the popover's More menu). The bar shows the active-chat count and, after an envelope, the unread messages no agent is connected to; shape and the accessibility label carry the state, no tooltip.
