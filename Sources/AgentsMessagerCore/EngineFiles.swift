@@ -84,6 +84,12 @@ public struct FileAllowance: Equatable, Sendable, Identifiable {
     public let until: Date?
 }
 
+/// Observed at the point where a file operation actually changes state.
+public enum FileQuestionEnd: Sendable {
+    case sending, sent, notSent, takenBack, elsewhere
+    case saved(String, asked: Bool), refused(String), unavailable(String)
+}
+
 /// A question to the user: may these files leave, or be saved here?
 public struct FileQuestion: Equatable, Sendable, Identifiable {
     public struct Item: Equatable, Sendable, Identifiable {
@@ -152,7 +158,7 @@ extension Doorbell {
 }
 
 extension Engine {
-    static let fileKeepMs: Int64 = 3 * 86_400_000  // as long as the relay keeps it
+    public static let fileKeepMs: Int64 = 3 * 86_400_000  // as long as the relay keeps it
     static let uploadMaxMs: Int64 = 86_400_000
 
     /// The payload field `fc`: this side takes files.
@@ -420,19 +426,28 @@ extension Engine {
                 files.no[x.person, default: []].formUnion(x.parts.map(\.ref.sha)); files.noAt[sid, default: []].append(clock())
                 tell(x, Doorbell.fileDenied(chat: x.chat, x.parts.count, id: x.id))
             }
-            return forget(x)
+            forget(x)
+            if s.fsends[id] == nil { onFileQuestionEnded?(id, .notSent) }
+            return
         }
         noteAct("allowed sending \(x.parts.count) file(s)", by: "app", chat: x.chat)  // no names: every agent can read the audit
         sendGo(x)
+        if s.fsends[id]?.yes == true { onFileQuestionEnded?(id, .sending) }
     }
 
     /// An agent takes its own back while it waits or uploads. After that it is with the other side.
     public func cancelSend(id: String, session sid: String) throws {
         guard let x = s.fsends.values.first(where: { ($0.id == id || id.count >= 8 && $0.id.hasPrefix(id)) && $0.session == sid }) else { throw AMError("no such send of yours is waiting or on its way") }
         forget(x, takeBack: true)
+        if s.fsends[x.id] == nil { onFileQuestionEnded?(x.id, .takenBack) }
     }
 
-    public func cancelSend(id: String) { if let x = s.fsends[id] { forget(x, takeBack: true) } }  // the user's button
+    public func cancelSend(id: String) {  // the user's button
+        if let x = s.fsends[id] {
+            forget(x, takeBack: true)
+            if s.fsends[id] == nil { onFileQuestionEnded?(id, .takenBack) }
+        }
+    }
 
     private func forget(_ x: FileSend, takeBack: Bool = false) {
         try? append(Rec(t: "fsend-del", at: nowMs, id: x.id))
@@ -464,6 +479,7 @@ extension Engine {
         }
         noteAct("could not send \(x.parts.count) file(s): \(why)", by: "app", chat: x.chat)
         forget(x, takeBack: true)
+        if s.fsends[x.id] == nil { onFileQuestionEnded?(x.id, .elsewhere) }
         onChange?()
     }
 
@@ -590,6 +606,7 @@ extension Engine {
         if let first = x.parts.first { files.sent[first.stage] = x.id }
         forget(x)
         tell(x, Doorbell.fileSent(chat: x.chat, x.parts.count, id: x.id))
+        onFileQuestionEnded?(x.id, .sent)
         return .done
     }
 
@@ -636,6 +653,9 @@ extension Engine {
         for f in ch.messages.first(where: { $0.id == message && !$0.mine })?.files ?? [] where (ids?.contains(f.ref.id) ?? true) && f.state(mine: false) == .waiting && files.progress[f.ref.id] == nil {
             files.queue.removeAll { $0.id == f.ref.id }
             end(ch.info.id, message, f.ref.id, .refused)
+            if file(ch.info.id, message, f.ref.id)?.f.state(mine: false) == .refused {
+                onFileQuestionEnded?("in|" + message, .refused(f.ref.id))
+            }
         }
     }
 
@@ -700,6 +720,7 @@ extension Engine {
         }
         do {
             let to = try saver.finish()
+            onFileQuestionEnded?("in|" + msg, .saved(id, asked: asked))
             try? append(Rec(t: "file", at: nowMs, chatId: chat, file: FileMark(msg: msg, id: id, state: FileState.saved.rawValue, path: to.path)))
             noteAct("saved a file", by: asked ? "app" : "standing yes", chat: chat)
             answered(chat, id, .saved)
@@ -715,6 +736,9 @@ extension Engine {
     /// A received file that will not be saved.
     private func end(_ chat: String, _ msg: String, _ id: String, _ state: FileState) {
         try? append(Rec(t: "file", at: nowMs, chatId: chat, file: FileMark(msg: msg, id: id, state: state.rawValue)))
+        if state == .gone, file(chat, msg, id)?.f.state(mine: false) == .gone {
+            onFileQuestionEnded?("in|" + msg, .unavailable(id))
+        }
         if state != .gone { answered(chat, id, .refused) }
     }
 
@@ -741,7 +765,10 @@ extension Engine {
 
     /// The session ended, or the person is blocked: questions close, uploads stop, what waits is given up. Saved files stay.
     func dropFiles(chat: String) {
-        for x in s.fsends.values where x.chat == chat { forget(x, takeBack: true) }
+        for x in s.fsends.values where x.chat == chat {
+            forget(x, takeBack: true)
+            if s.fsends[x.id] == nil { onFileQuestionEnded?(x.id, .elsewhere) }
+        }
         files.queue.removeAll { $0.chat == chat }
         let t = transport
         for m in s.chats[chat]?.messages ?? [] where !m.mine {

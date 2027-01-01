@@ -47,6 +47,15 @@ final class AppModel: ObservableObject {
     private let defaults: UserDefaults
     let copy: (String) -> Void  // the pasteboard: tests inject a fake
     private let presence: UserPresence
+    var notices: Notices?
+    var openNotificationHistory: () -> Void = {}
+    @Published var showingUpdateNotice: String?
+    private(set) var showingApprovalNotice: String?
+    private(set) var showingFileNotice: String?
+    private var noticedPairings = Set<String>()
+    private var rejectingPairings = Set<String>()
+    private var checkingPairings = Set<String>()
+    private var noticedFiles: [String: (chat: String, message: String?, at: Date)] = [:]
 
     @Published var tab = Tab.chats
     @Published private(set) var chats: [Chat] = []
@@ -137,6 +146,7 @@ final class AppModel: ObservableObject {
         let failed = await engine.takeFileFailures()
         if !failed.isEmpty { error = ([error].compactMap { $0 } + failed.map { plain($0) }).joined(separator: "\n") }
         fileSettings = await engine.fileSettings()
+        if notices != nil { reconcileNotices() }
         var own = Set<String>()
         for c in connections where await engine.isOwnComputer(c.key) { own.insert(c.key) }
         ownComputers = own
@@ -311,7 +321,17 @@ final class AppModel: ObservableObject {
     // MARK: Pairing sheets
 
     private func makePairingModel() -> PairingModel {
-        PairingModel(engine: engine, copy: copy, presence: presence) { [weak self] in await self?.refresh() }
+        let m = PairingModel(engine: engine, copy: copy, presence: presence, changed: { [weak self] in await self?.refresh() })
+        m.onPresented = { [weak self] p in
+            guard let self, let notices else { return }
+            noticedPairings.insert(p.id)
+            notices.present(Notices.pairing(p))
+        }
+        m.onRejecting = { [weak self] id, rejecting in
+            if rejecting { self?.rejectingPairings.insert(id) } else { self?.rejectingPairings.remove(id) }
+        }
+        m.onRejected = { [weak self] id in self?.endPairingNotice(id, .acted, .you, "denied") }
+        return m
     }
 
     func addConnection(invite: String = "") {
@@ -350,7 +370,77 @@ final class AppModel: ObservableObject {
         if let p = pairings.first(where: { $0.id == id }) { review(p) }
     }
 
-    func closeCard() { card = nil }
+    func closeCard() {
+        card?.recordClose(in: notices)
+        card = nil
+    }
+
+    func closePairing() {
+        pairing?.recordClose(in: notices)
+        pairing = nil
+    }
+
+    /// Review from the history: the card on the screen, whose first click is guarded, not the window's sheet.
+    func revealPairingNotice(_ p: PairingInfo) {
+        guard card == nil, pairing == nil else { return }
+        carded.insert(p.id)
+        let m = makePairingModel()
+        m.show(p)
+        card = m
+    }
+
+    private func endPairingNotice(_ id: String, _ what: NoticeStep.What, _ who: NoticeStep.Who, _ code: String) {
+        guard noticedPairings.remove(id) != nil else { return }
+        notices?.step(NoticeHistory.id(from: id), what, who, code)
+    }
+
+    func recordUpdateNotice(_ version: String, _ event: UpdateNotice.Event) {
+        showingUpdateNotice = event == .shown ? version : nil
+        notices?.recordUpdateNotice(version, event)
+    }
+
+    func showApprovalNotice(_ request: ApprovalRequest?) {
+        guard showingApprovalNotice != request?.id else { return }
+        showingApprovalNotice = request?.id
+        if let request, let entry = Notices.approval(request) { notices?.present(entry) }
+    }
+
+    func showFileNotice(_ question: FileQuestion?) {
+        guard showingFileNotice != question?.id else { return }
+        showingFileNotice = question?.id
+        guard let q = question, let notices, q.use == .save || q.name != nil else { return }
+        noticedFiles[q.id] = (q.chat, q.message, q.at)
+        notices.presentFiles(q)
+    }
+
+    private func reconcileNotices() {
+        let livePairings = Set(pairings.filter { $0.state != "ended" }.map(\.id))
+        for id in noticedPairings.subtracting(livePairings) {
+            guard !rejectingPairings.contains(id), checkingPairings.insert(id).inserted else { continue }
+            Task { [weak self] in
+                guard let self else { return }
+                let connected = await engine.connectedAlias(pairing: id) != nil
+                let waits = await engine.pairings().contains { $0.id == id && $0.state != "ended" }
+                checkingPairings.remove(id)
+                guard !waits, !rejectingPairings.contains(id) else { return }
+                endPairingNotice(id, connected ? .acted : .resolved, connected ? .you : .elsewhere,
+                                 connected ? "connected" : "elsewhere")
+            }
+        }
+
+        let asking = Set(askedFiles.map(\.id))
+        let uploading = Set(fileUploads.map(\.id))
+        for (id, source) in noticedFiles where !asking.contains(id) && !uploading.contains(id) {
+            let expired = source.message != nil && Notices.filesExpired(source.at, now: Date())
+            if let message = source.message, let chat = chat(source.chat), chat.state != .closed, fileSettings.take, !expired,
+               chat.messages.suffix(200).first(where: { !$0.mine && $0.id == message })?.files?
+                .contains(where: { $0.state(mine: false) == .waiting }) == true {
+                continue  // a save is queued or running, and may go back to waiting
+            }
+            noticedFiles[id] = nil
+            notices?.filesGone(id, code: expired ? "expired" : "elsewhere")
+        }
+    }
 
     // MARK: Agent approvals
 
@@ -359,8 +449,8 @@ final class AppModel: ObservableObject {
     func allowed(in chat: String) -> [AllowedAgent] { allowed.filter { $0.chatId == chat } }
     func wide(_ scope: ApprovalScope) -> WideApproval? { wide.first { $0.scope == scope } }
     @discardableResult
-    func allowEveryAgent(_ scope: ApprovalScope, for seconds: TimeInterval?) async -> Bool {
-        do { try await engine.allowEveryAgent(scope, for: seconds); await refresh(); return true } catch { self.error = errorText(error); return false }
+    func allowEveryAgent(_ scope: ApprovalScope, for seconds: TimeInterval?, requestID: String? = nil) async -> Bool {
+        do { try await engine.allowEveryAgent(scope, for: seconds, noticeRequestID: requestID); await refresh(); return true } catch { self.error = errorText(error); return false }
     }
     func revokeEveryAgent(_ w: WideApproval) async {
         do { try await engine.revokeEveryAgent(id: w.id) } catch { self.error = errorText(error) }
@@ -374,9 +464,14 @@ final class AppModel: ObservableObject {
     /// The request the pop-up shows: the oldest one the user has not sent away with Later.
     var approvalCard: ApprovalRequest? { approvals.first { !hiddenApprovals.contains($0.id) } }
     let approvalSnoozes = PopupSnoozes()
-    func hideApproval(_ id: String) { hiddenApprovals.insert(id) }
+    func hideApproval(_ id: String) {
+        hiddenApprovals.insert(id)
+        if let uuid = UUID(uuidString: id) { notices?.step(uuid, .acted, .you, "later") }
+    }
     func snoozeApproval(_ id: String, seconds: Int) {
-        hideApproval(id)
+        hiddenApprovals.insert(id)
+        let at = Date()
+        if let uuid = UUID(uuidString: id) { notices?.step(uuid, .snoozed, .you, at: at, until: at.addingTimeInterval(Double(seconds))) }
         approvalSnoozes.later(id, seconds: seconds) { [weak self] in
             guard let self, await engine.approvalRequests().contains(where: { $0.id == id }),
                   !approvalSnoozes.contains(id) else { return }
@@ -385,6 +480,10 @@ final class AppModel: ObservableObject {
     }
     /// From the menu-bar popover: bring the pop-up back.
     func reviewApprovals() { approvalSnoozes.cancelAll(); hiddenApprovals = [] }
+    func revealApprovalNotice(_ id: String) {
+        approvalSnoozes.cancel(id)
+        hiddenApprovals.remove(id)
+    }
     func decide(_ r: ApprovalRequest, _ choice: ApprovalChoice) async {
         do { try await engine.decideApproval(id: r.id, choice) } catch { self.error = errorText(error) }
         await refresh()
@@ -400,9 +499,14 @@ final class AppModel: ObservableObject {
     var reviewed: FileQuestion? { askedFiles.first { $0.id == reviewingFiles } }
     var ownSend: FileQuestion? { fileQuestions.first { $0.use == .send && $0.name == nil } }
     let fileSnoozes = PopupSnoozes()
-    func hideFiles(_ id: String) { hiddenFiles.insert(id) }
+    func hideFiles(_ id: String) {
+        hiddenFiles.insert(id)
+        notices?.step(NoticeHistory.id(from: id), .acted, .you, "later")
+    }
     func snoozeFiles(_ id: String, seconds: Int) {
-        hideFiles(id)
+        hiddenFiles.insert(id)
+        let at = Date()
+        notices?.step(NoticeHistory.id(from: id), .snoozed, .you, at: at, until: at.addingTimeInterval(Double(seconds)))
         fileSnoozes.later(id, seconds: seconds) { [weak self] in
             guard let self, await engine.fileQuestions().contains(where: { $0.id == id }),
                   !fileSnoozes.contains(id) else { return }
@@ -410,6 +514,10 @@ final class AppModel: ObservableObject {
         }
     }
     func reviewFiles() { fileSnoozes.cancelAll(); hiddenFiles = []; reviewingFiles = nil }
+    func revealFileNotice(_ id: String) {
+        fileSnoozes.cancel(id)
+        hiddenFiles.remove(id)
+    }
     func takesFiles(_ person: String) -> Bool { (connections.first { $0.key == person }?.fc ?? 0) > 0 }
     func fileAllowance(_ use: FileUse, chat: String?, person: String) -> FileAllowance? { fileAllowances.first { $0.what == use && $0.chat == chat && $0.person == person } }
 
@@ -493,6 +601,7 @@ extension PairingInfo {
     var needsCode: Bool { state == "revealed" || state == "confirmedByPeer" }
     /// Something only the user can do: compare the code, or agree to a request that came in through another relay server.
     var needsYou: Bool { needsCode || (role == "inviter" && state == "needsContinue") }
+    var waitsForHistoryReview: Bool { expires > Date() && (needsCode || state == "needsContinue") }
 }
 
 /// The pairing sheets as one small state machine (PROTOCOL.md section 4). Once a pairing exists the sheet follows it through `sync`.
@@ -522,6 +631,22 @@ final class PairingModel: ObservableObject, Identifiable {
     @Published var busy = false
     @Published var error: String?
     private var peerName = ""
+    private(set) var presentedID: String?
+    var onPresented: (PairingInfo) -> Void = { _ in }
+    var onRejecting: (String, Bool) -> Void = { _, _ in }
+    var onRejected: (String) -> Void = { _ in }
+
+    func presented() {
+        guard let info, info.state != "ended", presentedID != info.id else { return }
+        presentedID = info.id
+        onPresented(info)
+    }
+
+    func recordClose(in notices: Notices?) {
+        if case .pairing = step, let id = presentedID, info?.id == id, info?.state != "ended" {
+            notices?.step(NoticeHistory.id(from: id), .closed, .you)
+        }
+    }
 
     init(engine: Engine, copy: @escaping (String) -> Void, presence: UserPresence = SystemUserPresence(), now: @escaping () -> Date = Date.init,
          changed: @escaping () async -> Void = {}) {
@@ -596,7 +721,10 @@ final class PairingModel: ObservableObject, Identifiable {
     func reject() async {
         guard let i = info else { return }
         await run {
+            onRejecting(i.id, true)
+            defer { onRejecting(i.id, false) }
             try await engine.rejectPairing(id: i.id)
+            onRejected(i.id)
             return .done("Pairing with \(peerName) cancelled.")
         }
     }
@@ -611,6 +739,8 @@ final class PopupModel: ObservableObject {
     let copy: (String) -> Void
     @Published private(set) var current: Item?
     private var shown = Set<String>()
+    var notices: Notices?
+    private var noticeIDs: [String: UUID] = [:]
     let snoozes = PopupSnoozes()
     private var ready: [Item] = []
     private var presentation: UUID?
@@ -629,12 +759,33 @@ final class PopupModel: ObservableObject {
 
     /// Ignored while another pop-up is open or for a chat already shown; the menu still lists the chat.
     func show(chat id: String) async {
-        guard current == nil, !shown.contains(id), let c = await engine.chats().first(where: { $0.info.id == id }) else { return }
+        let wasBusy = current != nil
+        guard (!wasBusy || notices != nil && noticeIDs[id] == nil),
+              !shown.contains(id), let c = await engine.chats().first(where: { $0.info.id == id }) else { return }
         let who = await engine.connections().first { $0.key == c.with }.map { plain($0.alias.isEmpty ? $0.name : $0.alias) } ?? "removed connection"
-        guard current == nil, !shown.contains(id) else { return }
+        guard !shown.contains(id) else { return }
+        let item = Item(chatId: id, who: who, title: topicTitle(c.topicName, c.title), isRequest: c.state == .request)
+        if wasBusy || current != nil {
+            if noticeIDs[id] == nil, let notices {
+                let uuid = noticeID(for: id)
+                var entry = Notices.session(id: uuid, item: item)
+                entry.steps = [NoticeStep(what: .notShown, who: .app, code: "busy")]
+                notices.begin(entry)
+            }
+            return
+        }
         shown.insert(id)
-        present(Item(chatId: id, who: who, title: topicTitle(c.topicName, c.title), isRequest: c.state == .request))
+        present(item)
     }
+
+    private func noticeID(for chat: String) -> UUID {
+        if let id = noticeIDs[chat] { return id }
+        let id = UUID()
+        noticeIDs[chat] = id
+        return id
+    }
+
+    var currentNoticeID: UUID? { current.flatMap { noticeIDs[$0.chatId] } }
 
     private func present(_ item: Item) {
         error = nil
@@ -642,13 +793,14 @@ final class PopupModel: ObservableObject {
         let token = UUID()
         presentation = token
         current = item
+        if let notices { notices.present(Notices.session(id: noticeID(for: item.chatId), item: item)) }
         hideAfter(seconds(), presentation: token)
     }
 
     private func hideAfter(_ seconds: Int, presentation token: UUID) {
         schedule(seconds) { [weak self] in
             guard let self, presentation == token else { return }
-            if isDragging { hideAfter(1, presentation: token) } else { dismiss() }
+            if isDragging { hideAfter(1, presentation: token) } else { dismiss(.timedOut, .app) }
         }
     }
 
@@ -659,36 +811,56 @@ final class PopupModel: ObservableObject {
             ready.append(item)
             await showReady()
         }
-        dismiss()
+        let at = Date()
+        dismiss(.snoozed, .you, at: at, until: at.addingTimeInterval(Double(seconds)))
     }
 
     private func showReady() async {
         while current == nil, !ready.isEmpty {
             let item = ready.removeFirst()
             guard let chat = await engine.chatList().first(where: { $0.chatId == item.chatId }),
-                  item.isRequest ? chat.state == .request : chat.state != .closed && chat.unreadUnattended > 0 else { continue }
+                  item.isRequest ? chat.state == .request : chat.state != .closed && chat.unreadUnattended > 0 else {
+                if let id = noticeIDs[item.chatId] { notices?.step(id, .resolved, .elsewhere, "elsewhere") }
+                continue
+            }
             if current == nil { present(item) } else { ready.insert(item, at: 0) }
         }
     }
 
-    func dismiss() {
+    func dismiss(_ what: NoticeStep.What = .dismissed, _ who: NoticeStep.Who = .you, _ code: String? = nil,
+                 at: Date = Date(), until: Date? = nil) {
+        if let id = currentNoticeID { notices?.step(id, what, who, code, at: at, until: until) }
         presentation = nil
         current = nil
         error = nil
         if !ready.isEmpty { Task { [weak self] in await self?.showReady() } }
     }
-    func openChat() { if let c = current { onOpen(c.chatId); dismiss() } }
-    func copyID() { current.map { copy($0.chatId) } }
+    func openChat() { if let c = current { onOpen(c.chatId); dismiss(.acted, .you, "opened") } }
+    func copyID() { if let c = current { copyNoticeValue(c.chatId, item: c) } }
+    func copyNoticeValue(_ text: String, item: Item) {
+        copy(text)
+        if text == item.chatId, let id = noticeIDs[item.chatId] { notices?.step(id, .acted, .you, "copied") }
+    }
 
     /// "Send to agent": the join prompt goes to the pasteboard; the pop-up stays so the user sees it worked.
     func sendToAgent() async {
         guard let c = current else { return }
-        do { copy(try await engine.joinPrompt(chat: c.chatId)); copied = true; error = nil } catch { self.error = errorText(error) }
+        do {
+            copy(try await engine.joinPrompt(chat: c.chatId)); copied = true; error = nil
+            if let id = noticeIDs[c.chatId] { notices?.step(id, .acted, .you, "agentPrompt") }
+        } catch { self.error = errorText(error) }
     }
 
     func decline() async {
         guard let c = current else { return }
-        do { try await engine.decline(chat: c.chatId); if current?.chatId == c.chatId { dismiss() } } catch { self.error = errorText(error) }
+        do {
+            try await engine.decline(chat: c.chatId)
+            if current?.chatId == c.chatId {
+                dismiss(.acted, .you, "declined")
+            } else if let id = noticeIDs[c.chatId] {
+                notices?.step(id, .acted, .you, "declined")
+            }
+        } catch { self.error = errorText(error) }
         await onChange()
     }
 }
@@ -701,6 +873,8 @@ final class SettingsModel: ObservableObject {
     @Published var folders: [String]
     @Published var message: String?
     @Published var popupSeconds: Int
+    @Published private(set) var historyDays: Int
+    var notices: Notices?
     @Published var approveAgents = false
     @Published var saved: [SavedApproval] = []
     @Published var wide: [WideApproval] = []
@@ -718,7 +892,21 @@ final class SettingsModel: ObservableObject {
         name = engine.identity.name
         relay = engine.identity.relay
         folders = AppSettings.load(home: home).folders
-        popupSeconds = AppSettings.load(home: home).popup
+        let settings = AppSettings.load(home: home)
+        popupSeconds = settings.popup
+        historyDays = settings.historyDays
+    }
+
+    func setHistoryDays(_ days: Int) -> String? {
+        guard (1...365).contains(days), let notices else { return "Could not set the number of days." }
+        do {
+            if days < historyDays { try notices.history.trim(days: days) }
+            var settings = AppSettings.load(home: home)
+            settings.historyDays = days
+            try settings.save(home: home)
+            historyDays = days
+            return nil
+        } catch { return "Could not change how long notification history is kept." }
     }
 
     /// Chat pop-ups close after this many seconds (3 to 300).

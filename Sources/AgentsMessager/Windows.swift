@@ -194,6 +194,8 @@ final class NoticeWindow {
         return move.placed(frame, card: card)
     }
 
+    func bringForward() { panel.orderFrontRegardless() }
+
     func close() {
         if let screenObserver { NotificationCenter.default.removeObserver(screenObserver) }
         move.detach()
@@ -239,10 +241,16 @@ final class ApprovalPanel {
 
     var isShowing: Bool { window != nil }
 
+    func bringForward() { window?.bringForward() }
+
     func update() {
-        guard let r = model.approvalCard else { window?.close(); (window, shown, wide, move, requestID) = (nil, nil, nil, nil, nil); return }
+        guard let r = model.approvalCard else {
+            window?.close(); (window, shown, wide, move, requestID) = (nil, nil, nil, nil, nil)
+            model.showApprovalNotice(nil)
+            return
+        }
         if requestID != r.id { requestID = r.id; move = PopupMove() }
-        if wide?.request != r.id { wide = nil }
+        if wide?.request != r.id || r.twin { wide = nil }  // with a twin no standing permission is offered
         let signature = r.id + "/\(model.approvals.count)/\(r.twin)/\(wide.map { "\($0.scope)" } ?? "")"
         if window != nil, shown == signature { return }
         shown = signature
@@ -250,9 +258,10 @@ final class ApprovalPanel {
                                     decide: { [model] c in Task { await model.decide(r, c) } }, later: { [weak self, model] in self?.wide = nil; model.hideApproval(r.id) },
                                     snooze: { [weak self, model] seconds in self?.wide = nil; model.snoozeApproval(r.id, seconds: seconds) },
                                     widen: { [weak self] s in self?.wide = s.map { (r.id, $0) }; self?.update() },
-                                    allowEvery: { [model] s, secs in Task { await model.allowEveryAgent(s, for: secs) } })
+                                    allowEvery: { [model] s, secs in Task { await model.allowEveryAgent(s, for: secs, requestID: r.id) } })
         window?.close()
         if let move { window = NoticeWindow(card, spoken: card.notice.spoken, move: move) }
+        model.showApprovalNotice(r)
     }
 }
 
@@ -266,6 +275,8 @@ final class CardPanel {
     init(model: AppModel) { self.model = model }
 
     var isShowing: Bool { panel != nil }
+
+    func bringForward() { panel?.orderFrontRegardless() }
 
     func update() {
         guard let card = model.card else { panel?.orderOut(nil); panel = nil; shown = nil; return }
@@ -283,5 +294,6 @@ final class CardPanel {
         p.orderFrontRegardless()
         panel?.orderOut(nil)
         panel = p
+        card.presented()
     }
 }

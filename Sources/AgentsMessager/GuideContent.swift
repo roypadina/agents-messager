@@ -88,15 +88,19 @@ enum GuideApp {
                   title: "Update choices and movable pop-ups",
                   text: "Choose when to hear about updates in Settings. Drag a pop-up to move it. Pick Snooze on messages or Later on approvals to bring them back.",
                   picture: "An approval pop-up with a Later button.", art: .approvals, guide: "sessions"),
-        GuidePage(news: "fixes", introduced: "0.3.0", updated: "0.6.2", changed: "Lists the fixes in this update",
+        GuidePage(news: "notification-history", introduced: "NEXT",
+                  title: "Notification History",
+                  text: "Press ⌘Y in the menu-bar menu to see every pop-up and what happened to it. Nothing is allowed or sent from there: Review brings a waiting request back as its normal card. Settings says how many days it keeps.",
+                  picture: "An approval request in the history with its steps and a Review button.", art: .history, guide: "safe"),
+        GuidePage(news: "fixes", introduced: "0.3.0", updated: "NEXT", changed: "Lists the fixes in this update",
                   title: "Fixes in this update",
-                  text: "A report or a request you typed but did not send is back when you open its window again, also after a quit, an update or a crash. Setting up Claude Code no longer waits for ever for its answer.",
+                  text: "The step that allows every agent, or all sessions, closes when a warning comes up for that request: another running agent with the same session ID, or a file that is not an everyday one.",
                   picture: "An approval pop-up for an agent with the buttons Allow once, Allow for and Always allow.", art: .approvals)
     ]
 }
 
 /// One picture per page; a What's New page adds its case here and its view in `GuidePicture`.
-enum GuideArt: CaseIterable { case menuBar, pairing, agents, sessions, safety, seen, transcript, approvals, newLook, files, allowed }
+enum GuideArt: CaseIterable { case menuBar, pairing, agents, sessions, safety, seen, transcript, approvals, newLook, files, allowed, history }
 
 /// One page's picture: drawn mocks with made-up, fixed text (the real views read the user's own sessions), inert, 512 × 250.
 struct GuidePicture: View {
@@ -115,6 +119,7 @@ struct GuidePicture: View {
         case .newLook: newLook
         case .files: files
         case .allowed: allowed
+        case .history: history
         }
     }
 
@@ -291,6 +296,26 @@ struct GuidePicture: View {
             .padding(8).frame(maxWidth: .infinity, alignment: .leading)
             .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 6))
             HStack { pill("Send", main: true); pill("This session…"); pill("All sessions…"); pill("Don't send") }
+        }
+    }
+
+    private var history: some View {
+        card(width: 360) {
+            HStack {
+                Text("An agent asks to use a session").font(.headline)
+                Spacer()
+                Text("14:15").font(.caption).foregroundStyle(.secondary)
+            }
+            Text("Review agent · Dana").font(.caption).foregroundStyle(.secondary)
+            Text("Review").font(.callout.weight(.medium)).padding(.horizontal, 10).padding(.vertical, 4)
+                .background(.tint.opacity(0.22), in: Capsule())
+            Divider()
+            ForEach([("14:15", "Shown"), ("14:16", "You snoozed it for 15 minutes"), ("14:31", "Shown again"), ("14:32", "You put it off")], id: \.0) { row in
+                HStack(spacing: 12) {
+                    Text(row.0).font(.caption.monospacedDigit()).foregroundStyle(.secondary)
+                    Text(row.1).font(.callout)
+                }
+            }
         }
     }
 

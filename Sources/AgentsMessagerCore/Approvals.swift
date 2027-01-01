@@ -12,6 +12,10 @@ public enum ApprovalChoice: Equatable, Sendable {
     case deny
 }
 
+public enum RequestEnd: String, Sendable {
+    case allowed, denied, answered, left, off, elsewhere
+}
+
 /// An agent waiting for the user. `chatId == nil`: the agent wants to start a new session (`topic` is its title), or `change` is set.
 public struct ApprovalRequest: Equatable, Sendable, Identifiable {
     public let id: String
@@ -301,6 +305,7 @@ extension Engine {
         let over = requests.values.filter { gone($0.token) }
         for r in over {
             requests[r.id] = nil
+            onRequestEnded?(r.id, .elsewhere)
             sessions[r.sessionId]?.notices.append(Doorbell.overtaken)  // it was told to wait
             deliver(r.sessionId)
         }
@@ -354,11 +359,12 @@ extension Engine {
     }
 
     /// Questions that a saved approval answers again: the other agent with the same session id is gone, or has its own id back, or every agent may now.
-    func dropAnswered() {
+    func dropAnswered(noticeRequestID: String? = nil) {
         var any = false
         for r in requests.values {
             guard let st = sessions[r.sessionId], let person = r.person, r.chatId.map({ isAllowed(st, $0) }) ?? (rule(chat: nil, person: person) != nil) else { continue }
             requests[r.id] = nil; any = true
+            onRequestEnded?(r.id, r.id == noticeRequestID ? .allowed : .answered)
             if let chat = r.chatId { tellApproved(st, chat: chat) } else { sessions[r.sessionId]?.notices.append(Doorbell.approvedNew) }
             deliver(r.sessionId)
         }
@@ -384,7 +390,10 @@ extension Engine {
     /// A session is gone: its requests, its once-approvals (they lived on it) and the approvals tied to its process.
     func forgetApprovals(of st: SessionState) {
         let before = requests.count
-        requests = requests.filter { $0.value.sessionId != st.info.id }
+        for r in requests.values where r.sessionId == st.info.id {
+            requests[r.id] = nil
+            onRequestEnded?(r.id, .left)
+        }
         let key = Self.agentKey(st.info)
         if key.ephemeral, !sessions.values.contains(where: { $0.info.id != st.info.id && Self.agentKey($0.info).key == key.key }) {
             grants.removeAll { $0.key == key.key && $0.ephemeral == true }
@@ -450,7 +459,11 @@ extension Engine {
                 deliver(sid)
             }
         }
-        if !on { requests = [:] }
+        if !on {
+            let ended = requests.keys
+            requests = [:]
+            for id in ended { onRequestEnded?(id, .off) }
+        }
         onChange?()
     }
 
@@ -467,7 +480,7 @@ extension Engine {
         if case .until(let secs) = choice, !(secs > 0) { throw AMError("the time must be positive") }
         guard let r = requests.removeValue(forKey: id) else { throw AMError("this request is gone (already answered, or the agent left)") }
         defer { onChange?() }
-        guard let st = sessions[r.sessionId] else { return }
+        guard let st = sessions[r.sessionId] else { onRequestEnded?(id, .left); return }
         let sid = r.sessionId, subject = r.chatId.map { "session \($0)" } ?? "starting that new session"
         if choice == .deny {
             sessions[sid]?.denied.insert(r.token)
@@ -483,6 +496,7 @@ extension Engine {
             }
         }
         deliver(sid)
+        onRequestEnded?(id, choice == .deny ? .denied : .allowed)
     }
 
     func apply(_ choice: ApprovalChoice, _ sid: String, chat: String) {
@@ -599,7 +613,7 @@ extension Engine {
     private static func words(_ r: ApprovalRule) -> String { r.scope == ApprovalRule.session ? "this session" : "every session with this person" }
 
     /// The user lets every agent on this computer use one session, or all with one person (the app's buttons only). A later yes undoes an earlier no.
-    public func allowEveryAgent(_ scope: ApprovalScope, for seconds: TimeInterval? = nil) throws {
+    public func allowEveryAgent(_ scope: ApprovalScope, for seconds: TimeInterval? = nil, noticeRequestID: String? = nil) throws {
         guard approvalOn else { throw AMError("agent approvals are off: every agent can use your sessions") }
         if let seconds, !(seconds > 0) { throw AMError("the time must be positive") }
         let chat: String?, person: String
@@ -623,7 +637,7 @@ extension Engine {
         for (sid, st) in sessions { sessions[sid]?.denied = st.denied.filter { !covered($0) && !(chat == nil && $0.utf8.starts(with: new.utf8)) } }
         noteAct("allowed every agent on this computer: \(Self.words(r)), \(r.until == nil ? "always" : "for a time")", by: "app", chat: chat)
         let asked = Set(requests.values.compactMap { q in q.chatId.map { "\(q.sessionId)|\($0)" } })
-        dropAnswered()
+        dropAnswered(noticeRequestID: noticeRequestID)
         for (sid, chats) in held {
             for id in chats where !asked.contains("\(sid)|\(id)") { if let st = sessions[sid] { tellApproved(st, chat: id) } }
             if !chats.isEmpty { deliver(sid) }

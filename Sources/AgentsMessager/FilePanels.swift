@@ -20,10 +20,18 @@ final class FilePanel {
 
     var isShowing: Bool { window != nil }
 
+    func bringForward() { window?.bringForward() }
+
     func update() {
-        guard let q = model.fileCard else { window?.close(); if model.askedFiles.isEmpty, shown != nil { FileLook.shared.clear() }; (window, shown, wide, move, questionID) = (nil, nil, nil, nil, nil); return }
+        guard let q = model.fileCard else {
+            window?.close()
+            if model.askedFiles.isEmpty, shown != nil { FileLook.shared.clear() }
+            (window, shown, wide, move, questionID) = (nil, nil, nil, nil, nil)
+            model.showFileNotice(nil)
+            return
+        }
         if questionID != q.id { questionID = q.id; move = PopupMove() }
-        if wide != q.id { wide = nil }
+        if wide != q.id || !q.plain { wide = nil }  // nor for files that are not everyday ones
         let signature = q.id + "/\(model.askedFiles.count)/\(wide != nil)/" + q.items.map { $0.id + ($0.note ?? "") }.joined(separator: ",")
         if window != nil, shown == signature { return }
         shown = signature
@@ -37,6 +45,7 @@ final class FilePanel {
                                     snooze: { [weak self, model] seconds in self?.wide = nil; model.snoozeFiles(q.id, seconds: seconds) })
         window?.close()
         if let move { window = NoticeWindow(card, spoken: card.notice.spoken, move: move) }
+        model.showFileNotice(q)
     }
 }
 

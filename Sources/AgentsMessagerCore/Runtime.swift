@@ -3,12 +3,34 @@ import Foundation
 /// `<home>/settings.json`: what the app's Settings window edits. Missing file or key = the defaults.
 public struct AppSettings: Codable, Equatable, Sendable {
     public var excludedFolders: [String]?
+    private var storedHistoryDays: Int?
+    public var historyDays: Int {
+        get { storedHistoryDays.flatMap { (1...365).contains($0) ? $0 : nil } ?? 7 }
+        set { storedHistoryDays = (1...365).contains(newValue) ? newValue : nil }
+    }
     public var popupSeconds: Int?  // chat pop-ups close themselves after this many seconds; nil = 15
     // Files: true / nil = ask, false = never. The standing yeses are in `file-rules.json`.
     public var sendFiles: Bool?
     public var takeFiles: Bool?
     public var filesFolder: String?  // where received files go; nil = Downloads/Agents Messager
     public init(excludedFolders: [String]? = nil, popupSeconds: Int? = nil) { self.excludedFolders = excludedFolders; self.popupSeconds = popupSeconds }
+
+    private enum CodingKeys: String, CodingKey {
+        case excludedFolders, popupSeconds, sendFiles, takeFiles, filesFolder
+        case storedHistoryDays = "historyDays"
+    }
+
+    public init(from decoder: Decoder) throws {
+        let values = try decoder.container(keyedBy: CodingKeys.self)
+        excludedFolders = try values.decodeIfPresent([String].self, forKey: .excludedFolders)
+        popupSeconds = try values.decodeIfPresent(Int.self, forKey: .popupSeconds)
+        sendFiles = try values.decodeIfPresent(Bool.self, forKey: .sendFiles)
+        takeFiles = try values.decodeIfPresent(Bool.self, forKey: .takeFiles)
+        filesFolder = try values.decodeIfPresent(String.self, forKey: .filesFolder)
+        if let days = try? values.decode(Int.self, forKey: .storedHistoryDays), (1...365).contains(days) {
+            storedHistoryDays = days
+        }
+    }
 
     public static func load(home: Home) -> AppSettings {
         (try? readIfExists(home.url.appendingPathComponent("settings.json"))).flatMap { try? JSONDecoder().decode(AppSettings.self, from: $0) } ?? AppSettings()

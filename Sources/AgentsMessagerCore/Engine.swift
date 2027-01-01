@@ -76,6 +76,9 @@ public actor Engine {
     var dormant: [String: Dormant] = [:]  // "adapter|target" -> joins of a session whose process died (item 8); persisted as `dorm` records
     var onChange: (@Sendable () -> Void)?
     var onRequest: (@Sendable (String) -> Void)?
+    var onRequestEnded: (@Sendable (String, RequestEnd) -> Void)?
+    var onFileQuestionEnded: (@Sendable (String, FileQuestionEnd) -> Void)?
+    var onHistoryCleared: (@Sendable (Set<String>?) -> Void)?
     var onShowPairing: (@Sendable (String) -> Void)?  // the app brings that pairing's card forward (`pair show`); nil = no window
     var connectedPairings: [String: String] = [:]  // pairing id -> alias of the connection it became; memory only, so `pair wait` after the fact can answer
     var endedPairings: [String: (info: PairingInfo, at: Int64)] = [:]  // pairings that ended with a reason, shown for 24 h; memory only
@@ -112,6 +115,14 @@ public actor Engine {
     public func setObservers(onChange: (@Sendable () -> Void)?, onRequest: (@Sendable (String) -> Void)?) {
         self.onChange = onChange
         self.onRequest = onRequest
+    }
+
+    public func setNoticeObservers(onRequestEnded: (@Sendable (String, RequestEnd) -> Void)?,
+                                   onFileQuestionEnded: (@Sendable (String, FileQuestionEnd) -> Void)?,
+                                   onHistoryCleared: (@Sendable (Set<String>?) -> Void)?) {
+        self.onRequestEnded = onRequestEnded
+        self.onFileQuestionEnded = onFileQuestionEnded
+        self.onHistoryCleared = onHistoryCleared
     }
 
     /// Peers need a name to see: invites and pairings wait until the user has set one (app first run / Settings, or `me name`).

@@ -67,6 +67,8 @@ app, and a few things (pairing, blocking) stay with you.
 - **The whole app is a CLI.** Every action is an `agents-messager <group> <verb>` command with `--json`, plus MCP tools
   and a Claude Code plugin. `agents-messager setup` wires Claude Code, Codex and the command line; `doctor` checks it.
 - **Pop-ups.** Drag a pop-up to move it. Use **Snooze** on a message or **Later** on an approval to bring it back if it is still waiting.
+- **Notification History.** ⌘Y in the menu-bar menu, or the button in the Log: every pop-up and card with what happened to it. Nothing can be
+  allowed, sent, saved or paired there; **Review** brings a waiting request back as its normal card. Settings sets how many days it keeps (7 at first, 1 to 365).
 - **Guide, What's New and updates.** A short guide for new users, a What's New page after an update, and in-app
   updates (Sparkle). Report a Bug and Request a Feature are in the menu-bar menu.
 
@@ -100,6 +102,7 @@ More in the [wiki](https://github.com/roypadina/agents-messager/wiki).
 ## Privacy
 
 Your identity, connections and sessions live in `~/Library/Application Support/AgentsMessager`, private to your user.
+Notification History is the file `notices.jsonl` there: the kind of pop-up, the names and the topic it showed, times and what you answered; never message text, file names, folders, links or codes.
 Messages travel through a relay that carries them to the other Mac. Anonymous usage data (one small report a day:
 app and macOS version, CPU type, language, how long ago you installed, which of my other Mac apps are installed, which settings are on and counters such as messages exchanged, with a random ID; never names, messages, folders or topics) and bug reports are optional; turn the usage data off in
 the first-run name window or in Settings › Usage Data. The details are in the wiki's Permissions and Privacy page.

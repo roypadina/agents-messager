@@ -13,6 +13,8 @@ final class PopupSnoozes {
 
     func contains(_ id: String) -> Bool { pending[id] != nil }
 
+    func cancel(_ id: String) { pending[id] = nil }
+
     func cancelAll() { pending.removeAll() }
 
     // shortcut: reminders are in memory, keyed by the item that is still waiting.

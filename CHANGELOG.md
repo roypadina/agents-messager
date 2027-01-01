@@ -5,6 +5,12 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **Notification History** (⌘Y) lists every pop-up and card of the last days with everything that happened to it: shown, snoozed, closed by itself, what you answered, or why it went away. Nothing can be allowed, sent, saved or paired from it: **Review** brings a waiting request back as its normal card. Settings says how many days it keeps, 7 at first. Clearing a session's history also clears its notifications.
+
+### Fixed
+- The second step "every agent" or "all sessions" closes when a warning comes up for that request: another running agent with the same session ID, or a file that is not an everyday one.
+
 ## [0.7.0] - 2026-12-31
 
 ### Added

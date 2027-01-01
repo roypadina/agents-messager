@@ -33,7 +33,9 @@ struct MainView: View {
         .sheet(item: Binding(get: { model.allowing == nil && model.pairing == nil ? model.ownSend ?? model.reviewed : nil }, set: { _ in })) { q in
             FilesSheet(q: q, answer: { yes in Task { await model.answer(q, yes) } }, later: q.id == model.reviewingFiles ? { model.hideFiles(q.id); model.reviewingFiles = nil } : nil)
         }
-        .sheet(item: $model.pairing) { PairingSheet(model: $0, close: { model.pairing = nil }) }
+        .sheet(item: Binding(get: { model.pairing }, set: { if $0 == nil { model.closePairing() } })) {
+            PairingSheet(model: $0, close: { model.closePairing() })
+        }
         .confirmationDialog(confirmTitle, isPresented: Binding(get: { model.confirming != nil }, set: { if !$0 { model.confirming = nil } }), presenting: model.confirming) { c in
             Button(confirmButton(c), role: .destructive) { Task { await model.performConfirmed(c) } }
         } message: { c in Text(confirmMessage(c)) }
@@ -77,11 +79,11 @@ struct MainView: View {
             let who = model.chat(id).map(model.who) ?? "The other person"
             return "Every agent in this session is disconnected and told you ended it, so none tries to reconnect. \(who) is told the session ended. It cannot be reopened. Its messages stay until you clear them or remove the topic."
         case .clear(let id) where model.chat(id)?.state == .closed:
-            return "Deletes this ended session's messages from this Mac. The other person keeps their own copy. The ended session stays listed (Remove Topic takes it off the list) with a record that you cleared it (when, how many, never the text)."
+            return "Deletes this ended session's messages from this Mac. The other person keeps their own copy. This also deletes the session’s notifications. The ended session stays listed (Remove Topic takes it off the list) with a record that you cleared it (when, how many, never the text)."
         case .clear:
-            return "Deletes this session's messages from this Mac. The other person keeps their own copy. The session itself and a record that you cleared it (when, how many, never the text) stay."
+            return "Deletes this session's messages from this Mac. The other person keeps their own copy. This also deletes the session’s notifications. The session itself and a record that you cleared it (when, how many, never the text) stay."
         case .clearAll:
-            return "Deletes every message of every session from this Mac and empties this Log and the audit trail. Closed sessions disappear completely, open sessions stay empty. One line stays: that you cleared history and log, and when. When an agent clears history, the audit trail always stays."
+            return "Deletes every message of every session from this Mac and empties Notification History, this Log and the audit trail. Closed sessions disappear completely, open sessions stay empty. One line stays: that you cleared history and log, and when. When an agent clears history, the audit trail always stays."
         case .remove:
             return "Open sessions with them are closed and they can no longer send you messages."
         case .removeTopic(let id):
@@ -89,7 +91,7 @@ struct MainView: View {
             let gone = "removes it and its messages from this Mac for good"
             let start = model.chat(id)?.state == .closed ? "This \(gone). \(who) keeps their own copy."
                 : "This ends the session for both sides and \(gone). \(who) is told it ended and keeps their own copy."
-            return start + " A record that you removed it (when, how many messages, never the text) stays."
+            return start + " This also deletes the session’s notifications. A record that you removed it (when, how many messages, never the text) stays."
         }
     }
 }
@@ -631,6 +633,8 @@ struct LogView: View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
                 TextField("Filter", text: $model.logFilter).textFieldStyle(.roundedBorder)
+                Button("Notification History", systemImage: "clock.arrow.circlepath") { model.openNotificationHistory() }
+                    .pdButton(tip: "Open Notification History")
                 Button("Clear all history and log…", systemImage: "trash") { model.confirming = .clearAll }.pdButton(tip: "Delete every message and this log from this Mac")
             }
             if !model.audit.isEmpty {

@@ -295,6 +295,7 @@ extension Engine {
                 dormant[k]?.joined[id] = delete.contains(id) ? nil : Joined(readSeq: hw, rungSeq: hw)
             }
         }
+        onHistoryCleared?(wipeLog ? nil : ids)  // nil: the user cleared everything
         onChange?()
         return ClearResult(messagesRemoved: removed, chatsDeleted: delete.count)
     }

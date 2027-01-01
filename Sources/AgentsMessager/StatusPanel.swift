@@ -66,13 +66,14 @@ struct StatusPanelView: View {
             Text("Agents Messager").font(PDType.heading).foregroundStyle(theme.accent)
         } more: {
             PDMenuButton(menu: menu) { Image(systemName: "ellipsis.circle").font(.system(size: 16, weight: .semibold)).foregroundStyle(theme.accent).accessibilityLabel("More") }
-                .pdTip("More: Connections, Log, Settings, Quit")
+                .pdTip("More: Connections, Log, Notification History, Settings, Quit")
         }
     }
 
     private func menu() -> NSMenu {
         let menu = NSMenu()
-        for item in [ClosureMenuItem(title: "Connections…") { openTab(.connections) }, ClosureMenuItem(title: "Log…") { openTab(.log) }, .separator(),
+        for item in [ClosureMenuItem(title: "Connections…") { openTab(.connections) }, ClosureMenuItem(title: "Log…") { openTab(.log) },
+                     ClosureMenuItem(title: "Notification History", key: "y") { model.openNotificationHistory() }, .separator(),
                      ClosureMenuItem(title: "Settings…", key: ",") { openSettings() }, .separator(), ClosureMenuItem(title: "Quit Agents Messager", key: "q") { quit() }] { menu.addItem(item) }
         return menu
     }

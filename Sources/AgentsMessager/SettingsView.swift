@@ -32,6 +32,10 @@ struct SettingsView: View {
             PDGroup("Pop-ups", caption: "A pairing request waits until you answer it.") {
                 PDStepper("Close pop-ups after (seconds)", "\(model.popupSeconds)",
                           value: Binding(get: { model.popupSeconds }, set: { model.setPopupSeconds($0) }), in: AppSettings.popupRange)
+                if let notices = model.notices {
+                    NoticeDaysSetting(days: model.historyDays, countOlder: { notices.history.count(olderThanDays: $0) },
+                                      apply: model.setHistoryDays)
+                }
             }
             PDGroup("Agent approvals", caption: model.approveAgents
                     ? "A pop-up asks you before any agent on this Mac joins, reads or writes in a session, or starts one, unless you allowed it already. Nothing is sent to the other person."

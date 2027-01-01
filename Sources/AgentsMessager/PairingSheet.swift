@@ -19,6 +19,7 @@ struct PairingSheet: View {
             primary
         }
         .frame(width: 520).windowLook()
+        .onChange(of: model.info?.id, initial: true) { _, _ in model.presented() }
     }
 
     /// A visible label, not a placeholder: the field is prefilled and the label must stay readable.

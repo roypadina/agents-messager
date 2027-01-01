@@ -142,7 +142,7 @@ final class StatusItem: NSObject, NSPopoverDelegate {
 
     private func showMenu() {
         closePopover()
-        item.menu = Self.makeMenu(open: open, addConnection: addConnection, openSettings: openSettings, updateRequired: model.compat.updateRequired)
+        item.menu = Self.makeMenu(open: open, addConnection: addConnection, openSettings: openSettings, openHistory: model.openNotificationHistory, updateRequired: model.compat.updateRequired)
         item.button?.performClick(nil)
         item.menu = nil  // a permanent menu would swallow the left click
     }
@@ -150,7 +150,7 @@ final class StatusItem: NSObject, NSPopoverDelegate {
     /// Order: the cards' mirrors while one is up, the app's places, updates, Settings, feedback, About / Guide / Ko-fi, Quit last.
     /// Rebuilt per click so the Update, What's New and card items show their state.
     static func makeMenu(open: @escaping (AppModel.Tab) -> Void, addConnection: @escaping () -> Void, openSettings: @escaping () -> Void,
-                         updateRequired: Bool = false) -> NSMenu {
+                         openHistory: @escaping () -> Void = {}, updateRequired: Bool = false) -> NSMenu {
         let menu = NSMenu()
         if updateRequired {  // this version can no longer talk to the relay or a connection: first thing in the menu
             menu.addItem(.sectionHeader(title: "Update Required"))
@@ -176,6 +176,7 @@ final class StatusItem: NSObject, NSPopoverDelegate {
         menu.addItem(ClosureMenuItem(title: "Connections…") { open(.connections) })
         menu.addItem(ClosureMenuItem(title: "Add connection…") { addConnection() })
         menu.addItem(ClosureMenuItem(title: "Log…") { open(.log) })
+        menu.addItem(ClosureMenuItem(title: "Notification History", key: "y") { openHistory() })
         menu.addItem(.separator())
         let update = ClosureMenuItem(title: Updates.menuTitle) { Updates.installOffered() }
         if !Updates.canCheck {

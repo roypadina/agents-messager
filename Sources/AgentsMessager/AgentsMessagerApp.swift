@@ -27,6 +27,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var cardPanel: CardPanel?
     private var approvalPanel: ApprovalPanel?
     private var filePanel: FilePanel?
+    private var historyWindow: NoticeHistoryWindow?
+    private var historyTimer: Timer?
     private var pendingInvite: String?
     private var jumpKeyMonitor: Any?
 
@@ -79,6 +81,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.runtime = runtime
         let model = AppModel(engine: runtime.engine, home: home)
         let popup = PopupModel(engine: runtime.engine, copy: model.copy)
+        let notices = Notices(home: home)
+        let settingsModel = SettingsModel(engine: runtime.engine, home: home)
+        settingsModel.notices = notices
+        model.notices = notices
+        popup.notices = notices
+        notices.onClearFailed = { [weak self] in
+            Task { @MainActor in
+                self?.model?.error = "Could not clear the notification history."
+                self?.mainWindow?.show(tab: .log)
+            }
+        }
+        let startedAt = Date()
+        await runtime.engine.setNoticeObservers(
+            onRequestEnded: { id, reason in notices.requestEnded(id, reason) },
+            onFileQuestionEnded: { id, reason in notices.fileQuestionEnded(id, reason) },
+            onHistoryCleared: { notices.clear(chats: $0) })
+        notices.start(days: settingsModel.historyDays, chats: Set(await runtime.engine.chats().map { $0.info.id }),
+                      clears: await runtime.engine.auditTrail(), at: startedAt)
+        historyTimer = Timer.scheduledTimer(withTimeInterval: 86_400, repeats: true) { [weak settingsModel] _ in
+            MainActor.assumeIsolated { if let settingsModel { notices.trim(days: settingsModel.historyDays) } }
+        }
         let panel = PopupPanel(model: popup)
         popup.onChange = { [weak model] in await model?.refresh() }
         popup.seconds = { AppSettings.load(home: home).popup }
@@ -94,7 +117,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let main = MainWindow(model: model)
         // `pair show` from the CLI: the main window on Connections with that pairing open (approves nothing).
         await runtime.engine.setShowPairingObserver { id in Task { @MainActor in main.show(tab: .connections, activate: false); await model.showPairing(id) } }
-        let settingsModel = SettingsModel(engine: runtime.engine, home: home)
         model.approvalsChanged = { [weak settingsModel] in await settingsModel?.reloadApprovals() }
         let settings = SettingsWindow(model: settingsModel)
         if settingsModel.needsName { let w = NameWindow(model: settingsModel); nameWindow = w; w.show() }
@@ -111,6 +133,32 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         popup.onOpen = { id in model.select(chat: id); main.show(tab: .chats) }
         filePanel = FilePanel(model: model, openChat: { id in model.select(chat: id); main.show(tab: .chats) })
         mainWindow = main; settingsWindow = settings; statusItem = item
+        let navigation = HistoryNavigation(
+            openSession: { [weak self] id in self?.popup?.onOpen(id) },
+            reviewApproval: { [weak self] in
+                self?.approvalPanel?.update()
+                self?.approvalPanel?.bringForward()
+            },
+            reviewFiles: { [weak self] id in
+                guard let self else { return }
+                if self.model?.reviewed?.id == id { mainWindow?.show(tab: .chats) }
+                else { filePanel?.update(); filePanel?.bringForward() }
+            },
+            reviewPairing: { [weak self] p in
+                guard let self, let model = self.model else { return }
+                model.revealPairingNotice(p)
+                if model.card?.info?.id == p.id { cardPanel?.update(); cardPanel?.bringForward() }
+                else { mainWindow?.show(tab: .connections) }
+            })
+        let feed = NoticeFeed(history: notices.history)
+        model.openNotificationHistory = { [weak self, weak model, weak popup] in
+            guard let self, let model, let popup else { return }
+            if historyWindow == nil {
+                historyWindow = NoticeHistoryWindow(HistoryPage(model: model, settings: settingsModel, popup: popup,
+                                                                update: Updates.notice, feed: feed, navigation: navigation))
+            }
+            if let historyWindow { AccessoryWindows.shared.show(historyWindow) }
+        }
         NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.didWakeNotification, object: nil, queue: .main) { _ in
             runtime.relay.reconnectNow()
         }
@@ -141,6 +189,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return model.calmForSupport && model.card == nil && popup.current == nil
         }
         SupportPrompt.shared.start()
+        Updates.notice.observer = { [weak model] version, event in
+            model?.recordUpdateNotice(version, event)
+        }
         if Bundle.main.bundleIdentifier != nil { _ = Updates.controller }  // starts the daily update check; a bare `swift run` has no feed
         let report = { [weak model] in
             guard let model else { return }
@@ -180,6 +231,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Menu bar while a window is open: standard Edit menu so text fields copy and paste, Settings, Quit.
     @objc private func openSettings() { settingsWindow?.show() }
+    @objc private func showHistory() { model?.openNotificationHistory() }
     @objc private func showAbout() { AboutWindow.show() }
     @objc private func checkForUpdates() { Updates.check() }
     @objc private func showGuide() { GuideWindow.showTour() }
@@ -234,7 +286,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let settings = item("Settings…", #selector(openSettings), ",")
         settings.target = self
         sub("Agents Messager", [own("About Agents Messager", #selector(showAbout)), own("Check for Updates…", #selector(checkForUpdates)), .separator(),
-                                settings, .separator(), item("Quit Agents Messager", #selector(NSApplication.terminate(_:)), "q")])
+                                own("Notification History", #selector(showHistory), "y"), settings, .separator(), item("Quit Agents Messager", #selector(NSApplication.terminate(_:)), "q")])
         sub("Session", [own("Send to Agent", #selector(sendToAgent), "j", [.command, .shift]), .separator(),
                      own("Terminate Session…", #selector(terminateChat)), own("Remove Topic…", #selector(removeTopic)), own("Clear History…", #selector(clearChat)),
                      own("Clear All History and Log…", #selector(clearAll)), .separator(),
