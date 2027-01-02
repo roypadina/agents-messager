@@ -46,6 +46,7 @@ struct ApprovalCardView: View {
     let request: ApprovalRequest
     var more = 0
     var wide: ApprovalScope? = nil  // the second step: every agent on this Mac, for this
+    var changed = false  // a yes did not count: something is new
     let decide: (ApprovalChoice) -> Void
     let later: () -> Void
     var snooze: ((Int) -> Void)?
@@ -65,8 +66,8 @@ struct ApprovalCardView: View {
         n.place = "\(plain(request.agent)) · \(ApprovalText.folder(request.cwd))"
         if more > 0 { n.who = "+\(more) more waiting" }
         if let id = request.stable { (n.code, n.codeLabel) = (.init(plain(id), symbol: "number"), "Session ID") } else { n.subtitle = "This agent has no session id of its own." }
-        n.quote = request.twin ? "Another running agent has the same session ID, so saved approvals do not count now. They count again when only one of the two runs."
-            : isNew ? "Allow once covers this one new session." : request.remembers ? "Allow once lasts until the agent disconnects." : "This agent has no session id of its own: allowed only while it runs."
+        n.quote = (changed ? "Nothing was allowed: this is new since you clicked. " : "") + (request.twin ? "Another running agent has the same session ID, so saved approvals do not count now. They count again when only one of the two runs."
+            : isNew ? "Allow once covers this one new session." : request.remembers ? "Allow once lasts until the agent disconnects or starts a new session." : "This agent has no session id of its own: allowed only while it runs.")
         n.primary = PDNoticeAction("Allow once", prominent: true, tip: "Until this agent disconnects. Any disconnect asks again.") { decide(.once) }
         if !request.twin { n.actions = [PDNoticeAction("Allow for…", tip: "Allow it for a time you pick", menu: ApprovalText.durations.map { d in PDMenuItem(d.label) { decide(.until(d.seconds)) } })] }
         if !isNew, !request.twin { n.actions.append(PDNoticeAction("Always allow", tip: "This agent, this session only. Revoke it in Settings.") { decide(.always) }) }

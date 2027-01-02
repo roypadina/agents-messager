@@ -38,6 +38,15 @@ What approvals do not stop:
 
 A no lasts until the agent disconnects or ends, also when it goes on with another session of its own.
 
+**A yes counts only for the agent's session that asked.** When the agent goes on with another session of its own (`/clear`, a thread switch), or another
+agent runs under its name, its open questions end without an answer and "Allow once" ends too. For the sessions it is still in, the app asks again, with the
+new session ID on the card. "Every agent" does not depend on which one it is and stays. A question about sending files
+stays too: a yes sends those files and nothing else.
+
+**A yes counts only for what the card showed.** The app checks again when you click. When something about the question is new since (another running
+agent has the same ID, the agent's ID became known, a file turned out to be something else), nothing is allowed and the card comes back with it.
+A no always counts.
+
 Three cases ask although nothing is wrong: the same session open in two windows, on a Mac an MCP server that a shell starts and stays
 above (the plugin starts it directly), and another agent host that an agent started and that passes
 on the first one's session ID.

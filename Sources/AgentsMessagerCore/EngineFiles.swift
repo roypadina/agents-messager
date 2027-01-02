@@ -117,6 +117,8 @@ public struct FileQuestion: Equatable, Sendable, Identifiable {
     public let at: Date
     /// A yes for more than these can be offered: every file here would be covered by it.
     public var plain: Bool { items.allSatisfy { !$0.unusual && $0.secret == nil } }
+    /// What the user is asked about, for `saveFiles`.
+    public var shown: [String: String?] { Dictionary(items.map { ($0.id, $0.note) }) { a, _ in a } }
 }
 
 public struct FileProgress: Equatable, Sendable {
@@ -185,9 +187,13 @@ extension Engine {
     }
 
     /// "Allow for this session" (`chat`) or for this person, for `seconds` or until taken back. `own`: "my own computer", unusual files too.
-    /// Files that already wait and are covered by it go on.
-    public func allowFiles(_ use: FileUse, chat: String?, person: String, for seconds: TimeInterval? = nil, own: Bool = false) throws {
+    /// Files that already wait and are covered by it go on. `seen`: from the card of this question, as the card showed it.
+    public func allowFiles(_ use: FileUse, chat: String?, person: String, for seconds: TimeInterval? = nil, own: Bool = false, seen: FileQuestion? = nil) throws {
         if let seconds, !(seconds > 0) { throw AMError("the time must be positive") }
+        if let seen {
+            guard let now = fileQuestions().first(where: { $0.id == seen.id }) else { throw AMError("this question is closed") }
+            guard now == seen else { onChange?(); throw ApprovalChanged() }
+        }
         guard let c = s.connections[person], c.state == .active, c.blocked != true else { throw AMError("you are not connected with this person now") }
         var id: String?
         if let chat {
@@ -637,11 +643,16 @@ extension Engine {
         runSaves()
     }
 
-    /// The user's yes for these files (`ids` nil: all of the message that wait). The app's buttons only.
-    public func saveFiles(chat: String, message: String, ids: [String]? = nil) throws {
+    /// The user's yes for these files. `shown`: each file's id and the reason it was shown with (`note`), nil for none. The app's buttons only.
+    public func saveFiles(chat: String, message: String, shown: [String: String?]) throws {
         let ch = try findChat(chat)
         guard ch.state == .open || ch.state == .paused else { throw AMError(ch.state == .request ? "let one of your agents join this session first, then save its files" : "this session has ended") }
-        for f in ch.messages.first(where: { $0.id == message && !$0.mine })?.files ?? [] where (ids?.contains(f.ref.id) ?? true) && f.state(mine: false) == .waiting && !files.queue.contains(where: { $0.id == f.ref.id }) && files.progress[f.ref.id] == nil {
+        let waiting = (ch.messages.first { $0.id == message && !$0.mine }?.files ?? []).filter { f in
+            shown.keys.contains(f.ref.id) && f.state(mine: false) == .waiting && !files.queue.contains { $0.id == f.ref.id } && files.progress[f.ref.id] == nil
+        }
+        // A yes to a file is no yes to the warning that came up since.
+        guard waiting.allSatisfy({ shown[$0.ref.id] == .some($0.mark?.why) }) else { onChange?(); throw ApprovalChanged() }
+        for f in waiting {
             files.queue.append((ch.info.id, message, f.ref.id, true))
         }
         runSaves()

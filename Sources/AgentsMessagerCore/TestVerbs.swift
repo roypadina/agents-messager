@@ -77,7 +77,7 @@ public enum TestVerbs {
             let id = try arg(0), yes = try arg(1) == "yes"
             guard let q = await engine.fileQuestions().first(where: { $0.id == id }) else { throw AMError("no question \(id)") }
             if q.use == .send { try await engine.answerSend(id: id, yes: yes) }
-            else if let m = q.message { if yes { try await engine.saveFiles(chat: q.chat, message: m) } else { try await engine.refuseFiles(chat: q.chat, message: m) } }
+            else if let m = q.message { if yes { try await engine.saveFiles(chat: q.chat, message: m, shown: q.shown) } else { try await engine.refuseFiles(chat: q.chat, message: m) } }
             return "ok"
         case "files-allow":
             guard let use = FileUse(rawValue: try arg(0)) else { throw AMError("send or save") }

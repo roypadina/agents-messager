@@ -28,6 +28,7 @@ final class Notices: @unchecked Sendable {
         let clears = clears.filter { $0.kind == "clear" }
         upkeep.async { [history] in
             _ = try? history.trim(days: days, now: at)
+            Self.forgetFolders(history)
             _ = try? history.remove { entry in
                 guard let chat = entry.refs["chat"] else { return false }
                 let last = Int64(((entry.steps.last?.at ?? .distantPast).timeIntervalSince1970 * 1000).rounded(.down))
@@ -160,9 +161,28 @@ final class Notices: @unchecked Sendable {
         case .remove(_, let name): title = "An agent asks to remove a connection"; person = name
         case nil: title = r.chatId == nil ? "An agent asks to start a session" : "An agent asks to use a session"
         }
-        var refs = ["request": r.id]
+        var refs = ["request": r.id, "agent": r.agent]
         refs["chat"] = r.chatId
-        return NoticeEntry(id: id, kind: "approval", title: title, place: place(r.name, person), refs: refs)
+        return NoticeEntry(id: id, kind: "approval", title: title, place: place(agentName(r), person), refs: refs)
+    }
+
+    /// An agent without a name is called after its folder on the card. The file gets only which agent it is.
+    private static func agentName(_ r: ApprovalRequest) -> String {
+        let folder = " · " + Engine.folderLabel(r.cwd)
+        return folder.count > 3 && r.name.hasSuffix(folder) ? String(r.name.dropLast(folder.count)) : r.name
+    }
+
+    /// The first version of the history kept the folder ("claude · invoices · Anna"). Its entries have no "agent". Nobody can tell a folder
+    /// from a name with a dot in it any more, so everything between the agent and the person goes.
+    private static func forgetFolders(_ history: NoticeHistory) {
+        func old(_ e: NoticeEntry) -> Bool { e.kind == "approval" && e.refs["agent"] == nil }
+        guard var entries = try? history.remove(where: old), !entries.isEmpty else { return }
+        for i in entries.indices {
+            let parts = entries[i].place.components(separatedBy: " · "), person = !entries[i].title.hasSuffix("folder off your excluded list") && !entries[i].title.hasSuffix("change your name")
+            entries[i].place = place(parts[0], person && parts.count > 1 ? parts[parts.count - 1] : "")
+            entries[i].refs["agent"] = plain(parts[0])
+        }
+        try? history.restore(entries)
     }
 
     static func files(_ q: FileQuestion) -> NoticeEntry {
@@ -210,6 +230,7 @@ final class Notices: @unchecked Sendable {
         case (.acted, "connected"): "You connected"
         case (.resolved, "answered"): "An earlier permission answered it"
         case (.resolved, "left"): "The agent left"
+        case (.resolved, "moved"): "The agent went on with a new session"
         case (.resolved, "off"): "Approvals were switched off"
         case (.resolved, "takenBack"): "The files were taken back"
         case (.resolved, "expired"): "The files expired"

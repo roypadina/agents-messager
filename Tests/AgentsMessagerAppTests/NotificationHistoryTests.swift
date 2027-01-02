@@ -124,6 +124,10 @@ final class NotificationHistoryTests: XCTestCase {
             ("allowed", .acted, "allowed", { await a.model.decide($0, .until(3600)) }),
             ("denied", .acted, "denied", { await a.model.decide($0, .deny) }),
             ("left", .resolved, "left", { await a.engine.disconnect($0.sessionId) }),
+            ("moved", .resolved, "moved", { r in
+                await a.engine.hookStart(SessionInfo(id: r.sessionId, agent: "claude", cwd: "/made-up/work", stable: "one"))
+                await a.engine.hookStart(SessionInfo(id: r.sessionId, agent: "claude", cwd: "/made-up/work", stable: "two"))
+            }),
             ("off", .resolved, "off", { _ in try await a.engine.setApprovalGate(false) })
         ]
         for (sid, what, code, end) in cases {
@@ -242,6 +246,46 @@ final class NotificationHistoryTests: XCTestCase {
         await a.model.clearAllHistory()
         await fulfillment(of: [badClear], timeout: 2)
         XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), "{\"notices\":99}\n")
+    }
+
+    func testTheFolderOfAnAgentWithoutANameStaysOutOfTheFile() async throws {
+        let (a, b) = try await connect()
+        let notices = await history(a)
+        let chat = try await world.openChat(from: b, to: a, alias: "Dana", title: "Demo", text: "Fixture")
+        try await a.engine.setApprovalGate(true)
+        func ask(_ sid: String, name: String?, chat: String?) async throws {
+            await a.engine.hello(SessionInfo(id: sid, agent: "claude", cwd: "/made-up/secret-folder", name: name))
+            do { if let chat { try await a.engine.requireApproval(chat: chat, session: sid) } else { try await a.engine.requireApprovalForMyName("Dana B", session: sid) }; XCTFail("no question") } catch is ApprovalWait {}
+            await a.model.refresh()
+            let r = try XCTUnwrap(a.model.approvals.first { $0.sessionId == sid })
+            if name == nil { XCTAssertEqual(r.name, "claude · secret-folder", "the card says it") }
+            a.model.showApprovalNotice(r)
+        }
+        try await ask("plain", name: nil, chat: chat)
+        try await ask("change", name: nil, chat: nil)
+        try await ask("named", name: "Review agent", chat: chat)
+        XCTAssertEqual(Set(entries(notices).map(\.place)), ["claude · Noam", "claude", "Review agent · Noam"])
+        let file = a.home.url.appendingPathComponent("notices.jsonl")
+        XCTAssertFalse(try String(contentsOf: file, encoding: .utf8).contains("secret-folder"))
+
+        // Entries of the version before, which kept it.
+        func old(_ title: String, _ place: String) -> NoticeEntry { NoticeEntry(kind: "approval", title: title, place: place, refs: ["request": UUID().uuidString]) }
+        let use = "An agent asks to use a session", before = [
+            (old(use, "claude · secret-folder · Noam"), "claude · Noam"), (old(use, "claude · secret-folder · of mine · Noam"), "claude · Noam"),
+            (old(use, "Review agent · Noam"), "Review agent · Noam"), (old("An agent asks to change your name", "claude · secret-folder"), "claude"),
+            (old("An agent asks to take a folder off your excluded list", "codex · secret-folder"), "codex"),
+        ]
+        let now = entries(notices)
+        for (e, _) in before { notices.present(e, at: Date().addingTimeInterval(-60)); notices.step(e.id, .acted, .you, "denied", at: Date().addingTimeInterval(-50)) }
+        notices.flush()
+        for _ in 0..<2 { notices.start(days: 7, chats: [chat]); notices.flush() }
+        let after = entries(notices)
+        for (e, place) in before {
+            let got = try XCTUnwrap(after.first { $0.id == e.id })
+            XCTAssertEqual(got.place, place); XCTAssertEqual(got.steps.map(\.what), [.shown, .acted]); XCTAssertEqual(got.title, e.title)
+        }
+        for e in now { XCTAssertEqual(after.first { $0.id == e.id }?.place, e.place) }
+        XCTAssertFalse(try String(contentsOf: file, encoding: .utf8).contains("secret-folder"))
     }
 
     func testWindowClearSeesWritesAlreadyRecorded() async throws {

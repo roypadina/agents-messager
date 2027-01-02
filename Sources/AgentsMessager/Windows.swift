@@ -250,15 +250,16 @@ final class ApprovalPanel {
             return
         }
         if requestID != r.id { requestID = r.id; move = PopupMove() }
-        if wide?.request != r.id || r.twin { wide = nil }  // with a twin no standing permission is offered
-        let signature = r.id + "/\(model.approvals.count)/\(r.twin)/\(wide.map { "\($0.scope)" } ?? "")"
+        let changed = model.lookAgain == r.id  // back to the first step, where the user sees what is new
+        if wide?.request != r.id || r.twin || changed { wide = nil }  // with a twin no standing permission is offered
+        let signature = r.id + "/\(model.approvals.count)/\(r.twin)/\(r.stable ?? "")/\(changed)/\(wide.map { "\($0.scope)" } ?? "")"
         if window != nil, shown == signature { return }
         shown = signature
-        let card = ApprovalCardView(request: r, more: model.approvals.count - 1, wide: wide?.scope,
+        let card = ApprovalCardView(request: r, more: model.approvals.count - 1, wide: wide?.scope, changed: changed,
                                     decide: { [model] c in Task { await model.decide(r, c) } }, later: { [weak self, model] in self?.wide = nil; model.hideApproval(r.id) },
                                     snooze: { [weak self, model] seconds in self?.wide = nil; model.snoozeApproval(r.id, seconds: seconds) },
-                                    widen: { [weak self] s in self?.wide = s.map { (r.id, $0) }; self?.update() },
-                                    allowEvery: { [model] s, secs in Task { await model.allowEveryAgent(s, for: secs, requestID: r.id) } })
+                                    widen: { [weak self, model] s in model.lookAgain = nil; self?.wide = s.map { (r.id, $0) }; self?.update() },
+                                    allowEvery: { [model] s, secs in Task { await model.allowEveryAgent(s, for: secs, seen: r) } })
         window?.close()
         if let move { window = NoticeWindow(card, spoken: card.notice.spoken, move: move) }
         model.showApprovalNotice(r)

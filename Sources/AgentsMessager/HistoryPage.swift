@@ -95,6 +95,7 @@ struct HistoryAvailability: Equatable {
             let why: String
             switch reason?.code {
             case "left": why = "The agent left."
+            case "moved": why = "The agent went on with a new session."
             case "off": why = "Approvals were switched off."
             case "takenBack": why = "The files were taken back."
             case "expired": why = "The files expired."

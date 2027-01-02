@@ -31,14 +31,15 @@ final class FilePanel {
             return
         }
         if questionID != q.id { questionID = q.id; move = PopupMove() }
-        if wide != q.id || !q.plain { wide = nil }  // nor for files that are not everyday ones
-        let signature = q.id + "/\(model.askedFiles.count)/\(wide != nil)/" + q.items.map { $0.id + ($0.note ?? "") }.joined(separator: ",")
+        let changed = model.lookAgain == q.id  // back to the first step, where the user sees what is new
+        if wide != q.id || !q.plain || changed { wide = nil }  // nor for files that are not everyday ones
+        let signature = q.id + "/\(model.askedFiles.count)/\(wide != nil)/\(changed)/" + q.items.map { $0.id + ($0.note ?? "") }.joined(separator: ",")
         if window != nil, shown == signature { return }
         shown = signature
-        let card = FileQuestionCard(q: q, more: model.askedFiles.count - 1, wide: wide != nil,
+        let card = FileQuestionCard(q: q, more: model.askedFiles.count - 1, wide: wide != nil, changed: changed,
                                     answer: { [model] yes in Task { await model.answer(q, yes) } },
-                                    allow: { [model] session, s in Task { await model.allowFiles(q.use, chat: session ? q.chat : nil, person: q.person, for: s) } },
-                                    widen: { [weak self] on in self?.wide = on ? q.id : nil; self?.update() },
+                                    allow: { [model] session, s in Task { await model.allowFiles(q.use, chat: session ? q.chat : nil, person: q.person, for: s, seen: q) } },
+                                    widen: { [weak self, model] on in model.lookAgain = nil; self?.wide = on ? q.id : nil; self?.update() },
                                     show: { [openChat, model] in if q.use == .send { FileLook.shared.show(q) { model.error = $0; openChat(q.chat) } } else { openChat(q.chat) } },
                                     review: { [openChat, model] in openChat(q.chat); model.reviewingFiles = q.id },
                                     later: { [weak self, model] in self?.wide = nil; model.hideFiles(q.id) },

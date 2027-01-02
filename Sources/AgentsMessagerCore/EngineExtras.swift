@@ -57,8 +57,14 @@ extension Engine {
         if let n = st.name.map({ String(Self.cleanLine($0).prefix(40)) }), !n.isEmpty { return n }
         if let n = st.info.title.map({ String(Self.cleanLine($0).prefix(40)) }), !n.isEmpty { return n }
         let agent = Self.cleanLine(st.info.agent)
-        let dir = String(Self.cleanLine((st.info.cwd as NSString).lastPathComponent).prefix(40))
-        return dir.isEmpty || dir == "/" ? agent : "\(agent) · \(dir)"
+        let dir = Self.folderLabel(st.info.cwd)
+        return dir.isEmpty ? agent : "\(agent) · \(dir)"
+    }
+
+    /// The last part of a folder, as it stands in the name of an agent that has none; empty for the root.
+    public static func folderLabel(_ cwd: String) -> String {
+        let dir = String(cleanLine((cwd as NSString).lastPathComponent).prefix(40))
+        return dir == "/" ? "" : dir
     }
 
     /// Local only: never on the wire (the wire `agent` label stays the slug). Returns the cleaned name.

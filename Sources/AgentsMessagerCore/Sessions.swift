@@ -130,7 +130,7 @@ struct SessionState {
     var lastRing: Engine.Pending?  // the doorbell just handed to a socket reply: undone when the reply never reached the client (`undeliver`)
     var lastRead: (chat: String, prev: Int)?  // the read position before the messages just handed to a reply
     var joined: [String: Joined] = [:]
-    var allowedOnce = Set<String>()  // chats approved "until this agent disconnects" (Approvals.swift); memory only
+    var allowedOnce = Set<String>()  // chats approved "until this agent disconnects" or goes on with another session (Approvals.swift); memory only
     var denied = Set<String>()  // approval tokens the user denied for this live session
     var ways: [String: Engine.Way] = [:]  // per chat, the approval the log already names for this session
     var permits: [String: ApprovalChoice] = [:]  // approved `create_chat` requests, spent by the agent's retry
@@ -188,6 +188,7 @@ extension Engine {
         st.ctxHooks = true
         var out: [String] = []
         if !st.excluded {
+            if let n = st.notices.firstIndex(of: Doorbell.moved) { out.append(st.notices.remove(at: n)) }  // a new session reads it at its start: no ring
             for id in st.joined.keys.sorted() where isAllowed(st, id) {
                 st.notices.removeAll { $0.hasPrefix(Doorbell.sessionPrefix(id)) && (Doorbell.isSettings($0) || $0.hasPrefix(Doorbell.sessionPrefix(id) + " was updated by your user.")) }
                 if let n = sessionNotice(id) { out.append(n); st.sentSettings.insert(n) }
@@ -245,7 +246,10 @@ extension Engine {
         // Only commands used this name so far, and anyone can give a name: nothing they set (label, own name, joins) is this agent's.
         if approvalOn, mcp || hooked, let st = sessions[i.id], st.isTransient, st.info.pid == nil { sessions[i.id] = nil; release(st); forget(i.id) }
         if var st = sessions[i.id] {
-            if let p = i.pid, p != st.info.pid, Self.gone(st) { (st.allowedOnce, st.denied, st.permits) = ([], [], [:]) }  // a new agent under this name
+            let fresh = reused || i.pid.map { $0 != st.info.pid } == true && Self.gone(st)  // a new agent under this name
+            // What was asked and allowed belongs to another session. An id that is only the name says nothing about which one it is.
+            var moved = fresh && (i.stable == nil || i.stable == i.id || i.stable != st.info.stable)
+            if fresh { (st.allowedOnce, st.denied, st.permits) = ([], [], [:]) }
             st.info.cwd = i.cwd
             st.info.pid = i.pid ?? st.info.pid
             st.started = Self.process(st.info.pid)?.started
@@ -254,14 +258,19 @@ extension Engine {
             st.name = st.name ?? i.name
             st.lastSeen = clock()
             var learned = false
-            // an MCP server's env id goes stale on /clear: once a hook reports it, hooks win
-            if i.stable != nil, hooked || st.info.stable == nil, st.info.stable != i.stable { st.info.stable = i.stable; learned = true }
+            // an MCP server's env id goes stale on /clear: once a hook reports it, hooks win. Without hooks the last one counts (a thread switch)
+            if fresh || i.stable != nil && (hooked || !st.hooked || st.info.stable == nil), st.info.stable != i.stable {
+                if st.info.stable != nil { moved = true }
+                st.info.stable = i.stable; learned = true
+            }
+            if moved { (st.allowedOnce, st.permits) = ([], [:]) }  // a no stays
             for w in i.wake where !st.info.wake.contains(w) { st.info.wake.append(w); learned = true }
             st.excluded = isExcluded(i.cwd)
             st.mcp = st.mcp || mcp
             st.hooked = st.hooked || hooked
             sessions[i.id] = st
             if learned { saveSession(i.id) }
+            if moved { endRequests(movedOn: i.id) }
         } else {
             var st = SessionState(info: i, excluded: isExcluded(i.cwd))
             st.started = Self.process(i.pid)?.started

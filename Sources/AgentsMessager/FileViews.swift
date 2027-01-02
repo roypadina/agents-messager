@@ -117,7 +117,7 @@ enum FilePreview {
 struct FileActions {
     var progress: [String: FileProgress] = [:]
     var canSave = false  // one of my agents takes part in the session
-    var save: (_ message: String, _ file: String) -> Void = { _, _ in }
+    var save: (_ message: String, _ file: FileItem) -> Void = { _, _ in }  // as it is shown
     var refuse: (_ message: String, _ file: String) -> Void = { _, _ in }
     var reveal: (_ path: String) -> Void = { _ in }
 }
@@ -184,7 +184,7 @@ struct FileCard: View {
         if !msg.mine, act.progress[file.ref.id] == nil {
             switch state {
             case .waiting where act.canSave:
-                Button(file.mark?.why == nil ? "Save" : "Save Anyway") { act.save(msg.id, file.ref.id) }.pdButton(.tinted, small: true, tip: "Save it to your folder for received files. It is not opened.")
+                Button(file.mark?.why == nil ? "Save" : "Save Anyway") { act.save(msg.id, file) }.pdButton(.tinted, small: true, tip: "Save it to your folder for received files. It is not opened.")
                 Button("Don't Save") { act.refuse(msg.id, file.ref.id) }.pdButton(small: true, tip: "\(who) is told that you did not take it")
             case .saved: Button("Open Folder") { act.reveal(file.mark?.path ?? "") }.pdButton(small: true, tip: "Show it in Finder. It came from someone else: look before you open it.")
             default: EmptyView()
@@ -217,6 +217,7 @@ struct FileQuestionCard: View {
     let q: FileQuestion
     var more = 0
     var wide = false  // the second step: every session with this person
+    var changed = false  // a yes did not count: something is new
     let answer: (Bool) -> Void
     let allow: (_ session: Bool, _ seconds: TimeInterval?) -> Void
     let widen: (Bool) -> Void
@@ -244,7 +245,7 @@ struct FileQuestionCard: View {
         if more > 0 { n.who = "+\(more) more waiting" }
         // A yes for a file that is not shown would be no yes: more than fit here are answered in a window with all of them.
         let fits = all.count <= Self.most, room = all.count == 1 ? 90 : 28
-        var lines = [FileText.line(first, sending: sending, room: room)]
+        var lines = (changed ? ["Nothing was allowed: this is new since you clicked."] : []) + [FileText.line(first, sending: sending, room: room)]
         if sending { lines.append("from \(ApprovalText.path((first.path as NSString).deletingLastPathComponent))") }
         if let w = FileText.warning(first, sending: sending) { lines.append(w) }
         if let n = first.note, !n.isEmpty, !first.lies, first.secret == nil { lines.append("Not saved yet: \(n)") }

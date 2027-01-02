@@ -6,14 +6,14 @@ import Foundation
 
 /// The user's answer to an approval request.
 public enum ApprovalChoice: Equatable, Sendable {
-    case once  // until this agent disconnects (any disconnect asks again)
+    case once  // until this agent disconnects or goes on with another session (any disconnect asks again)
     case until(TimeInterval)  // seconds from now
     case always  // this agent identity, this session, until revoked
     case deny
 }
 
 public enum RequestEnd: String, Sendable {
-    case allowed, denied, answered, left, off, elsewhere
+    case allowed, denied, answered, left, moved, off, elsewhere
 }
 
 /// An agent waiting for the user. `chatId == nil`: the agent wants to start a new session (`topic` is its title), or `change` is set.
@@ -27,9 +27,9 @@ public struct ApprovalRequest: Equatable, Sendable, Identifiable {
     public let chatId: String?
     public let topic: String  // remote text unless the user named the session: clean it before showing
     public let with: String  // local name of the other person
-    public let remembers: Bool  // "Always" and timed approvals survive an app restart (the agent has its own session id)
+    public var remembers: Bool  // "Always" and timed approvals survive an app restart (the agent has its own session id)
     public let at: Date
-    public let stable: String?  // the agent's own session id (Claude Code session id, Codex thread id), when it has one: tells sessions of one folder apart
+    public var stable: String?  // the agent's own session id (Claude Code session id, Codex thread id), when it has one: tells sessions of one folder apart
     public var change: ApprovalChange? = nil  // set: the agent wants to change this (`chatId` is nil then)
     public var twin = false  // another running agent has the same session id: only "once" or "no" makes sense
     public var person: String? = nil  // the other person's key; nil for a change
@@ -115,6 +115,11 @@ public struct ApprovalWait: Error, Equatable, CustomStringConvertible {
     public var description: String { notice }
 }
 
+/// A yes to something that is not what the card showed any more. Nothing was allowed: the user looks again.
+public struct ApprovalChanged: Error, Equatable, CustomStringConvertible {
+    public let description = "Nothing was allowed: something about this question is new. Look at it again."
+}
+
 struct ApprovalGrant: Codable, Equatable {
     var id: String
     var key: String  // "<agent label>|<the agent's own session id>"; "|<label>|pid:N" or "|<label>|sid:ID" when it has none (never saved to disk)
@@ -184,6 +189,7 @@ extension Doorbell {
     static func approved(_ c: ApprovalChange) -> String { "agents-messager: your user approved \(c.words.what). Call \(c.words.again)." }
     static func denied(_ c: ApprovalChange) -> String { "agents-messager: your user said no: \(c.words.kept). Do not retry or work around it; tell your user." }
     static let overtaken = "agents-messager: your earlier request is closed: the setting was changed meanwhile. Look at it first, and ask again only if it is still needed."
+    static let moved = "agents-messager: a question to your user from before this session (after a clear or a restart) was closed unanswered, and nothing was approved. Ask again only if you still need it; otherwise do nothing."
     static let gateOff = "agents-messager: your user no longer asks to approve agents. Retry what you were doing."
 }
 
@@ -387,6 +393,19 @@ extension Engine {
         }
     }
 
+    /// The agent goes on with another session (`/clear`, a new process under its name). What the old one asked is not answered for the new one;
+    /// `requestHeld` asks again for the sessions it is still in, now with the new session's id.
+    func endRequests(movedOn sid: String) {
+        let over = requests.values.filter { $0.sessionId == sid }
+        guard !over.isEmpty else { return }
+        for r in over {
+            requests[r.id] = nil
+            onRequestEnded?(r.id, .moved)
+        }
+        if over.contains(where: { r in r.chatId.map { sessions[sid]?.joined[$0] == nil } ?? true }) { sessions[sid]?.notices.append(Doorbell.moved) }
+        onChange?()
+    }
+
     /// A session is gone: its requests, its once-approvals (they lived on it) and the approvals tied to its process.
     func forgetApprovals(of st: SessionState) {
         let before = requests.count
@@ -468,16 +487,31 @@ extension Engine {
     }
 
     public func approvalRequests() -> [ApprovalRequest] {
-        requests.values.map { r in
-            var r = r
-            r.twin = r.change == nil && (sessions[r.sessionId].map(hasTwin) ?? false)
-            return r
-        }.sorted { ($0.at, $0.id) < ($1.at, $1.id) }
+        requests.values.map(asItIsNow).sorted { ($0.at, $0.id) < ($1.at, $1.id) }
     }
 
-    /// The user's answer (the app's buttons only). The agent is told by the same push as a message doorbell.
-    public func decideApproval(id: String, _ choice: ApprovalChoice) throws {
+    private func asItIsNow(_ r: ApprovalRequest) -> ApprovalRequest {
+        guard let st = sessions[r.sessionId] else { return r }
+        var r = r
+        r.twin = r.change == nil && hasTwin(st)
+        (r.stable, r.remembers) = (st.info.stable, !Self.agentKey(st.info).ephemeral)  // the id can be learned after the question
+        return r
+    }
+
+    /// A yes counts for what the user saw. `seen`: the request as the card showed it. A warning that went away is no reason to ask again.
+    private func check(_ seen: ApprovalRequest) throws {
+        guard let r = requests[seen.id] else { throw AMError("this request is gone (already answered, or the agent left or went on with another session)") }
+        let now = asItIsNow(r)
+        var seen = seen
+        if !now.twin { seen.twin = false }
+        guard seen == now else { onChange?(); throw ApprovalChanged() }
+    }
+
+    /// The user's answer (the app's buttons only) to the request as the card showed it. The agent is told by the same push as a message doorbell.
+    public func decideApproval(_ seen: ApprovalRequest, _ choice: ApprovalChoice) throws {
         if case .until(let secs) = choice, !(secs > 0) { throw AMError("the time must be positive") }
+        if choice != .deny { try check(seen) }  // a no always counts
+        let id = seen.id
         guard let r = requests.removeValue(forKey: id) else { throw AMError("this request is gone (already answered, or the agent left)") }
         defer { onChange?() }
         guard let st = sessions[r.sessionId] else { onRequestEnded?(id, .left); return }
@@ -613,8 +647,10 @@ extension Engine {
     private static func words(_ r: ApprovalRule) -> String { r.scope == ApprovalRule.session ? "this session" : "every session with this person" }
 
     /// The user lets every agent on this computer use one session, or all with one person (the app's buttons only). A later yes undoes an earlier no.
-    public func allowEveryAgent(_ scope: ApprovalScope, for seconds: TimeInterval? = nil, noticeRequestID: String? = nil) throws {
+    /// `seen`: from the card of this request, as the card showed it.
+    public func allowEveryAgent(_ scope: ApprovalScope, for seconds: TimeInterval? = nil, seen: ApprovalRequest? = nil) throws {
         guard approvalOn else { throw AMError("agent approvals are off: every agent can use your sessions") }
+        if let seen { try check(seen) }
         if let seconds, !(seconds > 0) { throw AMError("the time must be positive") }
         let chat: String?, person: String
         switch scope {
@@ -637,7 +673,7 @@ extension Engine {
         for (sid, st) in sessions { sessions[sid]?.denied = st.denied.filter { !covered($0) && !(chat == nil && $0.utf8.starts(with: new.utf8)) } }
         noteAct("allowed every agent on this computer: \(Self.words(r)), \(r.until == nil ? "always" : "for a time")", by: "app", chat: chat)
         let asked = Set(requests.values.compactMap { q in q.chatId.map { "\(q.sessionId)|\($0)" } })
-        dropAnswered(noticeRequestID: noticeRequestID)
+        dropAnswered(noticeRequestID: seen?.id)
         for (sid, chats) in held {
             for id in chats where !asked.contains("\(sid)|\(id)") { if let st = sessions[sid] { tellApproved(st, chat: id) } }
             if !chats.isEmpty { deliver(sid) }

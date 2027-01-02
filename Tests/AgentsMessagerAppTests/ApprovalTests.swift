@@ -47,6 +47,25 @@ extension ScreenshotTests {
         XCTAssertFalse(on)
     }
 
+    /// The card was drawn, then a warning came, then the click.
+    func testAClickOnACardThatIsOutOfDateAllowsNothingAndSaysSo() async throws {
+        let (dana, chat) = try await approvalFixture()
+        do { _ = try await dana.engine.join(chat: chat, session: "d1"); XCTFail("joined") } catch is ApprovalWait {}
+        await dana.model.refresh()
+        let drawn = try XCTUnwrap(dana.model.approvalCard)
+        await dana.engine.hello(SessionInfo(id: "other", agent: "claude", cwd: "/made-up", pid: Int(getppid()), stable: drawn.stable))
+        let saved = await dana.model.allowEveryAgent(.session(chat), for: nil, seen: drawn)
+        XCTAssertFalse(saved); XCTAssertTrue(dana.model.wide.isEmpty); XCTAssertNil(dana.model.error)
+        XCTAssertEqual(dana.model.lookAgain, drawn.id)
+        let now = try XCTUnwrap(dana.model.approvalCard)
+        XCTAssertEqual(now.id, drawn.id); XCTAssertTrue(now.twin)
+        let quote = ApprovalCardView(request: now, changed: true, decide: { _ in }, later: {}).notice.quote ?? ""
+        XCTAssertTrue(quote.hasPrefix("Nothing was allowed: this is new since you clicked. Another running agent"), quote)
+        await dana.model.decide(now, .once)
+        XCTAssertNil(dana.model.lookAgain); XCTAssertNil(dana.model.error)
+        XCTAssertFalse(dana.model.approvals.contains { $0.id == drawn.id })
+    }
+
     func testApprovalSnoozeReturnsOnlyWhileTheRequestIsPending() async throws {
         let (dana, chat) = try await approvalFixture()
         do { _ = try await dana.engine.join(chat: chat, session: "d1"); XCTFail("joined") } catch is ApprovalWait {}

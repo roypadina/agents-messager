@@ -449,8 +449,11 @@ final class AppModel: ObservableObject {
     func allowed(in chat: String) -> [AllowedAgent] { allowed.filter { $0.chatId == chat } }
     func wide(_ scope: ApprovalScope) -> WideApproval? { wide.first { $0.scope == scope } }
     @discardableResult
-    func allowEveryAgent(_ scope: ApprovalScope, for seconds: TimeInterval?, requestID: String? = nil) async -> Bool {
-        do { try await engine.allowEveryAgent(scope, for: seconds, noticeRequestID: requestID); await refresh(); return true } catch { self.error = errorText(error); return false }
+    func allowEveryAgent(_ scope: ApprovalScope, for seconds: TimeInterval?, seen: ApprovalRequest? = nil) async -> Bool {
+        lookAgain = nil
+        do { try await engine.allowEveryAgent(scope, for: seconds, seen: seen); await refresh(); return true }
+        catch is ApprovalChanged { lookAgain = seen?.id; await refresh(); return false }
+        catch { self.error = errorText(error); return false }
     }
     func revokeEveryAgent(_ w: WideApproval) async {
         do { try await engine.revokeEveryAgent(id: w.id) } catch { self.error = errorText(error) }
@@ -463,6 +466,8 @@ final class AppModel: ObservableObject {
 
     /// The request the pop-up shows: the oldest one the user has not sent away with Later.
     var approvalCard: ApprovalRequest? { approvals.first { !hiddenApprovals.contains($0.id) } }
+    /// The question (agent or files) whose yes did not count because something about it is new: its card says so.
+    @Published var lookAgain: String?
     let approvalSnoozes = PopupSnoozes()
     func hideApproval(_ id: String) {
         hiddenApprovals.insert(id)
@@ -485,7 +490,10 @@ final class AppModel: ObservableObject {
         hiddenApprovals.remove(id)
     }
     func decide(_ r: ApprovalRequest, _ choice: ApprovalChoice) async {
-        do { try await engine.decideApproval(id: r.id, choice) } catch { self.error = errorText(error) }
+        lookAgain = nil
+        do { try await engine.decideApproval(r, choice) }
+        catch is ApprovalChanged { lookAgain = r.id }
+        catch { self.error = errorText(error) }
         await refresh()
     }
 
@@ -528,15 +536,27 @@ final class AppModel: ObservableObject {
     }
     func answer(_ q: FileQuestion, _ yes: Bool) async {
         reviewingFiles = nil  // it can come back with a reason: then as a pop-up again
+        lookAgain = nil
         _ = await trying {
             if q.use == .send { try await engine.answerSend(id: q.id, yes: yes) }
-            else if let m = q.message { let ids = q.items.map(\.id); if yes { try await engine.saveFiles(chat: q.chat, message: m, ids: ids) } else { try await engine.refuseFiles(chat: q.chat, message: m, ids: ids) } }
+            else if let m = q.message {
+                guard yes else { return try await engine.refuseFiles(chat: q.chat, message: m, ids: q.items.map(\.id)) }
+                do { try await engine.saveFiles(chat: q.chat, message: m, shown: q.shown) } catch is ApprovalChanged { lookAgain = q.id }
+            }
         }
     }
-    func saveFile(chat: String, message: String, file: String) async { _ = await trying { try await engine.saveFiles(chat: chat, message: message, ids: [file]) } }
+    func saveFile(chat: String, message: String, file: FileItem) async { _ = await trying { try await engine.saveFiles(chat: chat, message: message, shown: [file.ref.id: file.mark?.why]) } }
     func refuseFile(chat: String, message: String, file: String) async { _ = await trying { try await engine.refuseFiles(chat: chat, message: message, ids: [file]) } }
     @discardableResult
-    func allowFiles(_ use: FileUse, chat: String?, person: String, for seconds: TimeInterval?) async -> Bool { await trying { try await engine.allowFiles(use, chat: chat, person: person, for: seconds) } }
+    func allowFiles(_ use: FileUse, chat: String?, person: String, for seconds: TimeInterval?, seen: FileQuestion? = nil) async -> Bool {
+        lookAgain = nil
+        return await trying {
+            do { try await engine.allowFiles(use, chat: chat, person: person, for: seconds, seen: seen) } catch let e as ApprovalChanged {
+                guard let seen else { throw e }
+                lookAgain = seen.id
+            }
+        } && lookAgain == nil
+    }
     func revokeFiles(_ id: String) async { _ = await trying { try await engine.revokeFiles(id: id) } }
     @discardableResult
     func setOwnComputer(_ person: String, _ on: Bool) async -> Bool { await trying { try await engine.setOwnComputer(person, on) } }

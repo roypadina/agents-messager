@@ -10,6 +10,9 @@ All notable changes to this project are documented here. The format follows
 
 ### Fixed
 - The second step "every agent" or "all sessions" closes when a warning comes up for that request: another running agent with the same session ID, or a file that is not an everyday one.
+- What you allow counts only for the agent session that asked. After you clear an agent's session, its open question closes and you are asked again for the new session. "Allow once" ends then too.
+- What you allow counts only for what its card showed. If a warning comes up just as you click, nothing is allowed and the card shows you what is new. What you have already allowed stays as it is.
+- Notification History no longer keeps the name of the folder an unnamed agent works in. Entries that have it are cleaned at the next start.
 
 ## [0.7.0] - 2026-12-31
 

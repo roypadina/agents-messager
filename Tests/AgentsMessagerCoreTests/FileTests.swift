@@ -324,9 +324,17 @@ final class FileTests: EngineTestCase {
         try await b.e.revokeFiles(id: await b.e.fileAllowances()[0].id)
         try await arrived(a, b, id, write("two.png", "MZ\0\0"))
         let m = await b.e.chats()[0].messages.last!.id
+        let drawn = await b.e.fileQuestions()[0]; XCTAssertTrue(drawn.plain)
         try await b.e.saveFiles(chat: id, message: m)
         await eventually("asked again") { await b.e.fileQuestions().first?.items.first?.lies == true }
         let s = await state(b); XCTAssertEqual(s, .waiting)
+        // A second click on the card from before the warning is no yes to it.
+        let file = await b.e.chats()[0].messages.last!.files![0].ref.id
+        await throwsText({ try await b.e.saveFiles(chat: id, message: m, shown: [file: nil]) }, "something about this question is new")
+        let still = await state(b); XCTAssertEqual(still, .waiting)
+        // Nor is a lasting one. The card offered it for an everyday file.
+        for chat in [nil, id] { await throwsText({ try await b.e.allowFiles(.save, chat: chat, person: a.pub, seen: drawn) }, "something about this question is new") }
+        let none = await b.e.fileAllowances(); XCTAssertEqual(none, [])
         try await b.e.saveFiles(chat: id, message: m); await eventually("saved") { await self.state(b) == .saved }
         // a token inside, under a standing yes
         try await b.e.allowFiles(.save, chat: nil, person: a.pub, own: true)
