@@ -40,7 +40,8 @@ A no lasts until the agent disconnects or ends, also when it goes on with anothe
 
 **A yes counts only for the agent's session that asked.** When the agent goes on with another session of its own (`/clear`, a thread switch), or another
 agent runs under its name, its open questions end without an answer and "Allow once" ends too. For the sessions it is still in, the app asks again, with the
-new session ID on the card. "Every agent" does not depend on which one it is and stays. A question about sending files
+new session ID on the card. "Every agent" does not depend on which one it is and stays. A yes for one
+new session or one change that was not used yet outlives a lost connection only when surely the same session is back within a minute. A question about sending files
 stays too: a yes sends those files and nothing else.
 
 **A yes counts only for what the card showed.** The app checks again when you click. When something about the question is new since (another running

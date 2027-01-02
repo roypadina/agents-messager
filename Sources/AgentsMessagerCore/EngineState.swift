@@ -121,6 +121,7 @@ struct SessRec: Codable, Equatable {
     var info: SessionInfo
     var joined: [String: Int]  // chat -> readSeq
     var hooked: Bool?  // the session had used hooks (its waiter reconnects after a restart)
+    var hookId: Bool? = nil  // with `hooked`: a hook told its id
 }
 /// Joins of a session whose process died, kept for a dormant wake (`dorm` / `dorm-del`, key = adapter|target, or stable|<id> without a wake spec).
 struct DormRec: Codable, Equatable {

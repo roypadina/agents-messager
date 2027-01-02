@@ -12,6 +12,9 @@ All notable changes to this project are documented here. The format follows
 - The second step "every agent" or "all sessions" closes when a warning comes up for that request: another running agent with the same session ID, or a file that is not an everyday one.
 - What you allow counts only for the agent session that asked. After you clear an agent's session, its open question closes and you are asked again for the new session. "Allow once" ends then too.
 - What you allow counts only for what its card showed. If a warning comes up just as you click, nothing is allowed and the card shows you what is new. What you have already allowed stays as it is.
+- An approval the agent has not used yet no longer waits for it without end. If its connection breaks, the approval counts only when the same session is back within a minute.
+- Agent threads that run under one shared session name no longer share an approval. Each thread asks for itself.
+- A double click on **Save** in a session no longer lands on **Save Anyway** when the app finds out meanwhile that the file is not what its name says.
 - Notification History no longer keeps the name of the folder an unnamed agent works in. Entries that have it are cleaned at the next start.
 
 ## [0.7.0] - 2026-12-31

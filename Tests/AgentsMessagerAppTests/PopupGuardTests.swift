@@ -1,5 +1,6 @@
 import AppKit
 import PadinaDesignSystem
+import SwiftUI
 import XCTest
 @testable import AgentsMessager
 @testable import AgentsMessagerCore
@@ -29,6 +30,39 @@ final class PopupGuardTests: XCTestCase {
         XCTAssertEqual(pad.clicks, 0)
         now = 100.71; try click()
         XCTAssertEqual(pad.clicks, 1)
+    }
+
+    /// The same in a session: "Save" turns into "Save Anyway" under the pointer when the file is not what its name says.
+    func testTheSecondClickOnSaveDoesNotReachSaveAnyway() async throws {
+        final class Look: ObservableObject { @Published var file: FileItem; init(_ f: FileItem) { file = f } }
+        final class Box { var now = 100.0, saved: [String?] = [] }
+        struct Page: View {
+            @ObservedObject var look: Look
+            let box: Box
+            var body: some View {
+                FileCard(file: look.file, msg: ChatMsg(seq: 1, mine: false, agent: "claude", text: "", ts: Int64(Date().timeIntervalSince1970 * 1000), id: "m"), who: "Noam", clock: { box.now })
+                    .environment(\.fileActions, FileActions(canSave: true, save: { _, f in box.saved.append(f.mark?.why) })).frame(width: 500, height: 60)
+            }
+        }
+        var file = FileItem(ref: FileRef(id: "f", name: "pic.png", size: 20, sha: "s", key: "k"), name: "pic.png")
+        let box = Box(), look = Look(file)
+        let w = NSWindow(contentRect: NSRect(x: -20000, y: -20000, width: 500, height: 60), styleMask: [.borderless], backing: .buffered, defer: false)
+        let host = PDFirstMouseHostingView(rootView: Page(look: look, box: box))
+        w.contentView = host; w.isReleasedWhenClosed = false; w.orderBack(nil)
+        defer { w.close() }
+        func settle() async { try? await Task.sleep(nanoseconds: 150_000_000); host.layoutSubtreeIfNeeded() }
+        func click() async throws {
+            for t in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {  // left of "Don't Save", where both "Save" and "Save Anyway" are
+                w.sendEvent(try XCTUnwrap(NSEvent.mouseEvent(with: t, location: NSPoint(x: 385, y: 30), modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)))
+            }
+            await settle()
+        }
+        await settle()
+        try await click(); XCTAssertEqual(box.saved, [nil], "one click is enough")
+        file.mark = FileMark(msg: "m", id: "f", state: "waiting", why: "its content does not fit its name")
+        look.file = file; await settle()
+        box.now += 0.69; try await click(); XCTAssertEqual(box.saved.count, 1, "the second click of a double click")
+        box.now += 0.02; try await click(); XCTAssertEqual(box.saved, [nil, file.mark?.why])
     }
 
     func testTheSheetSaysConnectedOnlyWhenItIs() {

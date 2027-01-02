@@ -72,6 +72,7 @@ public final class AgentHost: @unchecked Sendable {
         guard var info = lock.withLock({ conns[conn]?.info }) else { return Self.fail("no-session", "send hello first") }
         let now = await engine.admitted(info)  // the agent of this name may have come after this connection
         if now.id != info.id { _ = await engine.hello(now); bind(conn, now); info = now }
+        await engine.speaks(info.id, as: info.stable)
         let r = await Tools.run(name, args: o["args"] as? [String: Any] ?? [:], session: info, engine: engine)
         lock.withLock { replying[conn] = info.id }
         return Self.reply(["ok": true, "text": r.text, "isError": r.isError])

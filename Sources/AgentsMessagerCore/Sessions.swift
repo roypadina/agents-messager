@@ -134,6 +134,8 @@ struct SessionState {
     var denied = Set<String>()  // approval tokens the user denied for this live session
     var ways: [String: Engine.Way] = [:]  // per chat, the approval the log already names for this session
     var permits: [String: ApprovalChoice] = [:]  // approved `create_chat` requests, spent by the agent's retry
+    var hookId = false  // a start or stop hook told its id: that one counts, not what an MCP server still has from before a /clear
+    var parted: Date?  // when its MCP connection closed while its process lives on
     var notices: [String] = []  // delivered once, by the same path as message doorbells
     var hookWaiter: Waiter<HookWaitResult>?
     var readWaiters: [String: Waiter<[ChatMsg]>] = [:]  // per chat
@@ -183,7 +185,7 @@ extension Engine {
     /// again and a resume gets them once. Without `ctx` (an older hook, a host without hooks) nothing changes: they ring as a doorbell.
     @discardableResult
     public func hookStart(_ info: SessionInfo, ctx: Bool = false) -> String? {
-        upsert(info, hooked: true)
+        upsert(info, hooked: true, hookId: Self.hasOwnId(info))
         guard ctx, var st = sessions[info.id] else { return nil }
         st.ctxHooks = true
         var out: [String] = []
@@ -239,8 +241,20 @@ extension Engine {
         for w in st.readWaiters.values { w.cont.resume(returning: []) }
     }
 
+    /// An id that is only the session's name (AGENTS_MESSAGER_SESSION) does not tell its threads apart.
+    static func hasOwnId(_ i: SessionInfo) -> Bool { i.stable != nil && i.stable != i.id }
+
+    /// Two threads of one process can share a name, each with its own MCP server: a call counts for the thread it comes from, not for the last one
+    /// that said hello. Where a hook tells the id, a server's own may be from before a `/clear`.
+    public func speaks(_ sid: String, as stable: String?) {
+        guard let st = sessions[sid], !st.hookId, let t = stable, t != st.info.stable else { return }
+        var i = st.info
+        i.stable = t
+        upsert(i)
+    }
+
     @discardableResult
-    func upsert(_ i: SessionInfo, mcp: Bool = false, hooked: Bool = false) -> Bool {
+    func upsert(_ i: SessionInfo, mcp: Bool = false, hooked: Bool = false, hookId: Bool = false) -> Bool {
         let reused = sessions[i.id].map { $0.info.pid == i.pid && Self.gone($0) } ?? false  // a new agent that got the number of an old one
         dropDeadHookSessions(except: reused ? nil : i.id)
         // Only commands used this name so far, and anyone can give a name: nothing they set (label, own name, joins) is this agent's.
@@ -249,7 +263,16 @@ extension Engine {
             let fresh = reused || i.pid.map { $0 != st.info.pid } == true && Self.gone(st)  // a new agent under this name
             // What was asked and allowed belongs to another session. An id that is only the name says nothing about which one it is.
             var moved = fresh && (i.stable == nil || i.stable == i.id || i.stable != st.info.stable)
-            if fresh { (st.allowedOnce, st.denied, st.permits) = ([], [], [:]) }
+            if fresh {
+                (st.allowedOnce, st.denied, st.permits) = ([], [], [:])
+                (st.hooked, st.ctxHooks, st.hookId, st.info.agent) = (false, false, false, i.agent)  // nor is it known to have hooks
+            }
+            if mcp, let t = st.parted {
+                // A yes that was not used yet waits out a short break, only for surely the same process and session. Otherwise the user is asked again.
+                let same = i.pid != nil && i.pid == st.info.pid && Self.hasOwnId(i) && i.stable == st.info.stable
+                if !same || !(0...60).contains(clock().timeIntervalSince(t)) { st.permits = [:] }
+                st.parted = nil
+            }
             st.info.cwd = i.cwd
             st.info.pid = i.pid ?? st.info.pid
             st.started = Self.process(st.info.pid)?.started
@@ -259,15 +282,22 @@ extension Engine {
             st.lastSeen = clock()
             var learned = false
             // an MCP server's env id goes stale on /clear: once a hook reports it, hooks win. Without hooks the last one counts (a thread switch)
-            if fresh || i.stable != nil && (hooked || !st.hooked || st.info.stable == nil), st.info.stable != i.stable {
+            if fresh || i.stable != nil && (hooked || !st.hookId || st.info.stable == nil), st.info.stable != i.stable {
                 if st.info.stable != nil { moved = true }
                 st.info.stable = i.stable; learned = true
             }
-            if moved { (st.allowedOnce, st.permits) = ([], [:]) }  // a no stays
+            if moved {
+                (st.allowedOnce, st.permits) = ([], [:])  // a no stays
+                if approvalOn {  // what comes now is not for the one that waited
+                    for w in st.readWaiters.values { w.cont.resume(returning: []) }
+                    st.readWaiters = [:]
+                }
+            }
             for w in i.wake where !st.info.wake.contains(w) { st.info.wake.append(w); learned = true }
             st.excluded = isExcluded(i.cwd)
             st.mcp = st.mcp || mcp
             st.hooked = st.hooked || hooked
+            if hookId, !st.hookId { st.hookId = true; learned = true }
             sessions[i.id] = st
             if learned { saveSession(i.id) }
             if moved { endRequests(movedOn: i.id) }
@@ -276,6 +306,7 @@ extension Engine {
             st.started = Self.process(i.pid)?.started
             st.mcp = mcp
             st.hooked = hooked
+            st.hookId = hookId
             st.name = i.name
             st.lastSeen = clock()
             // a new process of the same agent session (stable id), or behind the same wake spec (woken after sleep), takes over the
@@ -296,7 +327,7 @@ extension Engine {
 
     /// Hooks arrive from other processes than the MCP server, so they create the session when it is not known yet.
     public func hookStop(_ info: SessionInfo, ctx: Bool = false) -> HookStopResult {
-        guard upsert(info, hooked: true) else { return HookStopResult(block: false, reason: nil) }
+        guard upsert(info, hooked: true, hookId: Self.hasOwnId(info)) else { return HookStopResult(block: false, reason: nil) }
         if ctx { sessions[info.id]?.ctxHooks = true }
         let d = takeForReply(info.id)
         return d.isEmpty ? HookStopResult(block: false, reason: nil) : HookStopResult(block: true, reason: d.joined(separator: "\n"))
@@ -333,6 +364,7 @@ extension Engine {
             sessions[sid]?.readWaiters = [:]
             sessions[sid]?.mcp = false
             sessions[sid]?.allowedOnce = []  // "until it disconnects": a reconnect needs the user again
+            sessions[sid]?.parted = clock()
             return
         }
         sessions[sid] = nil
@@ -373,7 +405,7 @@ extension Engine {
     func saveSession(_ sid: String) {
         guard let st = sessions[sid], !stopped else { return }
         if st.joined.isEmpty { forget(sid); return }
-        try? persist(Rec(t: "sess", at: nowMs, sess: SessRec(info: st.info, joined: st.joined.mapValues(\.readSeq), hooked: st.hooked ? true : nil)))
+        try? persist(Rec(t: "sess", at: nowMs, sess: SessRec(info: st.info, joined: st.joined.mapValues(\.readSeq), hooked: st.hooked ? true : nil, hookId: st.hooked ? st.hookId : nil)))
     }
     func forget(_ sid: String) { if s.sess[sid] != nil { try? persist(Rec(t: "sess-del", at: nowMs, id: sid)) } }
     func forgetDormant(_ key: String) { if s.dorm[key] != nil { try? persist(Rec(t: "dorm-del", at: nowMs, key: key)) } }
@@ -386,6 +418,7 @@ extension Engine {
             var st = SessionState(info: r.info, excluded: isExcluded(r.info.cwd))
             st.name = r.info.name
             st.hooked = r.hooked == true
+            st.hookId = r.hookId ?? st.hooked  // a record from before: as it was
             st.lastSeen = clock()
             for (c, q) in r.joined where s.chats[c] != nil { st.joined[c] = Joined(readSeq: q, rungSeq: q) }
             guard !st.joined.isEmpty, r.info.pid != nil || st.isTransient else { forget(r.info.id); continue }  // nothing could ever sweep it

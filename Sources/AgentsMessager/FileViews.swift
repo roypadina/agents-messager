@@ -132,7 +132,9 @@ struct FileCard: View {
     let file: FileItem
     let msg: ChatMsg
     let who: String
+    var clock: () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
     @State private var picture: NSImage?
+    @State private var since: TimeInterval = 0  // when the button became what it is
     @Environment(\.fileActions) private var act
     @Environment(\.pdTheme) private var theme
 
@@ -174,6 +176,7 @@ struct FileCard: View {
         }
         .padding(.horizontal, 10).padding(.vertical, 8)
         .background(RoundedRectangle(cornerRadius: PDRadius.quote, style: .continuous).fill(theme.soft))
+        .onChange(of: file.mark?.why, initial: true) { since = clock() }
         .task(id: file.mark?.path) {
             guard !msg.mine, state == .saved, let p = file.mark?.path else { return }
             picture = await Task.detached { FilePreview.image(p) }.value
@@ -184,7 +187,10 @@ struct FileCard: View {
         if !msg.mine, act.progress[file.ref.id] == nil {
             switch state {
             case .waiting where act.canSave:
-                Button(file.mark?.why == nil ? "Save" : "Save Anyway") { act.save(msg.id, file) }.pdButton(.tinted, small: true, tip: "Save it to your folder for received files. It is not opened.")
+                Button(file.mark?.why == nil ? "Save" : "Save Anyway") {
+                    // The second click of a double click on Save is no yes to the warning that came up under it.
+                    if file.mark?.why == nil || clock() - since >= 0.7 { act.save(msg.id, file) }
+                }.pdButton(.tinted, small: true, tip: "Save it to your folder for received files. It is not opened.")
                 Button("Don't Save") { act.refuse(msg.id, file.ref.id) }.pdButton(small: true, tip: "\(who) is told that you did not take it")
             case .saved: Button("Open Folder") { act.reveal(file.mark?.path ?? "") }.pdButton(small: true, tip: "Show it in Finder. It came from someone else: look before you open it.")
             default: EmptyView()

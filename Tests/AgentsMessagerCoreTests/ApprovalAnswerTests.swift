@@ -112,6 +112,71 @@ final class ApprovalAnswerTests: EngineTestCase {
         let second = try await may(b, chat); XCTAssertTrue(second, "what was saved for a session stays")
     }
 
+    /// `agents-messager wait` and an agent's own hook without an id say nothing about the thread.
+    func testAWaitDoesNotHideAThreadSwitch() async throws {
+        let (b, chat, _, _) = try await world()
+        await b.e.identify(agent(stable: "thread-1")); _ = await b.e.hookStop(agent(stable: nil)); _ = await b.e.hookStop(agent(stable: "x"))
+        await b.e.identify(agent(stable: "x")); await b.e.identify(agent(stable: "thread-1"))
+        _ = try await may(b, chat)
+        try await b.e.decideApproval(try await only(b), .always)
+        await b.e.identify(agent(stable: "thread-2"))
+        let other = try await may(b, chat); XCTAssertFalse(other)
+        // The same after the app started again: what it knows about the id is kept.
+        await b.e.identify(agent(stable: "thread-1", pid: Int(getpid())))
+        let first = try await may(b, chat); XCTAssertTrue(first)
+        await b.e.stop()
+        let c = try await peer("Bob", home: b.home)
+        await c.e.identify(agent(stable: "thread-2", pid: Int(getpid())))
+        let after = try await may(c, chat); XCTAssertFalse(after)
+    }
+
+    /// The id a hook told still wins over an MCP server's old one, also after the app started again.
+    func testAfterARestartAHooksIdStillWins() async throws {
+        let (b, chat, _, _) = try await world(), me = agent(pid: Int(getpid()))
+        await b.e.hookStart(me)
+        _ = try await may(b, chat)
+        try await b.e.decideApproval(try await only(b), .always)
+        _ = try await may(b, chat)
+        await b.e.stop()
+        let c = try await peer("Bob", home: b.home)
+        await c.e.hello(agent(stable: "stale", pid: Int(getpid())))
+        let after = try await may(c, chat); XCTAssertTrue(after)
+    }
+
+    func testANewProcessIsNotTakenForOneWithHooks() async throws {
+        let p = Process(); p.executableURL = URL(fileURLWithPath: "/bin/sleep"); p.arguments = ["120"]; try p.run()
+        addTeardownBlock { if p.isRunning { p.terminate() } }
+        let (b, chat, _, _) = try await world()
+        await b.e.hookStart(agent(pid: Int(p.processIdentifier))); await b.e.hello(agent(pid: Int(p.processIdentifier))); await b.e.disconnect("x")
+        p.terminate(); await eventually("ended") { !p.isRunning }
+        for t in ["x", "thread-1"] { var i = agent(stable: t, pid: Int(getpid())); i.agent = "codex"; await b.e.identify(i) }
+        _ = try await may(b, chat)
+        let asked = try await only(b); XCTAssertEqual(asked.stable, "thread-1"); XCTAssertEqual(asked.agent, "codex")
+    }
+
+    /// One MCP server per thread, one name: a call counts for the thread of its own connection.
+    func testACallSpeaksForTheThreadOfItsOwnConnection() async throws {
+        let (b, chat, _, _) = try await world(), h = AgentHost(engine: b.e)
+        func say(_ conn: Int, _ o: [String: Any]) async throws -> [String: Any] {
+            let d = await h.handle(conn: conn, line: try JSONSerialization.data(withJSONObject: o))
+            return try XCTUnwrap(JSONSerialization.jsonObject(with: d) as? [String: Any])
+        }
+        func me(_ t: String) -> [String: Any] { agent(stable: t, pid: Int(getpid())).wire }
+        for (conn, t) in [(1, "thread-1"), (2, "thread-2")] { _ = try await say(conn, ["op": "identify", "session": me(t)]) }
+        func read(_ conn: Int, wait: Int = 0) async throws -> Bool { try await say(conn, ["op": "tool", "name": "read_chat", "args": ["chat_id": chat, "wait_seconds": wait]])["isError"] as? Bool == false }
+        let held = try await read(2); XCTAssertFalse(held)
+        try await b.e.decideApproval(try await only(b), .always)
+        let second = try await read(2); XCTAssertTrue(second)
+        let first = try await read(1); XCTAssertFalse(first, "the yes was for the other thread")
+        let asked = try await only(b); XCTAssertEqual(asked.stable, "thread-1")
+        let again = try await read(2); XCTAssertTrue(again)
+        // A read that waits ends with the switch: what comes later is not for it.
+        async let waiting = b.e.read(chat: chat, session: "x", wait: 20)
+        await eventually("waits") { await b.e.sessions["x"]?.readWaiters.isEmpty == false }
+        let start = Date(); _ = try await read(1)
+        let got = try await waiting; XCTAssertEqual(got.messages, []); XCTAssertLessThan(Date().timeIntervalSince(start), 10)
+    }
+
     /// Nothing but the name says that the new process is the agent that asked, or not even that.
     func testANewProcessThatCannotShowItIsTheSameSessionIsAskedAgain() async throws {
         for (old, new) in [("x", "x"), ("first", nil)] as [(String, String?)] {
@@ -129,6 +194,39 @@ final class ApprovalAnswerTests: EngineTestCase {
             let again = try await only(b); XCTAssertEqual(again.stable, new, "not the id of the one before")
             await b.e.stop()
         }
+    }
+
+    /// Allowed but not used yet, then the MCP connection closes while the agent runs on. Only the same session, soon after, is surely the one that asked.
+    func testAnUnusedYesOutlivesOnlyAShortBreakOfTheSameSession() async throws {
+        let me = Int(getpid())
+        typealias Back = (String, Bool, TimeInterval, SessionInfo)
+        let cases: [Back] = [
+            ("a short break", true, 5, agent(pid: me)), ("too long", false, 61, agent(pid: me)),
+            ("another session", false, 5, agent(stable: "second", pid: me)), ("no id", false, 5, agent(stable: nil, pid: me)),
+            ("no process", false, 5, agent()), ("another process", false, 5, agent(pid: Int(getppid())))]
+        for (what, keeps, seconds, back) in cases {
+            let (b, chat, person, _) = try await world()
+            XCTAssertFalse(chat.isEmpty)
+            await b.e.hookStart(agent(pid: me)); await b.e.hello(agent(pid: me))
+            func cut() async throws -> Bool { do { try await b.e.requireApprovalToCut(key: person, remove: true, session: "x"); return true } catch is ApprovalWait { return false } }
+            let first = try await cut(); XCTAssertFalse(first)
+            try await b.e.decideApproval(try await only(b), .once)
+            await b.e.disconnect("x")
+            clock.advance(days: seconds / 86_400)
+            await b.e.hello(back)
+            let may = try await cut(); XCTAssertEqual(may, keeps, what)
+            await b.e.stop()
+        }
+    }
+
+    /// The name is all that two threads of one process share: nobody can say which one comes back.
+    func testAnUnusedYesDoesNotOutliveABreakWhenTheIdIsOnlyTheName() async throws {
+        let (b, _, person, _) = try await world(), me = agent(stable: "x", pid: Int(getpid()))
+        await b.e.hookStart(me); await b.e.hello(me)
+        do { try await b.e.requireApprovalToCut(key: person, remove: true, session: "x"); XCTFail("allowed") } catch is ApprovalWait {}
+        try await b.e.decideApproval(try await only(b), .once)
+        await b.e.disconnect("x"); await b.e.hello(me)
+        do { try await b.e.requireApprovalToCut(key: person, remove: true, session: "x"); XCTFail("allowed") } catch is ApprovalWait {}
     }
 
     func testTheSameSessionKeepsItsQuestion() async throws {
